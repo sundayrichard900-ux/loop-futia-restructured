@@ -1,13 +1,250 @@
-import React,{useEffect,useState} from 'react';
-import {ActivityIndicator,StyleSheet,Text,View} from 'react-native';
-import {router,useLocalSearchParams} from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as Linking from 'expo-linking';
-import {StatusBar} from 'expo-status-bar';
-import {supabase} from '../../lib/supabase';
-import {ensureProfileFromUser} from '../../lib/auth';
-export default function AuthCallbackScreen(){
- const params=useLocalSearchParams<{code?:string;token_hash?:string;type?:string;error_description?:string}>();const url=Linking.useURL();const[message,setMessage]=useState('Verifying your link…');
- useEffect(()=>{let active=true;const run=async()=>{try{const parsed=url?Linking.parse(url):null;const q={...(parsed?.queryParams??{}),...params} as Record<string,any>;const hash=url?.split('#')[1]??'';const hp=new URLSearchParams(hash);const code=String(q.code??'');const token=String(q.token_hash??'');const type=String(q.type??'');const access=String(q.access_token??hp.get('access_token')??'');const refresh=String(q.refresh_token??hp.get('refresh_token')??'');const providerError=String(q.error_description??hp.get('error_description')??'');if(providerError)throw new Error(providerError);if(code){const{error}=await supabase.auth.exchangeCodeForSession(code);if(error)throw error;}else if(token&&type){const allowed=['signup','email','magiclink','recovery','invite','email_change'] as const;if(!allowed.includes(type as any))throw new Error('This confirmation link type is not supported.');const{error}=await supabase.auth.verifyOtp({token_hash:token,type:type as any});if(error)throw error;}else if(access&&refresh){const{error}=await supabase.auth.setSession({access_token:access,refresh_token:refresh});if(error)throw error;}else{throw new Error('The confirmation link is incomplete or expired. Request a new email and try again.');}const {data:userData,error:userError}=await supabase.auth.getUser();if(userError)throw userError;if(userData.user)await ensureProfileFromUser(userData.user);if(active){setMessage('Your email has been confirmed. Opening LOOP…');setTimeout(()=>router.replace('/'),700);}}catch(e:any){if(active)setMessage(e?.message||'Could not verify this link.');}};run();return()=>{active=false;};},[url,params.code,params.token_hash,params.type,params.error_description]);
- return <View style={s.screen}><StatusBar style="dark"/><ActivityIndicator color="#F05A28"/><Text style={s.brand}>loop.</Text><Text style={s.message}>{message}</Text></View>;
+import { StatusBar } from 'expo-status-bar';
+import { supabase } from '../../lib/supabase';
+import { ensureProfileFromUser } from '../../lib/auth';
+
+type CallbackStatus = 'loading' | 'success' | 'error';
+
+export default function AuthCallbackScreen() {
+  const params = useLocalSearchParams<{
+    code?: string;
+    token_hash?: string;
+    type?: string;
+    error_description?: string;
+  }>();
+
+  const url = Linking.useURL();
+  const [status, setStatus] = useState<CallbackStatus>('loading');
+  const [message, setMessage] = useState('Verifying your link…');
+
+  useEffect(() => {
+    let active = true;
+    let redirectTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const run = async () => {
+      try {
+        const parsed = url ? Linking.parse(url) : null;
+        const query = {
+          ...(parsed?.queryParams ?? {}),
+          ...params,
+        } as Record<string, unknown>;
+
+        const hash = url?.split('#')[1] ?? '';
+        const hashParams = new URLSearchParams(hash);
+
+        const code = String(query.code ?? '');
+        const token = String(query.token_hash ?? '');
+        const type = String(query.type ?? '');
+        const accessToken = String(
+          query.access_token ?? hashParams.get('access_token') ?? ''
+        );
+        const refreshToken = String(
+          query.refresh_token ?? hashParams.get('refresh_token') ?? ''
+        );
+        const providerError = String(
+          query.error_description ?? hashParams.get('error_description') ?? ''
+        );
+
+        if (providerError) throw new Error(providerError);
+
+        if (code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) throw error;
+        } else if (token && type) {
+          const allowedTypes = [
+            'signup',
+            'email',
+            'magiclink',
+            'recovery',
+            'invite',
+            'email_change',
+          ];
+
+          if (!allowedTypes.includes(type)) {
+            throw new Error('This confirmation link type is not supported.');
+          }
+
+          const { error } = await supabase.auth.verifyOtp({
+            token_hash: token,
+            type: type as any,
+          });
+
+          if (error) throw error;
+        } else if (accessToken && refreshToken) {
+          const { error } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+
+          if (error) throw error;
+        } else {
+          throw new Error(
+            'This confirmation link is incomplete or expired. Request a new email and try again.'
+          );
+        }
+
+        const { data: userData, error: userError } = await supabase.auth.getUser();
+
+        if (userError) throw userError;
+        if (!userData.user) {
+          throw new Error('The link was processed, but no account session was found.');
+        }
+
+        await ensureProfileFromUser(userData.user);
+
+        if (active) {
+          setStatus('success');
+          setMessage('Your email has been confirmed. Opening LOOP…');
+
+          redirectTimer = setTimeout(() => {
+            if (active) router.replace('/');
+          }, 900);
+        }
+      } catch (error: unknown) {
+        if (!active) return;
+
+        const errorMessage = error instanceof Error
+          ? error.message
+          : 'Could not verify this link.';
+
+        setStatus('error');
+        setMessage(errorMessage);
+      }
+    };
+
+    run();
+
+    return () => {
+      active = false;
+      if (redirectTimer) clearTimeout(redirectTimer);
+    };
+  }, [
+    url,
+    params.code,
+    params.token_hash,
+    params.type,
+    params.error_description,
+  ]);
+
+  return (
+    <View style={styles.screen}>
+      <StatusBar style="dark" />
+
+      {status === 'loading' && <ActivityIndicator color="#F05A28" size="large" />}
+      {status === 'success' && (
+        <View style={styles.successMark}>
+          <Text style={styles.successMarkText}>✓</Text>
+        </View>
+      )}
+      {status === 'error' && (
+        <View style={styles.errorMark}>
+          <Text style={styles.errorMarkText}>!</Text>
+        </View>
+      )}
+
+      <Text style={styles.brand}>loop.</Text>
+      <Text style={styles.message}>{message}</Text>
+
+      {status === 'error' && (
+        <View style={styles.actions}>
+          <Pressable
+            style={styles.primaryButton}
+            onPress={() => router.replace('/(auth)/sign-in')}
+          >
+            <Text style={styles.primaryButtonText}>Go to sign in</Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.secondaryButton}
+            onPress={() => router.replace('/')}
+          >
+            <Text style={styles.secondaryButtonText}>Return home</Text>
+          </Pressable>
+        </View>
+      )}
+    </View>
+  );
 }
-const s=StyleSheet.create({screen:{flex:1,backgroundColor:'#F7F5F0',alignItems:'center',justifyContent:'center',padding:28},brand:{fontSize:24,fontWeight:'900',color:'#172033',marginTop:18},message:{fontSize:14,lineHeight:21,color:'#647084',textAlign:'center',marginTop:12}});
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: '#F7F5F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 28,
+  },
+  brand: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: '#172033',
+    marginTop: 18,
+  },
+  message: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: '#647084',
+    textAlign: 'center',
+    marginTop: 12,
+  },
+  successMark: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#E2F2E9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  successMarkText: {
+    color: '#237A49',
+    fontSize: 25,
+    fontWeight: '700',
+  },
+  errorMark: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FBE8E5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  errorMarkText: {
+    color: '#B83D2E',
+    fontSize: 25,
+    fontWeight: '700',
+  },
+  actions: {
+    width: '100%',
+    marginTop: 28,
+    gap: 12,
+  },
+  primaryButton: {
+    backgroundColor: '#172033',
+    paddingVertical: 14,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  primaryButtonText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  secondaryButton: {
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  secondaryButtonText: {
+    color: '#647084',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+});

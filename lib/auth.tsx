@@ -19,22 +19,60 @@ type AuthContextType = {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
-export async function ensureProfileFromUser(user: User) {
+export async function ensureProfileFromUser(user: User): Promise<boolean> {
   const { data: existing, error: lookupError } = await supabase
-    .from('profiles').select('id').eq('id', user.id).maybeSingle();
+    .from('profiles')
+    .select('id')
+    .eq('id', user.id)
+    .maybeSingle();
+
   if (lookupError) throw lookupError;
   if (existing) return true;
 
-  const displayName = String(user.user_metadata?.display_name ?? '').trim();
-  const username = String(user.user_metadata?.username ?? '').trim().toLowerCase();
-  if (!displayName || displayName.length > 60 || !/^[a-z0-9_]{3,24}$/.test(username)) return false;
+  const displayName = String(
+    user.user_metadata?.display_name ??
+    user.email?.split('@')[0] ??
+    'LOOP Member'
+  ).trim().slice(0, 60) || 'LOOP Member';
 
-  const { error } = await supabase.from('profiles').insert({
-    id: user.id, display_name: displayName, username,
+  const uuidPart = user.id.replace(/-/g, '').slice(0, 12);
+  const metadataUsername = String(user.user_metadata?.username ?? '')
+    .trim()
+    .toLowerCase();
+
+  const username = /^[a-z0-9_]{3,24}$/.test(metadataUsername)
+    ? metadataUsername
+    : `loop_${uuidPart}`;
+
+  const { error: insertError } = await supabase.from('profiles').insert({
+    id: user.id,
+    display_name: displayName,
+    username,
   });
-  if (error?.code === '23505') return false;
-  if (error) throw error;
-  return true;
+
+  if (!insertError) return true;
+
+  if (insertError.code === '23505') {
+    const { data: racedProfile, error: retryLookupError } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (retryLookupError) throw retryLookupError;
+    if (racedProfile) return true;
+
+    const { error: fallbackError } = await supabase.from('profiles').insert({
+      id: user.id,
+      display_name: displayName,
+      username: `loop_${uuidPart}`,
+    });
+
+    if (!fallbackError) return true;
+    throw fallbackError;
+  }
+
+  throw insertError;
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -44,13 +82,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     let authEventReceived = false;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      authEventReceived = true;
-      if (active) {
-        setSession(nextSession);
-        setLoading(false);
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_event, nextSession) => {
+        authEventReceived = true;
+        if (active) {
+          setSession(nextSession);
+          setLoading(false);
+        }
       }
-    });
+    );
 
     supabase.auth.getSession()
       .then(({ data, error }) => {
@@ -80,7 +121,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signUp = async (credentials: SignUpWithPasswordCredentials) => {
     const { data, error } = await supabase.auth.signUp(credentials);
     if (error) throw error;
-    if (data.session && data.user) await ensureProfileFromUser(data.user);
+
+    // Email-confirmation signups have no session. The database trigger
+    // creates their profile when the auth account is inserted.
+    if (data.session && data.user) {
+      await ensureProfileFromUser(data.user);
+    }
+
     return { needsEmailConfirmation: !data.session };
   };
 
@@ -100,7 +147,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ session, loading, signIn, signUp, signOut, requestPasswordReset, updatePassword }}>
+    <AuthContext.Provider
+      value={{
+        session,
+        loading,
+        signIn,
+        signUp,
+        signOut,
+        requestPasswordReset,
+        updatePassword,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
