@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import React, { useState, useRef, useEffect } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -1256,6 +1257,20 @@ export default function HomeScreen() {
               <Text style={{ color: c.muted, textAlign: 'center', marginTop: 7 }}>
                 Your profile details will appear here after you sign in.
               </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/(auth)/sign-in')}
+                style={{ marginTop: 18, minHeight: 46, paddingHorizontal: 22, borderRadius: 9, backgroundColor: '#F05A28', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Sign in</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/(auth)/sign-up')}
+                style={{ marginTop: 10, minHeight: 44, paddingHorizontal: 22, borderRadius: 9, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text style={{ color: c.text, fontWeight: '700' }}>Create an account</Text>
+              </Pressable>
             </View>
           ) : (
             <>

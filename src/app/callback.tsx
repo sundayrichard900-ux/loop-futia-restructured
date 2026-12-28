@@ -1,0 +1,13 @@
+import React,{useEffect,useState} from 'react';
+import {ActivityIndicator,StyleSheet,Text,View} from 'react-native';
+import {router,useLocalSearchParams} from 'expo-router';
+import * as Linking from 'expo-linking';
+import {StatusBar} from 'expo-status-bar';
+import {supabase} from '../../lib/supabase';
+import {ensureProfileFromUser} from '../../lib/auth';
+export default function AuthCallbackScreen(){
+ const params=useLocalSearchParams<{code?:string;token_hash?:string;type?:string;error_description?:string}>();const url=Linking.useURL();const[message,setMessage]=useState('Verifying your link…');
+ useEffect(()=>{let active=true;const run=async()=>{try{const parsed=url?Linking.parse(url):null;const q={...(parsed?.queryParams??{}),...params} as Record<string,any>;const hash=url?.split('#')[1]??'';const hp=new URLSearchParams(hash);const code=String(q.code??'');const token=String(q.token_hash??'');const type=String(q.type??'');const access=String(q.access_token??hp.get('access_token')??'');const refresh=String(q.refresh_token??hp.get('refresh_token')??'');const providerError=String(q.error_description??hp.get('error_description')??'');if(providerError)throw new Error(providerError);if(code){const{error}=await supabase.auth.exchangeCodeForSession(code);if(error)throw error;}else if(token&&type){const allowed=['signup','email','magiclink','recovery','invite','email_change'] as const;if(!allowed.includes(type as any))throw new Error('This confirmation link type is not supported.');const{error}=await supabase.auth.verifyOtp({token_hash:token,type:type as any});if(error)throw error;}else if(access&&refresh){const{error}=await supabase.auth.setSession({access_token:access,refresh_token:refresh});if(error)throw error;}else{throw new Error('The confirmation link is incomplete or expired. Request a new email and try again.');}const {data:userData,error:userError}=await supabase.auth.getUser();if(userError)throw userError;if(userData.user)await ensureProfileFromUser(userData.user);if(active){setMessage('Your email has been confirmed. Opening LOOP…');setTimeout(()=>router.replace('/'),700);}}catch(e:any){if(active)setMessage(e?.message||'Could not verify this link.');}};run();return()=>{active=false;};},[url,params.code,params.token_hash,params.type,params.error_description]);
+ return <View style={s.screen}><StatusBar style="dark"/><ActivityIndicator color="#F05A28"/><Text style={s.brand}>loop.</Text><Text style={s.message}>{message}</Text></View>;
+}
+const s=StyleSheet.create({screen:{flex:1,backgroundColor:'#F7F5F0',alignItems:'center',justifyContent:'center',padding:28},brand:{fontSize:24,fontWeight:'900',color:'#172033',marginTop:18},message:{fontSize:14,lineHeight:21,color:'#647084',textAlign:'center',marginTop:12}});
