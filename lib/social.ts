@@ -1,0 +1,433 @@
+import { supabase } from './supabase';
+
+const RELATED_PAGE_SIZE = 500;
+
+export const FEED_PAGE_SIZE = 20;
+
+export type Profile = {
+  id: string;
+  username: string;
+  display_name: string;
+  department: string | null;
+  avatar_url: string | null;
+};
+
+type PostRow = {
+  id: string | number;
+  user_id: string;
+  content: string;
+  tag: string | null;
+  created_at: string;
+};
+
+type LikeRow = {
+  post_id: string | number;
+  user_id: string;
+};
+
+type CommentRow = {
+  id: string | number;
+  post_id: string | number;
+  user_id: string;
+  parent_comment_id: string | number | null;
+  content: string;
+  created_at: string;
+};
+
+export type SocialPost = {
+  id: string | number;
+  userId: string;
+  author: string;
+  handle: string;
+  department: string;
+  createdAt: string;
+  time: string;
+  content: string;
+  tag: string;
+  likes: number;
+  liked: boolean;
+  commentCount: number;
+  profile: Profile | null;
+};
+
+export type SocialComment = {
+  id: string | number;
+  author: string;
+  authorId: string;
+  content: string;
+  time: string;
+  replies: SocialComment[];
+};
+
+export type FeedCursor = {
+  createdAt: string;
+  id: string | number;
+};
+
+export type FeedPage = {
+  posts: SocialPost[];
+  nextCursor: FeedCursor | null;
+  hasMore: boolean;
+};
+
+export type ProfileStats = {
+  posts: number;
+  followers: number;
+  following: number;
+  isFollowing: boolean;
+};
+
+function relativeTime(value: string) {
+  const elapsed = Math.max(0, Date.now() - new Date(value).getTime());
+  const minutes = Math.floor(elapsed / 60_000);
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.floor(hours / 24);
+  return `${days}d`;
+}
+
+async function loadProfiles(userIds: string[]) {
+  const ids = [...new Set(userIds)];
+  if (ids.length === 0) return new Map<string, Profile>();
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, username, display_name, department, avatar_url')
+    .in('id', ids);
+
+  if (error) throw error;
+  return new Map((data ?? []).map(profile => [profile.id, profile as Profile]));
+}
+
+async function loadPostLikes(postIds: Array<string | number>) {
+  const likes: LikeRow[] = [];
+  for (let offset = 0; ; offset += RELATED_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from('post_likes')
+      .select('post_id, user_id')
+      .in('post_id', postIds)
+      .order('post_id')
+      .order('user_id')
+      .range(offset, offset + RELATED_PAGE_SIZE - 1);
+
+    if (error) throw error;
+    const page = (data ?? []) as LikeRow[];
+    likes.push(...page);
+    if (page.length < RELATED_PAGE_SIZE) break;
+  }
+  return likes;
+}
+
+async function loadPostCommentCounts(postIds: Array<string | number>) {
+  const counts: Array<{ post_id: string | number; id: string | number }> = [];
+  for (let offset = 0; ; offset += RELATED_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from('comments')
+      .select('post_id, id')
+      .in('post_id', postIds)
+      .order('post_id')
+      .order('id')
+      .range(offset, offset + RELATED_PAGE_SIZE - 1);
+
+    if (error) throw error;
+    const page = (data ?? []) as Array<{ post_id: string | number; id: string | number }>;
+    counts.push(...page);
+    if (page.length < RELATED_PAGE_SIZE) break;
+  }
+  return counts;
+}
+
+async function enrichPosts(rows: PostRow[], viewerId: string): Promise<SocialPost[]> {
+  if (rows.length === 0) return [];
+  const ids = rows.map(post => post.id);
+  const [profiles, likes, comments] = await Promise.all([
+    loadProfiles(rows.map(post => post.user_id)),
+    loadPostLikes(ids),
+    loadPostCommentCounts(ids),
+  ]);
+
+  const likeCounts = new Map<string | number, number>();
+  const likedByViewer = new Set<string | number>();
+  for (const like of likes) {
+    likeCounts.set(like.post_id, (likeCounts.get(like.post_id) ?? 0) + 1);
+    if (like.user_id === viewerId) likedByViewer.add(like.post_id);
+  }
+
+  const commentCounts = new Map<string | number, number>();
+  for (const comment of comments) {
+    commentCounts.set(comment.post_id, (commentCounts.get(comment.post_id) ?? 0) + 1);
+  }
+
+  return rows.map(post => {
+    const profile = profiles.get(post.user_id) ?? null;
+    return {
+      id: post.id,
+      userId: post.user_id,
+      author: profile?.display_name ?? 'LOOP member',
+      handle: profile?.username ? `@${profile.username}` : '@member',
+      department: profile?.department ?? 'LOOP member',
+      createdAt: post.created_at,
+      time: relativeTime(post.created_at),
+      content: post.content,
+      tag: post.tag?.toUpperCase() || 'POST',
+      likes: likeCounts.get(post.id) ?? 0,
+      liked: likedByViewer.has(post.id),
+      commentCount: commentCounts.get(post.id) ?? 0,
+      profile,
+    };
+  });
+}
+
+async function loadFollowingIds(userId: string) {
+  const ids: string[] = [];
+  for (let offset = 0; ; offset += RELATED_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from('follows')
+      .select('following_id')
+      .eq('follower_id', userId)
+      .order('following_id')
+      .range(offset, offset + RELATED_PAGE_SIZE - 1);
+
+    if (error) throw error;
+    const page = (data ?? []) as Array<{ following_id: string }>;
+    ids.push(...page.map(row => row.following_id));
+    if (page.length < RELATED_PAGE_SIZE) break;
+  }
+  return ids;
+}
+
+async function queryPostPage(
+  followedIds: string[] | null,
+  cursor: FeedCursor | null,
+  pageSize: number
+) {
+  let query = supabase
+    .from('posts')
+    .select('id, user_id, content, tag, created_at')
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false });
+
+  if (followedIds) query = query.in('user_id', followedIds);
+  if (cursor) {
+    query = query.or(
+      `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`
+    );
+  }
+
+  const { data, error } = await query.limit(pageSize + 1);
+  if (error) throw error;
+  return (data ?? []) as PostRow[];
+}
+
+export async function loadFeedPage(
+  viewerId: string,
+  followingOnly: boolean,
+  cursor: FeedCursor | null,
+  pageSize = FEED_PAGE_SIZE
+): Promise<FeedPage> {
+  const followedIds = followingOnly ? await loadFollowingIds(viewerId) : null;
+  if (followedIds && followedIds.length === 0) {
+    return { posts: [], nextCursor: null, hasMore: false };
+  }
+
+  let rows: PostRow[];
+  if (!followedIds) {
+    rows = await queryPostPage(null, cursor, pageSize);
+  } else {
+    const authorBatches: string[][] = [];
+    for (let offset = 0; offset < followedIds.length; offset += 100) {
+      authorBatches.push(followedIds.slice(offset, offset + 100));
+    }
+
+    rows = [];
+    for (let offset = 0; offset < authorBatches.length; offset += 8) {
+      const batchRows = await Promise.all(
+        authorBatches
+          .slice(offset, offset + 8)
+          .map(ids => queryPostPage(ids, cursor, pageSize))
+      );
+      rows.push(...batchRows.flat());
+    }
+    rows.sort((a, b) => {
+      const timeDifference = new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      if (timeDifference !== 0) return timeDifference;
+      if (typeof a.id === 'number' && typeof b.id === 'number') return b.id - a.id;
+      return String(b.id).localeCompare(String(a.id));
+    });
+  }
+
+  const hasMore = rows.length > pageSize;
+  const pageRows = rows.slice(0, pageSize);
+  const posts = await enrichPosts(pageRows, viewerId);
+  const last = pageRows.at(-1);
+
+  return {
+    posts,
+    hasMore,
+    nextCursor: hasMore && last ? { createdAt: last.created_at, id: last.id } : null,
+  };
+}
+
+export async function createTextPost(
+  userId: string,
+  content: string,
+  tag: string,
+  authorProfile: Profile | null
+) {
+  const { data, error } = await supabase
+    .from('posts')
+    .insert({ user_id: userId, content, tag })
+    .select('id, user_id, content, tag, created_at')
+    .single();
+
+  if (error) throw error;
+  const post = data as PostRow;
+  return {
+    id: post.id,
+    userId: post.user_id,
+    author: authorProfile?.display_name ?? 'LOOP member',
+    handle: authorProfile?.username ? `@${authorProfile.username}` : '@member',
+    department: authorProfile?.department ?? 'LOOP member',
+    createdAt: post.created_at,
+    time: relativeTime(post.created_at),
+    content: post.content,
+    tag: post.tag?.toUpperCase() || 'POST',
+    likes: 0,
+    liked: false,
+    commentCount: 0,
+    profile: authorProfile,
+  } satisfies SocialPost;
+}
+
+export async function setPostLiked(
+  postId: string | number,
+  userId: string,
+  liked: boolean
+) {
+  const query = supabase
+    .from('post_likes')
+    .delete()
+    .eq('post_id', postId)
+    .eq('user_id', userId);
+
+  const result = liked
+    ? await supabase.from('post_likes').insert({ post_id: postId, user_id: userId })
+    : await query;
+
+  if (result.error) throw result.error;
+}
+
+export async function loadComments(postId: string | number): Promise<SocialComment[]> {
+  const rows: CommentRow[] = [];
+  for (let offset = 0; ; offset += RELATED_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from('comments')
+      .select('id, post_id, user_id, parent_comment_id, content, created_at')
+      .eq('post_id', postId)
+      .order('created_at')
+      .order('id')
+      .range(offset, offset + RELATED_PAGE_SIZE - 1);
+
+    if (error) throw error;
+    const page = (data ?? []) as CommentRow[];
+    rows.push(...page);
+    if (page.length < RELATED_PAGE_SIZE) break;
+  }
+
+  const profiles = await loadProfiles(rows.map(comment => comment.user_id));
+  const nodes = new Map<string | number, SocialComment>();
+  for (const row of rows) {
+    const author = profiles.get(row.user_id);
+    nodes.set(row.id, {
+      id: row.id,
+      author: author?.display_name ?? 'LOOP member',
+      authorId: row.user_id,
+      content: row.content,
+      time: relativeTime(row.created_at),
+      replies: [],
+    });
+  }
+
+  const roots: SocialComment[] = [];
+  for (const row of rows) {
+    const node = nodes.get(row.id);
+    if (!node) continue;
+    const parent = row.parent_comment_id === null ? undefined : nodes.get(row.parent_comment_id);
+    if (parent) parent.replies.push(node);
+    else roots.push(node);
+  }
+  return roots;
+}
+
+export async function createComment(
+  postId: string | number,
+  userId: string,
+  content: string,
+  parentCommentId: string | number | null,
+  authorProfile: Profile | null
+): Promise<SocialComment> {
+  const { data, error } = await supabase
+    .from('comments')
+    .insert({
+      post_id: postId,
+      user_id: userId,
+      parent_comment_id: parentCommentId,
+      content,
+    })
+    .select('id, post_id, user_id, parent_comment_id, content, created_at')
+    .single();
+
+  if (error) throw error;
+
+  const row = data as CommentRow;
+  return {
+    id: row.id,
+    author: authorProfile?.display_name ?? 'LOOP member',
+    authorId: userId,
+    content: row.content,
+    time: relativeTime(row.created_at),
+    replies: [],
+  };
+}
+
+export async function loadProfileStats(
+  profileId: string,
+  viewerId: string
+): Promise<ProfileStats> {
+  const [posts, followers, following, relationship] = await Promise.all([
+    supabase.from('posts').select('id', { count: 'exact', head: true }).eq('user_id', profileId),
+    supabase.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', profileId),
+    supabase.from('follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', profileId),
+    supabase.from('follows').select('follower_id').eq('follower_id', viewerId).eq('following_id', profileId).maybeSingle(),
+  ]);
+
+  const error = posts.error ?? followers.error ?? following.error ?? relationship.error;
+  if (error) throw error;
+  return {
+    posts: posts.count ?? 0,
+    followers: followers.count ?? 0,
+    following: following.count ?? 0,
+    isFollowing: !!relationship.data,
+  };
+}
+
+export async function setFollowing(
+  viewerId: string,
+  profileId: string,
+  following: boolean
+) {
+  const result = following
+    ? await supabase.from('follows').insert({
+      follower_id: viewerId,
+      following_id: profileId,
+    })
+    : await supabase
+      .from('follows')
+      .delete()
+      .eq('follower_id', viewerId)
+      .eq('following_id', profileId);
+
+  if (result.error) throw result.error;
+}
