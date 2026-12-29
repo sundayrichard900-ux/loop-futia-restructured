@@ -341,9 +341,13 @@ export default function HomeScreen() {
         display_name: displayName,
         username,
       };
+      const updateValues = {
+        display_name: displayName,
+        username,
+      };
 
       const result = profile
-        ? await supabase.from('profiles').update(values).eq('id', session.user.id)
+        ? await supabase.from('profiles').update(updateValues).eq('id', session.user.id)
         : await supabase.from('profiles').insert(values);
 
       if (result.error) {
