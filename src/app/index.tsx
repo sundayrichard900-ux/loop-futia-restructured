@@ -9,7 +9,7 @@ import {
   setAudioModeAsync,
 } from 'expo-audio';
 import {
-  View, Text, Image, ScrollView, Pressable, TextInput, Share, Modal, Alert,
+  View, Text, Image, ScrollView, Pressable, TextInput, Share, Modal, Alert, ActivityIndicator,
   StyleSheet, StatusBar, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import ViewShot from 'react-native-view-shot';
@@ -18,7 +18,7 @@ import {
   Search, Bell, Users, MessageCircle, UserRound, Plus,
   Send, Settings, Sun, Moon, ShieldCheck, ArrowLeft,
   ChevronRight, ImagePlus, Mic, X, Heart,
-  Share2, House,
+  Share2, House, LogOut,
 } from 'lucide-react-native';
 import { Colors } from '@/constants/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -139,8 +139,11 @@ export default function HomeScreen() {
   const [profileTab, setProfileTab] = useState('Posts');
   const [showSettings, setShowSettings] = useState(false);
   const [dataSaver, setDataSaver] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+  const signOutInProgress = useRef(false);
 
-  const { session, loading: authLoading } = useAuth();
+  const { session, loading: authLoading, signOut } = useAuth();
   const [profile, setProfile] = useState<ProfileRecord | null>(null);
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>('loading');
   const [profileReloadKey, setProfileReloadKey] = useState(0);
@@ -158,6 +161,37 @@ export default function HomeScreen() {
 
   const displayedProfile = viewProfile ?? profile;
   const followingFeed = activeFilter === 'Following';
+
+  const performSignOut = async () => {
+    if (signOutInProgress.current) return;
+    signOutInProgress.current = true;
+    setSigningOut(true);
+    setSignOutError('');
+    try {
+      await signOut();
+      setShowSettings(false);
+    } catch (error) {
+      setSignOutError(error instanceof Error ? error.message : 'Please try again.');
+    } finally {
+      signOutInProgress.current = false;
+      setSigningOut(false);
+    }
+  };
+
+  const confirmSignOut = () => {
+    setSignOutError('');
+    if (Platform.OS === 'web') {
+      if (globalThis.confirm('Are you sure you want to sign out?')) {
+        void performSignOut();
+      }
+      return;
+    }
+
+    Alert.alert('Sign out?', 'Are you sure you want to sign out of LOOP?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: () => void performSignOut() },
+    ]);
+  };
 
   const loadMorePosts = async () => {
     if (!session?.user.id || !feedCursor || feedMoreBusy.current) return;
@@ -1588,6 +1622,26 @@ export default function HomeScreen() {
                 <Text style={{ color: c.muted, fontSize: 10, lineHeight: 16, marginTop: 8 }}>
                   Account verification, privacy and notification settings require backend integration.
                 </Text>
+                {signOutError ? (
+                  <Text accessibilityRole="alert" style={{ color: '#B42318', fontSize: 12, lineHeight: 18, marginTop: 12 }}>
+                    Could not sign out: {signOutError}
+                  </Text>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={confirmSignOut}
+                  disabled={signingOut}
+                  style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, borderTopWidth: 1, borderColor: c.border, marginTop: 14, opacity: signingOut ? 0.65 : 1 }}
+                >
+                  {signingOut ? (
+                    <ActivityIndicator color="#B42318" />
+                  ) : (
+                    <LogOut size={18} color="#B42318" />
+                  )}
+                  <Text style={{ color: '#B42318', fontWeight: '700' }}>
+                    {signingOut ? 'Signing out…' : 'Sign out'}
+                  </Text>
+                </Pressable>
               </View>
             </View>
           </Modal>
