@@ -1,11 +1,21 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Link, router } from 'expo-router';
+import * as Linking from 'expo-linking';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../../../lib/auth';
 const ORANGE = '#F05A28';
 export default function SignUpScreen() {
   const { signUp } = useAuth();
+  React.useEffect(() => {
+    console.log('[LOOP AUTH REDIRECT]', Linking.createURL(
+        'callback',
+        Constants.executionEnvironment === ExecutionEnvironment.StoreClient
+          ? { scheme: 'exp' }
+          : undefined
+      ));
+  }, []);
   const [name,setName]=useState(''); const [username,setUsername]=useState(''); const [email,setEmail]=useState(''); const [password,setPassword]=useState('');
   const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState('');
   const submit=async()=>{
@@ -16,7 +26,9 @@ export default function SignUpScreen() {
     if(password.length<8){setError('Use a password with at least 8 characters.');return;}
     setBusy(true);setError('');setNotice('');
     try{
-      const result=await signUp({email:e,password,options:{data:{display_name:n,username:u},emailRedirectTo:'loop://callback'}});
+      const redirectUrl = Linking.createURL('callback');
+      console.log('[LOOP AUTH REDIRECT]', redirectUrl);
+      const result=await signUp({email:e,password,options:{data:{display_name:n,username:u},emailRedirectTo: redirectUrl}});
       if(result.needsEmailConfirmation)setNotice('Check your email for the confirmation link. Open it on this device, then return to LOOP.');
       else router.replace('/');
     }catch(err:any){setError(err?.message||'Account creation failed. Please try again.');}finally{setBusy(false);}
