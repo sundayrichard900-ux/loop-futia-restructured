@@ -26,15 +26,13 @@ function RootNavigator() {
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={!!session} redirectTo="/(auth)/sign-in">
+      <Stack.Protected guard={!!session} redirectTo={{ name: '(auth)' }}>
         <Stack.Screen name="index" />
       </Stack.Protected>
-      <Stack.Protected guard={!session}>
-        <Stack.Screen name="(auth)/sign-in" />
-        <Stack.Screen name="(auth)/sign-up" />
-        <Stack.Screen name="(auth)/forgot-password" />
+      <Stack.Protected guard={!session} redirectTo={{ name: 'index' }}>
+        <Stack.Screen name="(auth)" />
       </Stack.Protected>
-      <Stack.Screen name="(auth)/update-password" />
+      <Stack.Screen name="update-password" />
       <Stack.Screen name="callback" />
     </Stack>
   );
