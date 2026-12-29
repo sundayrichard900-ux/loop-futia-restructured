@@ -26,7 +26,7 @@ export default function SignInScreen() {
         <View style={s.mark}><Text style={s.markText}>L</Text></View>
         <Text style={s.brand}>loop.</Text>
         <Text style={s.heading}>Welcome back</Text>
-        <Text style={s.copy}>Sign in to continue to your FUTIA community.</Text>
+        <Text style={s.copy}>Sign in to continue to LOOP.</Text>
         <Text style={s.label}>Email address</Text>
         <TextInput value={email} onChangeText={setEmail} style={s.input} placeholder="you@example.com" placeholderTextColor="#89919D" autoCapitalize="none" autoComplete="email" keyboardType="email-address" />
         <Text style={s.label}>Password</Text>
@@ -35,7 +35,7 @@ export default function SignInScreen() {
         {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         <Pressable onPress={submit} disabled={busy} style={[s.button, busy && s.disabled]}>{busy ? <ActivityIndicator color="#fff" /> : <Text style={s.buttonText}>Sign in</Text>}</Pressable>
         <View style={s.footer}><Text style={s.muted}>New to LOOP? </Text><Link href="/(auth)/sign-up" style={s.link}>Create an account</Link></View>
-        <Text style={s.note}>LOOP is for currently enrolled FUTIA students. Account creation does not replace student verification.</Text>
+        <Text style={s.note}>LOOP is open to everyone. FUTIA verification is optional and only applies to student-restricted communities.</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );

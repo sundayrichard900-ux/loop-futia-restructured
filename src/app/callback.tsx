@@ -21,6 +21,7 @@ export default function AuthCallbackScreen() {
     type?: string;
     error_description?: string;
   }>();
+  const { code: codeParam, token_hash: tokenHashParam, type: typeParam, error_description: errorDescriptionParam } = params;
 
   const url = Linking.useURL();
   const [status, setStatus] = useState<CallbackStatus>('loading');
@@ -33,17 +34,14 @@ export default function AuthCallbackScreen() {
     const run = async () => {
       try {
         const parsed = url ? Linking.parse(url) : null;
-        const query = {
-          ...(parsed?.queryParams ?? {}),
-          ...params,
-        } as Record<string, unknown>;
+        const query = parsed?.queryParams ?? {};
 
         const hash = url?.split('#')[1] ?? '';
         const hashParams = new URLSearchParams(hash);
 
-        const code = String(query.code ?? '');
-        const token = String(query.token_hash ?? '');
-        const type = String(query.type ?? '');
+        const code = String(query.code ?? codeParam ?? '');
+        const token = String(query.token_hash ?? tokenHashParam ?? '');
+        const type = String(query.type ?? typeParam ?? '');
         const accessToken = String(
           query.access_token ?? hashParams.get('access_token') ?? ''
         );
@@ -51,7 +49,7 @@ export default function AuthCallbackScreen() {
           query.refresh_token ?? hashParams.get('refresh_token') ?? ''
         );
         const providerError = String(
-          query.error_description ?? hashParams.get('error_description') ?? ''
+          query.error_description ?? errorDescriptionParam ?? hashParams.get('error_description') ?? ''
         );
 
         if (providerError) throw new Error(providerError);
@@ -129,10 +127,10 @@ export default function AuthCallbackScreen() {
     };
   }, [
     url,
-    params.code,
-    params.token_hash,
-    params.type,
-    params.error_description,
+    codeParam,
+    tokenHashParam,
+    typeParam,
+    errorDescriptionParam,
   ]);
 
   return (

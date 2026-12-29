@@ -17,7 +17,7 @@ import * as Sharing from 'expo-sharing';
 import {
   Search, Bell, Users, MessageCircle, UserRound, Plus,
   Send, Settings, Sun, Moon, ShieldCheck, ArrowLeft,
-  ChevronRight, ImagePlus, Mic, X, Camera, Heart,
+  ChevronRight, ImagePlus, Mic, X, Heart,
   Repeat2, Share2, House,
 } from 'lucide-react-native';
 import { Colors } from '@/constants/theme';
@@ -60,9 +60,14 @@ type Post = {
   imageUri?: string;
   audioUri?: string;
   audience?: string;
-  communityId?: string;
   poll?: { question: string; options: string[] };
 };
+
+let nextLocalCommentId = 0;
+let nextLocalPostId = 3;
+
+const createLocalCommentId = () => ++nextLocalCommentId;
+const createLocalPostId = () => ++nextLocalPostId;
 
 const initialPosts: Post[] = [
   {
@@ -157,10 +162,9 @@ export default function HomeScreen() {
   const shareCardRef = useRef<any>(null);
   const [communityQuery, setCommunityQuery] = useState('');
   const [communityFilter, setCommunityFilter] = useState('All');
-  const [joinedCommunities, setJoinedCommunities] = useState<Record<string, boolean>>({});
 
   const [composerReturnTab, setComposerReturnTab] = useState('Home');
-  const [audience, setAudience] = useState('Campus');
+  const [audience, setAudience] = useState('Everyone');
   const [audienceOpen, setAudienceOpen] = useState(false);
   const [postCategory, setPostCategory] = useState('Gist');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -190,9 +194,6 @@ export default function HomeScreen() {
   const [editDisplayName, setEditDisplayName] = useState('');
   const [editUsername, setEditUsername] = useState('');
   const [profileSaving, setProfileSaving] = useState(false);
-
-  // Verification is intentionally unavailable until a real server flow exists.
-  const isStudentVerified = false;
 
   useEffect(() => {
     let active = true;
@@ -307,8 +308,8 @@ export default function HomeScreen() {
 
   const showVerificationUnavailable = () => {
     Alert.alert(
-      'Verification unavailable',
-      'FUTIA student email and OTP verification have not been connected yet. Your account remains unverified.'
+      'FUTIA verification unavailable',
+      'FUTIA verification is optional and only required for student-restricted communities. The document review process is not connected yet.'
     );
   };
 
@@ -317,7 +318,7 @@ export default function HomeScreen() {
   const shareAsText = async () => {
     if (!sharePost) return;
     await Share.share({
-      message: `${sharePost.content}\n\n— ${sharePost.author} · ${sharePost.department}\n\nLOOP — Stay in the loop.\nJoin the student community for FUTIA.`,
+      message: `${sharePost.content}\n\n— ${sharePost.author} · ${sharePost.department}\n\nLOOP — Stay in the loop.`,
       title: 'Share from LOOP',
     });
     setSharePost(null);
@@ -343,7 +344,7 @@ export default function HomeScreen() {
     if (!content) return;
 
     const newComment: Comment = {
-      id: Date.now(),
+      id: createLocalCommentId(),
       author: 'You',
       content,
       time: 'Just now',
@@ -387,7 +388,7 @@ export default function HomeScreen() {
     if (!content) return;
 
     const reply: Comment = {
-      id: Date.now(),
+      id: createLocalCommentId(),
       author: 'You',
       content,
       time: 'Just now',
@@ -413,7 +414,7 @@ export default function HomeScreen() {
 
   const openComposer = () => {
     setComposerReturnTab(activeTab);
-    setAudience('Campus');
+    setAudience('Everyone');
     setActiveTab('Create');
   };
 
@@ -471,10 +472,10 @@ export default function HomeScreen() {
   };
 
   const publishPost = () => {
-    if (!isStudentVerified) {
+    if (!session) {
       Alert.alert(
-        'Student verification required',
-        'You can browse and edit your profile, but publishing is restricted until FUTIA student verification is available and complete.'
+        'Sign in required',
+        'Sign in to publish to the LOOP community.'
       );
       return;
     }
@@ -485,12 +486,11 @@ export default function HomeScreen() {
 
     if (!content && !photoUri && !voiceUri && !validPoll) return;
 
-    const selectedCommunity = communityItems.find(item => item.name === audience);
     const newPost: Post = {
-      id: Date.now(),
+      id: createLocalPostId(),
       author: 'You',
       handle: '@you',
-      department: 'FUTIA student',
+      department: profile?.department ?? 'LOOP member',
       time: 'Just now',
       content,
       likes: 0,
@@ -501,7 +501,6 @@ export default function HomeScreen() {
       imageUri: photoUri ?? undefined,
       audioUri: voiceUri ?? undefined,
       audience,
-      communityId: selectedCommunity?.id,
       poll: validPoll ? {
         question: pollQuestion.trim(),
         options: [pollOptionOne.trim(), pollOptionTwo.trim()],
@@ -516,7 +515,7 @@ export default function HomeScreen() {
     setPollQuestion('');
     setPollOptionOne('');
     setPollOptionTwo('');
-    setAudience('Campus');
+    setAudience('Everyone');
     setActiveTab('Home');
     setToast('Posted!');
     setTimeout(() => setToast(''), 2200);
@@ -532,36 +531,6 @@ export default function HomeScreen() {
       } : post
     ));
   };
-
-  const composer = (
-    <View style={[s.composer, { backgroundColor: c.surface, borderColor: c.border }]}>
-      <View style={s.composerTop}>
-        <View style={[s.avatar, { backgroundColor: c.tag }]}>
-          <Text style={[s.avatarText, { color: c.primary }]}>Y</Text>
-        </View>
-        <Text style={[s.composerTitle, { color: c.text }]}>What’s on your mind?</Text>
-      </View>
-      <TextInput
-        style={[s.input, { color: c.input }]}
-        placeholder="Ask a question, share an idea or start a discussion..."
-        placeholderTextColor={c.muted}
-        multiline
-        value={draft}
-        onChangeText={setDraft}
-        maxLength={1000}
-      />
-      <View style={[s.composerBottom, { borderColor: c.border }]}>
-        <Text style={[s.charCount, { color: c.muted }]}>{draft.length}/1000</Text>
-        <Pressable
-          onPress={publishPost}
-          disabled={!draft.trim()}
-          style={[s.postButton, { backgroundColor: '#E05A2B' }, !draft.trim() && { opacity: 0.4 }]}
-        >
-          <Text style={s.postButtonText}>Post</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
 
   const filteredPosts = activeFilter === 'For you'
     ? posts
@@ -661,7 +630,7 @@ export default function HomeScreen() {
           <Plus size={17} color="#FFFFFF" />
         </View>
         <Text style={{ color: c.muted, fontSize: 13, flex: 1 }}>
-          What's happening at FUTIA?
+          What&apos;s happening on LOOP?
         </Text>
         <ImagePlus size={19} color={c.muted} />
       </Pressable>
@@ -1094,7 +1063,7 @@ export default function HomeScreen() {
         <View style={{ paddingTop: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, gap: 10 }}>
             <View>
-              <Text style={[s.eyebrow, { color: '#F05A28' }]}>FUTIA NETWORK</Text>
+              <Text style={[s.eyebrow, { color: '#F05A28' }]}>DISCOVER COMMUNITIES</Text>
               <Text style={{ color: c.text, fontSize: 25, fontWeight: '800', marginTop: 5 }}>Communities</Text>
             </View>
             <Pressable onPress={() => setCommunityFilter('Interest')} style={{ backgroundColor: '#F05A28', paddingHorizontal: 13, paddingVertical: 11, borderRadius: 9, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -1133,21 +1102,17 @@ export default function HomeScreen() {
                 <Text style={{ color: c.muted, fontSize: 12, marginTop: 5, lineHeight: 17 }}>{item.description}</Text>
               </View>
               <Pressable onPress={() => {
-                  if (!isStudentVerified) {
-                    Alert.alert(
-                      'Student verification required',
-                      'Joining communities is restricted until FUTIA student verification is complete.'
-                    );
-                    return;
-                  }
-                  setJoinedCommunities(current => ({ ...current, [item.id]: !current[item.id] }));
-                }} style={{ flexShrink: 0, borderWidth: 1, borderColor: joinedCommunities[item.id] ? '#F05A28' : c.border, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8 }}>
-                <Text style={{ color: joinedCommunities[item.id] ? '#F05A28' : c.text, fontSize: 11, fontWeight: '700' }}>{joinedCommunities[item.id] ? 'Joined' : 'Join'}</Text>
+                  Alert.alert(
+                    'FUTIA community access unavailable',
+                    'This community preview is FUTIA-focused. Membership approval and verification permissions are not connected yet.'
+                  );
+                }} style={{ flexShrink: 0, borderWidth: 1, borderColor: c.border, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8 }}>
+                <Text style={{ color: c.text, fontSize: 11, fontWeight: '700' }}>Request</Text>
               </Pressable>
             </View>
           ))}
           {filtered.length === 0 && <Text style={{ color: c.muted, paddingVertical: 25 }}>No matching communities.</Text>}
-          <Text style={{ color: c.muted, fontSize: 10, marginTop: 20, lineHeight: 16 }}>Preview communities and memberships are stored locally on this device. Group creation and membership sync are not connected to the server yet.</Text>
+          <Text style={{ color: c.muted, fontSize: 10, marginTop: 20, lineHeight: 16 }}>These community previews are FUTIA-focused. FUTIA-restricted membership requires verification; community and membership services are not connected yet.</Text>
         </View>
       );
     }
@@ -1220,7 +1185,7 @@ export default function HomeScreen() {
               <ChevronRight size={16} color={c.muted} />
             </Pressable>
           ))}
-          <Text style={{ color: c.muted, fontSize: 10, marginTop: 20, lineHeight: 16 }}>Sample conversations are for interface testing. Messages are local only and are not delivered to other students.</Text>
+          <Text style={{ color: c.muted, fontSize: 10, marginTop: 20, lineHeight: 16 }}>Sample conversations are for interface testing. Messages are local only and are not delivered.</Text>
         </View>
       );
     }
@@ -1304,7 +1269,7 @@ export default function HomeScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
                   <ShieldCheck size={15} color="#F05A28" />
                   <Text style={{ color: c.muted, fontSize: 11 }}>
-                    {isStudentVerified ? 'Verified FUTIA student' : 'Not yet student-verified'}
+                    FUTIA verification is separate and not connected
                   </Text>
                 </View>
 
@@ -1562,10 +1527,7 @@ export default function HomeScreen() {
       );
 
       const audienceOptions = [
-        'Campus',
-        ...communityItems
-          .filter(item => joinedCommunities[item.id])
-          .map(item => item.name),
+        'Everyone',
       ];
 
       const seconds = Math.floor(recorderState.durationMillis / 1000);
@@ -1661,23 +1623,21 @@ export default function HomeScreen() {
                     }}
                   >
                     <Text style={{ color: '#F8FAFC', fontSize: 13 }}>
-                      {option === 'Campus' ? 'General Campus' : option}
+                      {option}
                       {audience === option ? '  ✓' : ''}
                     </Text>
                   </Pressable>
                 ))}
-                {audienceOptions.length === 1 && (
-                  <Text style={{ color: '#94A3B8', fontSize: 11, padding: 9 }}>
-                    Join a community first to post directly to it.
-                  </Text>
-                )}
+                <Text style={{ color: '#94A3B8', fontSize: 11, padding: 9 }}>
+                  FUTIA community posting will be available after its verification and membership permissions are connected.
+                </Text>
               </View>
             )}
 
             <TextInput
               value={draft}
               onChangeText={setDraft}
-              placeholder="What's happening at FUTIA?"
+              placeholder="What's happening on LOOP?"
               placeholderTextColor="#64748B"
               multiline
               autoFocus
@@ -1899,7 +1859,7 @@ export default function HomeScreen() {
             accessibilityLabel="Notifications"
             onPress={() => Alert.alert(
               'Notifications',
-              'Notifications are not connected yet. This area will show campus updates when the service is available.'
+              'Notifications are not connected yet. This area will show updates from LOOP when the service is available.'
             )}
             style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
           >
@@ -1939,7 +1899,7 @@ export default function HomeScreen() {
             autoFocus
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search campus conversations"
+            placeholder="Search LOOP conversations"
             placeholderTextColor={c.muted}
             style={[s.searchInput, { color: c.text }]}
             returnKeyType="search"
@@ -2028,7 +1988,7 @@ export default function HomeScreen() {
                       <Text style={s.shareCardLogo}>
                         loop<Text style={{ color: '#E05A2B' }}>.</Text>
                       </Text>
-                      <Text style={s.shareCardCampus}>FUTIA</Text>
+                      <Text style={s.shareCardCampus}>LOOP</Text>
                     </View>
 
                     <Text style={s.shareCardContent}>
@@ -2044,7 +2004,7 @@ export default function HomeScreen() {
 
                     <View style={s.shareCardFooter}>
                       <Text style={s.shareCardTagline}>STAY IN THE LOOP.</Text>
-                      <Text style={s.shareCardBrand}>LOOP · FUTIA</Text>
+                      <Text style={s.shareCardBrand}>LOOP · GLOBAL COMMUNITY</Text>
                     </View>
                   </View>
                 </ViewShot>

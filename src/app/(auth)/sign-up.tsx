@@ -1,21 +1,12 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Link, router } from 'expo-router';
 import * as Linking from 'expo-linking';
-import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../../../lib/auth';
 const ORANGE = '#F05A28';
 export default function SignUpScreen() {
   const { signUp } = useAuth();
-  React.useEffect(() => {
-    console.log('[LOOP AUTH REDIRECT]', Linking.createURL(
-        'callback',
-        Constants.executionEnvironment === ExecutionEnvironment.StoreClient
-          ? { scheme: 'exp' }
-          : undefined
-      ));
-  }, []);
   const [name,setName]=useState(''); const [username,setUsername]=useState(''); const [email,setEmail]=useState(''); const [password,setPassword]=useState('');
   const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState('');
   const submit=async()=>{
@@ -26,15 +17,13 @@ export default function SignUpScreen() {
     if(password.length<8){setError('Use a password with at least 8 characters.');return;}
     setBusy(true);setError('');setNotice('');
     try{
-      const redirectUrl = Linking.createURL('callback');
-      console.log('[LOOP AUTH REDIRECT]', redirectUrl);
-      const result=await signUp({email:e,password,options:{data:{display_name:n,username:u},emailRedirectTo: redirectUrl}});
+      const result=await signUp({email:e,password,options:{data:{display_name:n,username:u},emailRedirectTo:Linking.createURL('callback')}});
       if(result.needsEmailConfirmation)setNotice('Check your email for the confirmation link. Open it on this device, then return to LOOP.');
       else router.replace('/');
     }catch(err:any){setError(err?.message||'Account creation failed. Please try again.');}finally{setBusy(false);}
   };
   return <KeyboardAvoidingView style={s.screen} behavior={Platform.OS==='ios'?'padding':undefined}><StatusBar style="dark"/><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-    <View style={s.mark}><Text style={s.markText}>L</Text></View><Text style={s.brand}>loop.</Text><Text style={s.heading}>Create your account</Text><Text style={s.copy}>Start with your account details. FUTIA enrollment verification is a separate step.</Text>
+    <View style={s.mark}><Text style={s.markText}>L</Text></View><Text style={s.brand}>loop.</Text><Text style={s.heading}>Create your account</Text><Text style={s.copy}>Create a global LOOP account. FUTIA verification is optional and only applies to student-restricted communities.</Text>
     <Text style={s.label}>Full name</Text><TextInput value={name} onChangeText={setName} style={s.input} placeholder="Your name" placeholderTextColor="#89919D" autoCapitalize="words" maxLength={60}/>
     <Text style={s.label}>Username</Text><TextInput value={username} onChangeText={v=>setUsername(v.toLowerCase().replace(/[^a-z0-9_]/g,''))} style={s.input} placeholder="e.g. rix_udo" placeholderTextColor="#89919D" autoCapitalize="none" maxLength={24}/><Text style={s.hint}>3–24 characters. Letters, numbers and underscores.</Text>
     <Text style={s.label}>Email address</Text><TextInput value={email} onChangeText={setEmail} style={s.input} placeholder="you@example.com" placeholderTextColor="#89919D" autoCapitalize="none" keyboardType="email-address" autoComplete="email"/>

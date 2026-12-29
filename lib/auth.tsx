@@ -122,8 +122,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data, error } = await supabase.auth.signUp(credentials);
     if (error) throw error;
 
-    // Email-confirmation signups have no session. The database trigger
-    // creates their profile when the auth account is inserted.
+    // Email-confirmation signups have no session; the confirmation callback
+    // creates the profile after exchanging the link for an authenticated session.
     if (data.session && data.user) {
       await ensureProfileFromUser(data.user);
     }
