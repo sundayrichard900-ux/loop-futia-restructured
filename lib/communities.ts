@@ -1,3 +1,4 @@
+import { dispatchPushForEvent } from './notifications';
 import { supabase } from './supabase';
 export type CommunityPrivacy = 'open' | 'private';
 export type CommunityMembershipStatus = 'pending' | 'active' | 'declined' | 'banned';
@@ -45,6 +46,7 @@ export async function createCommunity(input: { name: string; description: string
 export async function joinCommunity(communityId: string, privacy: CommunityPrivacy) {
   const { data, error } = await supabase.rpc(privacy === 'open' ? 'join_open_community' : 'request_community_membership', { p_community_id: communityId });
   if (error) throw error;
+  if (data === 'pending') void dispatchPushForEvent('community_request','community',communityId);
   return data as 'joined' | 'pending';
 }
 export async function leaveCommunity(communityId: string) {
@@ -54,6 +56,7 @@ export async function leaveCommunity(communityId: string) {
 export async function reviewCommunityRequest(communityId: string, userId: string, decision: 'active' | 'declined' | 'banned') {
   const { error } = await supabase.rpc('review_community_membership', { p_community_id: communityId, p_user_id: userId, p_decision: decision });
   if (error) throw error;
+  if (decision === 'active') void dispatchPushForEvent('community_join','community',communityId);
 }
 
 export type CommunityJoinRequest = {
