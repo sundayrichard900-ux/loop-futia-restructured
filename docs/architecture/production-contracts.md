@@ -6,7 +6,7 @@ This document describes the Supabase and client contracts used by the production
 
 - The React Native app uses Expo Router and Supabase Auth.
 - Supabase JS manages session persistence and token refresh. REST/auth requests have a 20-second timeout; Realtime uses its own WebSocket lifecycle.
-- Authenticated data access is protected by Row Level Security (RLS). Client code must never contain the service-role key.
+- Authenticated data access is protected by Row Level Security (RLS). Client code must never contain the service-role key. Security-definer RPCs are intentionally callable by authenticated users for validated server-side writes and aggregate reads; they revoke public/anonymous execution, use fixed search paths, and enforce caller or membership checks. Supabase's leaked-password protection is currently disabled and must be enabled in Auth security settings before public release.
 - lib/supabase.ts reads EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY.
 
 ## Social and feed contracts
