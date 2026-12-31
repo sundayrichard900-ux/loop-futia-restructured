@@ -21,9 +21,9 @@ export async function loadSavedPostIds() {
 export async function repostPost(postId: string, quote = '') {
   const user = (await supabase.auth.getUser()).data.user;
   if (!user) throw new Error('Sign in to repost.');
-  const { error } = await supabase.rpc('repost_post', { p_post_id: postId, p_quote: quote.trim().slice(0, 1000) });
+  const { data, error } = await supabase.rpc('repost_post', { p_post_id: postId, p_quote: quote.trim().slice(0, 1000) });
   if (error) throw error;
-  void dispatchPushForEvent('repost','post',postId);
+  if (data) void dispatchPushForEvent('repost','post',postId);
 }
 export async function reportContent(input: { targetType: ReportTarget; targetId: string; reason: ReportReason; details?: string }) {
   const user = (await supabase.auth.getUser()).data.user;
