@@ -64,7 +64,7 @@ Deno.test("fails closed when the moderator registry cannot be queried", async ()
 
 Deno.test("rejects tokens beyond the configured size limit", async () => {
   const result = await authorizeLoopModerator(
-    \`Bearer \${"a".repeat(8_193)}\`,
+    "Bearer " + "a".repeat(8_193),
     directory(),
   );
   assertEquals(result, { status: "unauthorized" });
