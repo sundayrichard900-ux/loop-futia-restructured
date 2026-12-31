@@ -5,16 +5,22 @@ import {
   StyleSheet,
   Text,
   View,
+  useColorScheme,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import { supabase } from '../../lib/supabase';
 import { ensureProfileFromUser } from '../../lib/auth';
+import { Colors } from '@/constants/theme';
+
+type Palette = typeof Colors.light | typeof Colors.dark;
 
 type CallbackStatus = 'loading' | 'success' | 'error';
 
 export default function AuthCallbackScreen() {
+  const palette = useColorScheme() === 'dark' ? Colors.dark : Colors.light;
+  const styles = createStyles(palette);
   const params = useLocalSearchParams<{
     code?: string;
     token_hash?: string;
@@ -135,9 +141,9 @@ export default function AuthCallbackScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="dark" />
+      <StatusBar style={palette === Colors.dark ? "light" : "dark"} />
 
-      {status === 'loading' && <ActivityIndicator color="#F05A28" size="large" />}
+      {status === 'loading' && <ActivityIndicator color={palette.primary} size="large" />}
       {status === 'success' && (
         <View style={styles.successMark}>
           <Text style={styles.successMarkText}>✓</Text>
@@ -173,76 +179,78 @@ export default function AuthCallbackScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#F7F5F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 28,
-  },
-  brand: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#172033',
-    marginTop: 18,
-  },
-  message: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: '#647084',
-    textAlign: 'center',
-    marginTop: 12,
-  },
-  successMark: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#E2F2E9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  successMarkText: {
-    color: '#237A49',
-    fontSize: 25,
-    fontWeight: '700',
-  },
-  errorMark: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#FBE8E5',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  errorMarkText: {
-    color: '#B83D2E',
-    fontSize: 25,
-    fontWeight: '700',
-  },
-  actions: {
-    width: '100%',
-    marginTop: 28,
-    gap: 12,
-  },
-  primaryButton: {
-    backgroundColor: '#172033',
-    paddingVertical: 14,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  secondaryButton: {
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  secondaryButtonText: {
-    color: '#647084',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-});
+function createStyles(palette: Palette) {
+  return StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: palette.background,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 28,
+    },
+    brand: {
+      fontSize: 24,
+      fontWeight: '900',
+      color: palette.text,
+      marginTop: 18,
+    },
+    message: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: palette.textSecondary,
+      textAlign: 'center',
+      marginTop: 12,
+    },
+    successMark: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: palette.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    successMarkText: {
+      color: palette.success,
+      fontSize: 25,
+      fontWeight: '700',
+    },
+    errorMark: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: palette.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    errorMarkText: {
+      color: palette.danger,
+      fontSize: 25,
+      fontWeight: '700',
+    },
+    actions: {
+      width: '100%',
+      marginTop: 28,
+      gap: 12,
+    },
+    primaryButton: {
+      backgroundColor: palette.primaryAction,
+      paddingVertical: 14,
+      borderRadius: 10,
+      alignItems: 'center',
+    },
+    primaryButtonText: {
+      color: '#FFFFFF',
+      fontSize: 15,
+      fontWeight: '700',
+    },
+    secondaryButton: {
+      paddingVertical: 12,
+      alignItems: 'center',
+    },
+    secondaryButtonText: {
+      color: palette.primary,
+      fontSize: 14,
+      fontWeight: '600',
+    },
+  });
+}
