@@ -8,7 +8,6 @@ export type Profile = {
   id: string;
   username: string;
   display_name: string;
-  department: string | null;
   avatar_url: string | null;
 };
 
@@ -39,7 +38,6 @@ export type SocialPost = {
   userId: string;
   author: string;
   handle: string;
-  department: string;
   createdAt: string;
   time: string;
   content: string;
@@ -94,7 +92,7 @@ async function loadProfiles(userIds: string[]) {
 
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, username, display_name, department, avatar_url')
+    .select('id, username, display_name, avatar_url')
     .in('id', ids);
 
   if (error) throw error;
@@ -167,7 +165,6 @@ async function enrichPosts(rows: PostRow[], viewerId: string): Promise<SocialPos
       userId: post.user_id,
       author: profile?.display_name ?? 'LOOP member',
       handle: profile?.username ? `@${profile.username}` : '@member',
-      department: profile?.department ?? 'LOOP member',
       createdAt: post.created_at,
       time: relativeTime(post.created_at),
       content: post.content,
@@ -289,7 +286,6 @@ export async function createTextPost(
     userId: post.user_id,
     author: authorProfile?.display_name ?? 'LOOP member',
     handle: authorProfile?.username ? `@${authorProfile.username}` : '@member',
-    department: authorProfile?.department ?? 'LOOP member',
     createdAt: post.created_at,
     time: relativeTime(post.created_at),
     content: post.content,
