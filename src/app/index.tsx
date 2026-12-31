@@ -25,7 +25,7 @@ import { PRIVACY_POLICY_VERSION } from '@/constants/legalDocuments';
 import { useAppearance } from '@/contexts/appearance-context';
 import { Avatar } from '@/components/Avatar';
 import { NewChatModal } from '@/components/NewChatModal';
-import { CommunityCreateModal } from '@/components/CommunityCreateModal';
+import { CommunityCreateTrigger } from '@/components/CommunityCreateModal';
 import { CommunityRequestsModal } from '@/components/CommunityRequestsModal';
 import { InterestOnboardingModal } from '@/components/InterestOnboardingModal';
 import { StoriesStrip } from '@/components/StoriesStrip';
