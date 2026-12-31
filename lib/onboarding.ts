@@ -14,7 +14,7 @@ export async function isOnboardingCompleted(userId: string) {
   if (error) throw error;
   return !!data.onboarding_completed;
 }
-export async function saveUserInterests(userId: string, interests: string[]) {
+export async function saveUserInterests(interests: string[]) {
   const unique = [...new Set(interests)].filter(value => (LOOP_INTERESTS as readonly string[]).includes(value));
   if (unique.length < 3) throw new Error('Choose at least three interests.');
   const { error } = await supabase.rpc('complete_onboarding', { p_interests: unique });
