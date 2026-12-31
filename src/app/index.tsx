@@ -16,7 +16,7 @@ import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import {
   Search, Bell, Users, MessageCircle, UserRound, Plus,
-  Send, Settings, Sun, Moon, ShieldCheck, ArrowLeft,
+  Send, Settings, Sun, Moon, ArrowLeft,
   ChevronRight, ImagePlus, Mic, X, Heart,
   Share2, House, LogOut,
 } from 'lucide-react-native';
@@ -142,6 +142,10 @@ export default function HomeScreen() {
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
   const signOutInProgress = useRef(false);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
+  const [deleteAccountConfirmation, setDeleteAccountConfirmation] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState('');
 
   const { session, loading: authLoading, signOut } = useAuth();
   const [profile, setProfile] = useState<ProfileRecord | null>(null);
@@ -191,6 +195,34 @@ export default function HomeScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: () => void performSignOut() },
     ]);
+  };
+
+  const deleteAccount = async () => {
+    if (deleteAccountConfirmation.trim() !== 'DELETE') {
+      setDeleteAccountError('Type DELETE exactly to confirm account deletion.');
+      return;
+    }
+    if (!session?.user?.id || deletingAccount) {
+      setDeleteAccountError('Sign in again before deleting your account.');
+      return;
+    }
+
+    setDeletingAccount(true);
+    setDeleteAccountError('');
+    try {
+      const { error } = await supabase.functions.invoke('delete-account', {
+        body: { confirmation: 'DELETE' },
+      });
+      if (error) throw error;
+
+      setDeleteAccountOpen(false);
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+      router.replace('/(auth)/sign-in');
+    } catch (error) {
+      setDeleteAccountError(error instanceof Error ? error.message : 'Account deletion failed. Please contact privacy support.');
+    } finally {
+      setDeletingAccount(false);
+    }
   };
 
   const loadMorePosts = async () => {
@@ -1592,6 +1624,17 @@ export default function HomeScreen() {
                 <Text style={{ color: c.muted, fontSize: 10, lineHeight: 16, marginTop: 8 }}>
                   Privacy preferences, data access and account deletion require secure backend integration and will not be shown as active until those services are ready.
                 </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setDeleteAccountConfirmation('');
+                    setDeleteAccountError('');
+                    setDeleteAccountOpen(true);
+                  }}
+                  style={{ minHeight: 50, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderColor: c.border, marginTop: 12 }}
+                >
+                  <Text style={{ color: '#B42318', fontWeight: '700' }}>Delete account</Text>
+                </Pressable>
                 {signOutError ? (
                   <Text accessibilityRole="alert" style={{ color: '#B42318', fontSize: 12, lineHeight: 18, marginTop: 12 }}>
                     Could not sign out: {signOutError}
@@ -1612,6 +1655,72 @@ export default function HomeScreen() {
                     {signingOut ? 'Signing out…' : 'Sign out'}
                   </Text>
                 </Pressable>
+              </View>
+            </View>
+          </Modal>
+
+          <Modal
+            visible={deleteAccountOpen}
+            transparent
+            animationType="fade"
+            onRequestClose={() => {
+              if (!deletingAccount) {
+                setDeleteAccountOpen(false);
+                setDeleteAccountConfirmation('');
+                setDeleteAccountError('');
+              }
+            }}
+          >
+            <View style={{ flex: 1, justifyContent: 'center', backgroundColor: '#0009', padding: 20 }}>
+              <View style={{ backgroundColor: c.surface, borderRadius: 18, padding: 22 }}>
+                <Text style={{ color: c.text, fontSize: 19, fontWeight: '800' }}>Delete your account?</Text>
+                <Text style={{ color: c.muted, fontSize: 13, lineHeight: 20, marginTop: 10 }}>
+                  This permanently deletes your LOOP account and its current account-linked records, including your profile, posts, comments, likes, follows, privacy preferences and consent history. This cannot be undone.
+                </Text>
+                <Text style={{ color: c.text, fontSize: 12, fontWeight: '700', marginTop: 18, marginBottom: 7 }}>
+                  Type DELETE to confirm
+                </Text>
+                <TextInput
+                  value={deleteAccountConfirmation}
+                  onChangeText={value => {
+                    setDeleteAccountConfirmation(value);
+                    setDeleteAccountError('');
+                  }}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  editable={!deletingAccount}
+                  placeholder="DELETE"
+                  placeholderTextColor={c.muted}
+                  accessibilityLabel="Type DELETE to confirm account deletion"
+                  style={{ minHeight: 48, borderWidth: 1, borderColor: c.border, borderRadius: 9, paddingHorizontal: 13, color: c.text }}
+                />
+                {!!deleteAccountError && (
+                  <Text accessibilityRole="alert" style={{ color: '#B42318', fontSize: 12, lineHeight: 18, marginTop: 10 }}>
+                    {deleteAccountError}
+                  </Text>
+                )}
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={deletingAccount}
+                    onPress={() => {
+                      setDeleteAccountOpen(false);
+                      setDeleteAccountConfirmation('');
+                      setDeleteAccountError('');
+                    }}
+                    style={{ flex: 1, minHeight: 48, borderWidth: 1, borderColor: c.border, borderRadius: 9, alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <Text style={{ color: c.text, fontWeight: '700' }}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={deletingAccount || deleteAccountConfirmation.trim() !== 'DELETE'}
+                    onPress={deleteAccount}
+                    style={{ flex: 1, minHeight: 48, backgroundColor: '#B42318', borderRadius: 9, alignItems: 'center', justifyContent: 'center', opacity: deletingAccount || deleteAccountConfirmation.trim() !== 'DELETE' ? 0.55 : 1 }}
+                  >
+                    {deletingAccount ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Delete account</Text>}
+                  </Pressable>
+                </View>
               </View>
             </View>
           </Modal>
