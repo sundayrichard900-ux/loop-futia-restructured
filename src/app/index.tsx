@@ -2333,11 +2333,13 @@ export default function HomeScreen() {
               {profileTab === 'Posts' || profileTab === 'Media' || profileTab === 'Saved' ? (
                 <View style={{ paddingTop: 10 }}>
                   {profilePosts.map(post => (
-                    <Pressable key={String(post.id)} onPress={() => setSelectedPostId(post.id)} style={{ paddingVertical: 15, borderBottomWidth: 1, borderColor: c.border }}>
+                    <Pressable key={post.feedId ?? String(post.id)} onPress={() => setSelectedPostId(post.id)} style={{ paddingVertical: 15, borderBottomWidth: 1, borderColor: c.border }}>
+                      {post.isRepost ? <Text style={{ color: c.muted, fontSize: 10, fontWeight: '700', marginBottom: 8 }}>{viewingOwnProfile ? 'You reposted' : (displayedProfile?.display_name ?? 'This user') + ' reposted'}</Text> : null}
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
                         <Avatar name={post.author} imageUrl={post.profile?.avatar_url} size={34} />
                         <View style={{ flex: 1 }}><Text style={{ color: c.text, fontSize: 12, fontWeight: '800' }}>{post.author}</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 2 }}>{post.time} · {post.tag}</Text></View>
                       </View>
+                      {post.repostQuote ? <Text style={{ color: c.text, fontSize: 13, lineHeight: 19, marginTop: 9, marginBottom: 4 }}>{post.repostQuote}</Text> : null}
                       <Text numberOfLines={5} style={{ color: c.text, fontSize: 13, lineHeight: 20, marginTop: 10 }}>{post.content}</Text>
                       {post.media?.filter(item => item.kind === 'image' && item.url).length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 9 }}>
                         {post.media.filter(item => item.kind === 'image' && item.url).map((item,index) => <Image key={item.path ?? index} source={{ uri: item.url }} style={{ width: 145, height: Math.max(90, Math.min(190, 145 / (item.aspectRatio ?? 1.3))), borderRadius: 9, marginRight: 7 }} resizeMode="contain" />)}
