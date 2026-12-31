@@ -2813,9 +2813,9 @@ export default function HomeScreen() {
                   ) : (
                     <>
                       {([
-                        ['analytics_enabled', 'Product analytics', 'Allow optional usage analytics to help improve LOOP. Analytics collection is not active in this preview.'],
-                        ['personalization_enabled', 'Personalised recommendations', 'Allow your activity to be used to personalise feed recommendations when this feature is introduced.'],
-                        ['marketing_enabled', 'Product updates and offers', 'Allow LOOP to send optional product announcements and promotional messages.'],
+                        ['analytics_enabled', 'Product analytics', 'Allow optional usage analytics to help improve LOOP. LOOP does not currently collect optional in-app analytics.'],
+                        ['personalization_enabled', 'Personalised recommendations', 'When enabled, your selected interests can influence the order of posts in your For You feed.'],
+                        ['marketing_enabled', 'Product updates and offers', 'Allow optional product announcements and promotional messages. LOOP does not currently send promotional messages.'],
                       ] as const).map(([key, label, description]) => (
                         <Pressable
                           key={key}
