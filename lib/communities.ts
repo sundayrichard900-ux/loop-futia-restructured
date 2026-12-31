@@ -1,0 +1,57 @@
+import { supabase } from './supabase';
+export type CommunityPrivacy = 'open' | 'private';
+export type CommunityMembershipStatus = 'pending' | 'active' | 'declined' | 'banned';
+export type Community = {
+  id: string; slug: string; name: string; description: string; category: string;
+  privacy: CommunityPrivacy; createdBy: string; createdAt: string; memberCount: number;
+  membership: CommunityMembershipStatus | null; role: 'owner' | 'moderator' | 'member' | null;
+};
+export async function loadCommunities(userId: string, search = ''): Promise<Community[]> {
+  let request = supabase.from('communities').select('id,slug,name,description,category,privacy,created_by,created_at')
+    .order('created_at', { ascending: false }).limit(100);
+  const term = search.trim().replace(/[%_,]/g, ' ').slice(0, 50);
+  if (term) request = request.or('name.ilike.%' + term + '%,description.ilike.%' + term + '%,category.ilike.%' + term + '%');
+  const { data, error } = await request;
+  if (error) throw error;
+  const ids = (data ?? []).map(row => row.id);
+  if (!ids.length) return [];
+  const [membershipResult, countResult] = await Promise.all([
+    supabase.from('community_members').select('community_id,status,role').eq('user_id', userId).in('community_id', ids),
+    supabase.from('community_members').select('community_id').eq('status', 'active').in('community_id', ids),
+  ]);
+  if (membershipResult.error) throw membershipResult.error;
+  if (countResult.error) throw countResult.error;
+  const memberships = new Map((membershipResult.data ?? []).map(row => [row.community_id, row]));
+  const counts = new Map<string, number>();
+  for (const row of countResult.data ?? []) counts.set(row.community_id, (counts.get(row.community_id) ?? 0) + 1);
+  return (data ?? []).map(row => {
+    const membership = memberships.get(row.id);
+    return {
+      id: row.id, slug: row.slug, name: row.name, description: row.description,
+      category: row.category, privacy: row.privacy, createdBy: row.created_by,
+      createdAt: row.created_at, memberCount: counts.get(row.id) ?? 0,
+      membership: (membership?.status as CommunityMembershipStatus | undefined) ?? null,
+      role: (membership?.role as Community['role']) ?? null,
+    };
+  });
+}
+export async function createCommunity(input: { name: string; description: string; category: string; privacy: CommunityPrivacy }) {
+  const { data, error } = await supabase.rpc('create_community', {
+    p_name: input.name.trim(), p_description: input.description.trim(), p_category: input.category, p_privacy: input.privacy,
+  });
+  if (error) throw error;
+  return data as string;
+}
+export async function joinCommunity(communityId: string, privacy: CommunityPrivacy) {
+  const { data, error } = await supabase.rpc(privacy === 'open' ? 'join_open_community' : 'request_community_membership', { p_community_id: communityId });
+  if (error) throw error;
+  return data as 'joined' | 'pending';
+}
+export async function leaveCommunity(communityId: string) {
+  const { error } = await supabase.rpc('leave_community', { p_community_id: communityId });
+  if (error) throw error;
+}
+export async function reviewCommunityRequest(communityId: string, userId: string, decision: 'active' | 'declined' | 'banned') {
+  const { error } = await supabase.rpc('review_community_membership', { p_community_id: communityId, p_user_id: userId, p_decision: decision });
+  if (error) throw error;
+}
