@@ -1908,7 +1908,7 @@ export default function HomeScreen() {
       setChatItems(refreshed);
       void setTypingState(selectedChat, session.user.id, false).catch(() => undefined);
     } catch (error) {
-      await queueMessage({ clientMessageId, conversationId: selectedChat, payload: { body: content, type: optimistic.type, media: optimistic.media, replyToId: optimistic.replyToId } });
+      await queueMessage({ clientMessageId, userId: session.user.id, conversationId: selectedChat, payload: { body: content, type: optimistic.type, media: optimistic.media, replyToId: optimistic.replyToId } });
       await updateQueuedMessageFailure(clientMessageId, error instanceof Error ? error.message : 'Send failed');
       setChatMessages(current => {
         const next = { ...current, [selectedChat]: (current[selectedChat] ?? []).map(message => message.clientMessageId === clientMessageId ? { ...message, status: 'failed' as const } : message) };
