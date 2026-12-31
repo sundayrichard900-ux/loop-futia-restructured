@@ -2694,6 +2694,14 @@ export default function HomeScreen() {
                   </View>
                 </View>
                 <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setInterestOnboardingOpen(true)}
+                  style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: c.border, marginTop: 8 }}
+                >
+                  <View><Text style={{ color: c.text, fontWeight: '700' }}>Manage interests</Text><Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>Choose what shapes your For You feed</Text></View>
+                  <ChevronRight size={17} color={c.muted} />
+                </Pressable>
+                <Pressable
                   onPress={() => setDataSaver(value => !value)}
                   style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
                 >
@@ -2706,7 +2714,7 @@ export default function HomeScreen() {
                   </Text>
                 </Pressable>
                 <Text style={{ color: c.muted, fontSize: 10, lineHeight: 16, marginTop: 8 }}>
-                  Optional privacy preferences are saved to your account. Analytics, personalised recommendations and marketing delivery are not active in this preview.
+                  Personalisation uses your selected interests when enabled. Optional in-app analytics and promotional messages are not currently used.
                 </Text>
                 <Pressable
                   accessibilityRole="button"
