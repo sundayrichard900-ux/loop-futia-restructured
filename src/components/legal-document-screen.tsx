@@ -1,6 +1,10 @@
 import { router } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Colors } from '@/constants/theme';
+import { useAppearance } from '@/contexts/appearance-context';
+
+type Palette = typeof Colors.light | typeof Colors.dark;
 
 type Props = {
   title: string;
@@ -12,6 +16,8 @@ function cleanMarkdown(value: string) {
 }
 
 export default function LegalDocumentScreen({ title, content }: Props) {
+  const { colors: palette } = useAppearance();
+  const styles = createStyles(palette);
   const lines = content.split(/\r?\n/);
   return (
     <View style={styles.screen}>
@@ -22,7 +28,7 @@ export default function LegalDocumentScreen({ title, content }: Props) {
           onPress={() => router.back()}
           style={styles.back}
         >
-          <ChevronLeft size={22} color="#172033" />
+          <ChevronLeft size={22} color={palette.text} />
         </Pressable>
         <Text style={styles.title}>{title}</Text>
       </View>
@@ -45,18 +51,20 @@ export default function LegalDocumentScreen({ title, content }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F7F5F0' },
-  header: { minHeight: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, borderBottomWidth: 1, borderColor: '#E2E5E9', backgroundColor: '#FFFFFF' },
-  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  title: { color: '#172033', fontSize: 17, fontWeight: '800', marginLeft: 8 },
-  content: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 48 },
-  draftBanner: { backgroundColor: '#FFF3DF', borderRadius: 10, padding: 13, marginBottom: 18 },
-  draftText: { color: '#8A4B10', fontSize: 11, fontWeight: '900', letterSpacing: 0.4 },
-  draftDescription: { color: '#75420D', fontSize: 11, lineHeight: 17, marginTop: 5 },
-  heading: { color: '#172033', fontSize: 17, fontWeight: '800', marginTop: 22, marginBottom: 8 },
-  subheading: { color: '#273244', fontSize: 14, fontWeight: '800', marginTop: 15, marginBottom: 6 },
-  paragraph: { color: '#344054', fontSize: 12, lineHeight: 19, marginBottom: 10 },
-  bullet: { color: '#344054', fontSize: 12, lineHeight: 19, marginLeft: 8, marginBottom: 6 },
-  quote: { color: '#8A4B10', backgroundColor: '#FFF3DF', borderRadius: 8, padding: 10, fontSize: 11, lineHeight: 17, marginBottom: 10 },
-});
+function createStyles(palette: Palette) {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: palette.background },
+    header: { minHeight: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, borderBottomWidth: 1, borderColor: palette.border, backgroundColor: palette.backgroundElement },
+    back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    title: { color: palette.text, fontSize: 17, fontWeight: '800', marginLeft: 8 },
+    content: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 48 },
+    draftBanner: { backgroundColor: palette.skyTint, borderRadius: 10, padding: 13, marginBottom: 18 },
+    draftText: { color: palette.warning, fontSize: 11, fontWeight: '900', letterSpacing: 0.4 },
+    draftDescription: { color: palette.textSecondary, fontSize: 11, lineHeight: 17, marginTop: 5 },
+    heading: { color: palette.text, fontSize: 17, fontWeight: '800', marginTop: 22, marginBottom: 8 },
+    subheading: { color: palette.text, fontSize: 14, fontWeight: '800', marginTop: 15, marginBottom: 6 },
+    paragraph: { color: palette.text, fontSize: 12, lineHeight: 19, marginBottom: 10 },
+    bullet: { color: palette.text, fontSize: 12, lineHeight: 19, marginLeft: 8, marginBottom: 6 },
+    quote: { color: palette.primary, backgroundColor: palette.surfaceAlt, borderRadius: 8, padding: 10, fontSize: 11, lineHeight: 17, marginBottom: 10 },
+  });
+}
