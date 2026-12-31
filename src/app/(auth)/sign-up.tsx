@@ -19,7 +19,7 @@ import { PRIVACY_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '@/constants/le
 import { Colors } from '@/constants/theme';
 import { useAppearance } from '@/contexts/appearance-context';
 
-type Palette = typeof Colors.light | typeof Colors.dark;
+type Palette = Record<keyof typeof Colors.light, string>;
 
 export default function SignUpScreen() {
   const { colors: palette } = useAppearance();
