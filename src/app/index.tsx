@@ -338,7 +338,7 @@ export default function HomeScreen() {
     setChatTypingIds([]);
     loadMessages(selectedChat)
       .then(async messages => {
-        const queued = await listQueuedMessages(selectedChat);
+        const queued = await listQueuedMessages(session.user.id, selectedChat);
         const pending: ChatMessage[] = queued.map(item => {
           const payload = JSON.parse(item.payload) as { body?: string; type?: ChatMessage['type']; media?: ChatMessage['media']; replyToId?: string | null };
           return {
@@ -1731,7 +1731,7 @@ export default function HomeScreen() {
 
   const syncQueuedMessages = useCallback(async () => {
     if (!session?.user.id) return;
-    const queued = await listQueuedMessages();
+    const queued = await listQueuedMessages(session.user.id);
     for (const item of queued) {
       if (item.attempts >= 10) continue;
       try {
@@ -1812,7 +1812,7 @@ export default function HomeScreen() {
       });
       setChatItems(await loadConversations(session.user.id));
     } catch (error) {
-      await queueMessage({ clientMessageId, conversationId: selectedChat, payload: { body: '', type, media, replyToId: null } });
+      await queueMessage({ clientMessageId, userId: session.user.id, conversationId: selectedChat, payload: { body: '', type, media, replyToId: null } });
       await updateQueuedMessageFailure(clientMessageId, error instanceof Error ? error.message : 'Attachment send failed');
       setChatMessages(current => {
         const next = { ...current, [selectedChat]: (current[selectedChat] ?? []).map(message => message.clientMessageId === clientMessageId ? { ...message, status: 'failed' as const } : message) };
