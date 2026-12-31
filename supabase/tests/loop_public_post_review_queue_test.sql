@@ -3,7 +3,7 @@
 -- All fixtures are created inside this transaction and rolled back.
 
 begin;
-select plan(15);
+select plan(18);
 
 insert into auth.users (
   id, aud, role, email, email_confirmed_at, raw_user_meta_data, created_at, updated_at
@@ -121,6 +121,18 @@ select ok(
   has_function_privilege('service_role', 'public.list_loop_public_post_reports(integer,timestamptz,uuid)', 'EXECUTE'),
   'service_role can execute the review queue RPC'
 );
+select ok(
+  not has_function_privilege('anon', 'public.record_loop_public_post_report_decision(uuid,uuid,text,text)', 'EXECUTE'),
+  'anon cannot execute the decision RPC'
+);
+select ok(
+  not has_function_privilege('authenticated', 'public.record_loop_public_post_report_decision(uuid,uuid,text,text)', 'EXECUTE'),
+  'authenticated cannot execute the decision RPC'
+);
+select ok(
+  position('reporter_id' in pg_get_function_result('public.list_loop_public_post_reports(integer,timestamptz,uuid)'::regprocedure)) = 0,
+  'queue result contract does not expose reporter identity'
+);
 
 set local role service_role;
 
@@ -168,6 +180,16 @@ select is(
   (select count(*)::integer from private.loop_moderation_decision_audit where report_id = '40000000-0000-4000-8000-000000000001'),
   1,
   'successful decision writes exactly one audit row'
+);
+select is(
+  (select actor_user_id from private.loop_moderation_decision_audit where report_id = '40000000-0000-4000-8000-000000000001'),
+  '10000000-0000-4000-8000-000000000001'::uuid,
+  'audit row records the authenticated platform moderator'
+);
+select is(
+  (select rationale from private.loop_moderation_decision_audit where report_id = '40000000-0000-4000-8000-000000000001'),
+  'Reviewed; policy violation confirmed.',
+  'audit row preserves the moderator rationale'
 );
 
 select is(
