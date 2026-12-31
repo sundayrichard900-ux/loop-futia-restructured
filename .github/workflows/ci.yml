@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/global-platform-privacy-trust-auth
+      - feature/customizable-accent-themes
   pull_request:
     branches:
       - main
