@@ -1691,7 +1691,7 @@ export default function HomeScreen() {
                   </Text>
                 </Pressable>
                 <Text style={{ color: c.muted, fontSize: 10, lineHeight: 16, marginTop: 8 }}>
-                  Optional privacy preferences are saved to your account. Analytics and personalised recommendations are not active in this preview.
+                  Optional privacy preferences are saved to your account. Analytics, personalised recommendations and marketing delivery are not active in this preview.
                 </Text>
                 <Pressable
                   accessibilityRole="button"
