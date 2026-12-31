@@ -31,7 +31,7 @@ export function InterestOnboardingModal({ visible, userId, colors, onComplete }:
   };
   const save = async () => {
     setSaving(true); setError('');
-    try { await saveUserInterests(userId,selected); onComplete(); }
+    try { await saveUserInterests(selected); onComplete(); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Interests could not be saved.'); }
     finally { setSaving(false); }
   };
