@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
+import * as WebBrowser from 'expo-web-browser';
 import {
   Search, Bell, Users, MessageCircle, UserRound, Plus,
   Send, Settings, Sun, Moon, ArrowLeft,
@@ -46,6 +47,9 @@ type ProfileStatus = 'loading' | 'empty' | 'error' | 'offline' | 'populated';
 
 type Comment = SocialComment;
 type Post = SocialPost;
+
+const TERMS_URL = 'https://github.com/sundayrichard900-ux/loop-futia-restructured/blob/feature/global-platform-privacy-trust-auth/docs/TERMS-OF-SERVICE-DRAFT.md';
+const PRIVACY_POLICY_URL = 'https://github.com/sundayrichard900-ux/loop-futia-restructured/blob/feature/global-platform-privacy-trust-auth/docs/PRIVACY-POLICY-DRAFT.md';
 
 const themes = {
   light: {
@@ -1683,6 +1687,22 @@ export default function HomeScreen() {
                 <Text style={{ color: c.muted, fontSize: 10, lineHeight: 16, marginTop: 8 }}>
                   Optional privacy preferences are saved to your account. Analytics and personalised recommendations are not active in this preview.
                 </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => { void WebBrowser.openBrowserAsync(PRIVACY_POLICY_URL); }}
+                  style={{ minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: c.border, marginTop: 8 }}
+                >
+                  <Text style={{ color: c.text, fontWeight: '600' }}>Privacy Policy (draft)</Text>
+                  <ChevronRight size={17} color={c.muted} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => { void WebBrowser.openBrowserAsync(TERMS_URL); }}
+                  style={{ minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: c.border }}
+                >
+                  <Text style={{ color: c.text, fontWeight: '600' }}>Terms of Service (draft)</Text>
+                  <ChevronRight size={17} color={c.muted} />
+                </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => { void openPrivacyPreferences(); }}
