@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {
   useAudioRecorder,
@@ -149,6 +149,7 @@ export default function HomeScreen() {
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [draft, setDraft] = useState('');
+  const draftRef = useRef('');
   const [draftSaved, setDraftSaved] = useState(false);
   const draftHydrated = useRef(false);
   const [comments, setComments] = useState<Record<string, Comment[]>>({});
@@ -263,7 +264,8 @@ export default function HomeScreen() {
       pollQuestion: string; pollOptions: string[];
     }>('post-draft:' + userId).then(saved => {
       if (!active) return;
-      if (saved && !draft.trim()) {
+      if (saved && !draftRef.current.trim()) {
+        draftRef.current = saved.content ?? '';
         setDraft(saved.content ?? '');
         setPostCategory(saved.category ?? 'General');
         setAudience(saved.audience ?? 'Everyone');
@@ -519,13 +521,13 @@ export default function HomeScreen() {
     finally { setQuoteBusy(false); }
   };
 
+  const pollPostIds = useMemo(() => posts.map(post => String(post.id)),[posts]);
   useEffect(() => {
-    const ids = posts.map(post => String(post.id));
-    if (!ids.length) { setPolls({}); return; }
+    if (!pollPostIds.length) { setPolls({}); return; }
     let active = true;
-    loadPolls(ids).then(result => { if (active) setPolls(result); }).catch(error => console.warn('Polls could not be loaded:', error));
+    loadPolls(pollPostIds).then(result => { if (active) setPolls(result); }).catch(error => console.warn('Polls could not be loaded:', error));
     return () => { active = false; };
-  }, [posts.map(post => String(post.id)).join('|')]);
+  }, [pollPostIds]);
 
   const voteInPoll = async (postId: string, optionId: string) => {
     if (pollVoting[postId]) return;
@@ -1181,7 +1183,7 @@ export default function HomeScreen() {
     posting.current = true;
     setPostBusy(true);
     try {
-      const media: Array<{ path: string; url: string; mimeType: string; kind: string; aspectRatio?: number }> = [];
+      const media: { path: string; url: string; mimeType: string; kind: string; aspectRatio?: number }[] = [];
       if (photoUri) {
         const uploaded = await uploadPostImage(photoUri, photoAspectRatio);
         media.push({ ...uploaded, kind: 'image' });
@@ -1201,6 +1203,7 @@ export default function HomeScreen() {
         ? { ...current, posts: current.posts + 1 }
         : current);
       setDraft('');
+      draftRef.current = '';
       draftHydrated.current = true;
       setDraftSaved(false);
       void cacheValue('post-draft:' + session.user.id, null).catch(() => undefined);
@@ -3055,7 +3058,7 @@ export default function HomeScreen() {
 
             <TextInput
               value={draft}
-              onChangeText={setDraft}
+              onChangeText={value => { draftRef.current = value; setDraft(value); }}
               placeholder="What's happening on LOOP?"
               placeholderTextColor={c.muted}
               multiline
