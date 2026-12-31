@@ -10,7 +10,7 @@ import {
 } from 'expo-audio';
 import {
   View, Text, Image, ScrollView, Pressable, TextInput, Share, Modal, Alert, ActivityIndicator,
-  StyleSheet, StatusBar, KeyboardAvoidingView, Platform,
+  StyleSheet, StatusBar, KeyboardAvoidingView, Platform, useColorScheme,
 } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
@@ -59,11 +59,13 @@ const themes = {
     border: Colors.light.border,
     primary: Colors.light.primary,
     nav: Colors.light.backgroundElement,
-    tag: Colors.light.primaryTint,
+    tag: Colors.light.skyTint,
     primaryTint: Colors.light.primaryTint,
-    tagText: '#0F766E',
+    tagText: '#1765A8',
     input: Colors.light.text,
     success: Colors.light.success,
+    sky: Colors.light.sky,
+    chatBubble: Colors.light.chatBubble,
   },
   dark: {
     bg: Colors.dark.background,
@@ -74,17 +76,21 @@ const themes = {
     border: Colors.dark.border,
     primary: Colors.dark.primary,
     nav: Colors.dark.backgroundElement,
-    tag: Colors.dark.primaryTint,
+    tag: Colors.dark.skyTint,
     primaryTint: Colors.dark.primaryTint,
-    tagText: '#5CC8B8',
+    tagText: '#9AD8FF',
     input: Colors.dark.text,
     success: Colors.dark.success,
+    sky: Colors.dark.sky,
+    chatBubble: Colors.dark.chatBubble,
   },
 };
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const [mode, setMode] = useState<'light' | 'dark'>('dark');
+  const systemColorScheme = useColorScheme();
+  const [appearanceMode, setAppearanceMode] = useState<'light' | 'dark' | 'system'>('system');
+  const mode = appearanceMode === 'system' ? (systemColorScheme === 'dark' ? 'dark' : 'light') : appearanceMode;
   const [posts, setPosts] = useState<Post[]>([]);
   const [feedLoading, setFeedLoading] = useState(true);
   const [feedError, setFeedError] = useState('');
@@ -161,6 +167,47 @@ export default function HomeScreen() {
   });
 
   const { session, loading: authLoading, signOut } = useAuth();
+
+  useEffect(() => {
+    let active = true;
+    const loadAppearance = async () => {
+      if (!session?.user?.id) {
+        setAppearanceMode('system');
+        return;
+      }
+      const { data, error } = await supabase
+        .from('user_appearance_preferences')
+        .select('appearance_mode')
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+      if (!active) return;
+      if (error) {
+        console.warn('Appearance preference could not be loaded:', error.message);
+        return;
+      }
+      if (data?.appearance_mode === 'light' || data?.appearance_mode === 'dark' || data?.appearance_mode === 'system') {
+        setAppearanceMode(data.appearance_mode);
+      } else {
+        setAppearanceMode('system');
+      }
+    };
+    void loadAppearance();
+    return () => { active = false; };
+  }, [session?.user?.id]);
+
+  const chooseAppearance = async (value: 'light' | 'dark' | 'system') => {
+    setAppearanceMode(value);
+    if (!session?.user?.id) return;
+    const { error } = await supabase.from('user_appearance_preferences').upsert({
+      user_id: session.user.id,
+      appearance_mode: value,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id' });
+    if (error) {
+      console.warn('Appearance preference could not be saved:', error.message);
+      Alert.alert('Theme not saved', 'Your appearance changed on this device, but the account preference could not be saved. Please try again.');
+    }
+  };
   const [profile, setProfile] = useState<ProfileRecord | null>(null);
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>('loading');
   const [profileReloadKey, setProfileReloadKey] = useState(0);
@@ -805,7 +852,7 @@ export default function HomeScreen() {
                 height: 57,
                 borderRadius: 29,
                 borderWidth: 2,
-                borderColor: item.own ? c.border : ['#F05A28', '#F59E0B', '#E8795C'][index % 3],
+                borderColor: item.own ? c.border : [c.primary, '#F59E0B', '#E8795C'][index % 3],
                 padding: 3,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -850,7 +897,7 @@ export default function HomeScreen() {
       >
         <View style={{
           width: 29, height: 29, borderRadius: 15,
-          backgroundColor: '#F05A28',
+          backgroundColor: c.primary,
           alignItems: 'center', justifyContent: 'center',
         }}>
           <Plus size={17} color="#FFFFFF" />
@@ -877,7 +924,7 @@ export default function HomeScreen() {
               alignItems: 'center',
               paddingVertical: 13,
               borderBottomWidth: activeFilter === filter ? 2 : 0,
-              borderBottomColor: '#F05A28',
+              borderBottomColor: c.primary,
             }}
           >
             <Text style={{
@@ -986,15 +1033,15 @@ export default function HomeScreen() {
             >
               <Heart
                 size={19}
-                color={post.liked ? '#F05A28' : c.muted}
-                fill={post.liked ? '#F05A28' : 'transparent'}
+                color={post.liked ? c.primary : c.muted}
+                fill={post.liked ? c.primary : 'transparent'}
               />
               <Text style={{ color: c.muted, fontSize: 11 }}>
                 {post.likes}
               </Text>
             </Pressable>
             {!!likeErrors[String(post.id)] && (
-              <Text accessibilityRole="alert" style={{ color: '#F05A28', fontSize: 10, flex: 1 }}>
+              <Text accessibilityRole="alert" style={{ color: c.primary, fontSize: 10, flex: 1 }}>
                 {likeErrors[String(post.id)]}
               </Text>
             )}
@@ -1242,10 +1289,10 @@ export default function HomeScreen() {
         <View style={{ paddingTop: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, gap: 10 }}>
             <View>
-              <Text style={[s.eyebrow, { color: '#F05A28' }]}>DISCOVER COMMUNITIES</Text>
+              <Text style={[s.eyebrow, { color: c.primary }]}>DISCOVER COMMUNITIES</Text>
               <Text style={{ color: c.text, fontSize: 25, fontWeight: '800', marginTop: 5 }}>Communities</Text>
             </View>
-            <Pressable onPress={() => setCommunityFilter('Interest')} style={{ backgroundColor: '#F05A28', paddingHorizontal: 13, paddingVertical: 11, borderRadius: 9, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Pressable onPress={() => setCommunityFilter('Interest')} style={{ backgroundColor: c.primary, paddingHorizontal: 13, paddingVertical: 11, borderRadius: 9, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Plus size={16} color="#FFFFFF" />
               <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Start group</Text>
             </Pressable>
@@ -1263,7 +1310,7 @@ export default function HomeScreen() {
             contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
           >
             {['All', 'Interest'].map(item => (
-              <Pressable key={item} onPress={() => setCommunityFilter(item)} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: communityFilter === item ? '#F05A28' : c.surfaceAlt }}>
+              <Pressable key={item} onPress={() => setCommunityFilter(item)} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: communityFilter === item ? c.primary : c.surfaceAlt }}>
                 <Text style={{ color: communityFilter === item ? '#FFFFFF' : c.muted, fontWeight: '700', fontSize: 12 }}>{item}</Text>
               </Pressable>
             ))}
@@ -1318,7 +1365,7 @@ export default function HomeScreen() {
             <View style={{ flex: 1, paddingVertical: 18, gap: 10 }}>
               <Text style={{ color: c.muted, textAlign: 'center', fontSize: 10, marginBottom: 12 }}>DEMO CONVERSATION · NOT SENT TO A SERVER</Text>
               {messages.length === 0 ? <Text style={{ color: c.muted, textAlign: 'center', marginTop: 30 }}>This conversation is empty. Send a message to begin.</Text> : messages.map(message => (
-                <View key={message.id} style={{ alignSelf: message.mine ? 'flex-end' : 'flex-start', maxWidth: '84%', backgroundColor: message.mine ? '#F05A28' : c.surfaceAlt, padding: 12, borderRadius: 13 }}>
+                <View key={message.id} style={{ alignSelf: message.mine ? 'flex-end' : 'flex-start', maxWidth: '84%', backgroundColor: message.mine ? c.primary : c.chatBubble, padding: 12, borderRadius: 13 }}>
                   <Text style={{ color: message.mine ? '#FFFFFF' : c.text, fontSize: 14, lineHeight: 20 }}>{message.text}</Text>
                   <Text style={{ color: message.mine ? '#FFFFFFBB' : c.muted, fontSize: 9, marginTop: 5, textAlign: 'right' }}>{message.time}</Text>
                 </View>
@@ -1326,7 +1373,7 @@ export default function HomeScreen() {
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, borderTopWidth: 1, borderColor: c.border, paddingTop: 12 }}>
               <TextInput value={chatDraft} onChangeText={setChatDraft} placeholder="Write a message..." placeholderTextColor={c.muted} multiline style={{ flex: 1, minHeight: 44, maxHeight: 100, color: c.text, backgroundColor: c.surfaceAlt, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10 }} />
-              <Pressable onPress={sendChatMessage} disabled={!chatDraft.trim()} style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F05A28', opacity: chatDraft.trim() ? 1 : 0.45 }}>
+              <Pressable onPress={sendChatMessage} disabled={!chatDraft.trim()} style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primary, opacity: chatDraft.trim() ? 1 : 0.45 }}>
                 <Send size={18} color="#FFFFFF" />
               </Pressable>
             </View>
@@ -1339,10 +1386,10 @@ export default function HomeScreen() {
         <View style={{ paddingTop: 22 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <View>
-              <Text style={[s.eyebrow, { color: '#F05A28' }]}>YOUR INBOX</Text>
+              <Text style={[s.eyebrow, { color: c.primary }]}>YOUR INBOX</Text>
               <Text style={{ color: c.text, fontSize: 25, fontWeight: '800', marginTop: 5 }}>Chats</Text>
             </View>
-            <Pressable onPress={() => setSelectedChat('ada')} style={{ backgroundColor: '#F05A28', width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable onPress={() => setSelectedChat('ada')} style={{ backgroundColor: c.primary, width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}>
               <Plus size={20} color="#FFFFFF" />
             </Pressable>
           </View>
@@ -1387,7 +1434,7 @@ export default function HomeScreen() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setProfileReloadKey(current => current + 1)}
-                style={{ marginTop: 16, padding: 12, backgroundColor: '#F05A28', borderRadius: 9 }}
+                style={{ marginTop: 16, padding: 12, backgroundColor: c.primary, borderRadius: 9 }}
               >
                 <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Retry</Text>
               </Pressable>
@@ -1404,7 +1451,7 @@ export default function HomeScreen() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => router.push('/(auth)/sign-in')}
-                style={{ marginTop: 18, minHeight: 46, paddingHorizontal: 22, borderRadius: 9, backgroundColor: '#F05A28', alignItems: 'center', justifyContent: 'center' }}
+                style={{ marginTop: 18, minHeight: 46, paddingHorizontal: 22, borderRadius: 9, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}
               >
                 <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Sign in</Text>
               </Pressable>
@@ -1462,7 +1509,7 @@ export default function HomeScreen() {
                     style={{
                       marginTop: 17, minHeight: 44, paddingHorizontal: 24,
                       justifyContent: 'center', borderRadius: 9,
-                      backgroundColor: profileStats?.isFollowing ? c.surfaceAlt : '#F05A28',
+                      backgroundColor: profileStats?.isFollowing ? c.surfaceAlt : c.primary,
                       borderWidth: profileStats?.isFollowing ? 1 : 0,
                       borderColor: c.border,
                     }}
@@ -1511,11 +1558,11 @@ export default function HomeScreen() {
                     style={{
                       flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center',
                       borderBottomWidth: profileTab === item ? 2 : 0,
-                      borderColor: '#F05A28',
+                      borderColor: c.primary,
                     }}
                   >
                     <Text style={{
-                      color: profileTab === item ? '#F05A28' : c.muted,
+                      color: profileTab === item ? c.primary : c.muted,
                       fontWeight: '700', fontSize: 12,
                     }}>{item}</Text>
                   </Pressable>
@@ -1535,7 +1582,7 @@ export default function HomeScreen() {
                     style={{
                       alignSelf: 'center', marginTop: 15, minHeight: 44,
                       justifyContent: 'center', paddingHorizontal: 18,
-                      borderRadius: 9, backgroundColor: '#F05A28',
+                      borderRadius: 9, backgroundColor: c.primary,
                     }}
                   >
                     <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Create a post</Text>
@@ -1641,7 +1688,7 @@ export default function HomeScreen() {
                   onPress={saveProfile}
                   style={{
                     minHeight: 48, alignItems: 'center', justifyContent: 'center',
-                    backgroundColor: '#F05A28', borderRadius: 9, marginTop: 20,
+                    backgroundColor: c.primary, borderRadius: 9, marginTop: 20,
                     opacity: profileSaving ? 0.6 : 1,
                   }}
                 >
@@ -1668,16 +1715,31 @@ export default function HomeScreen() {
                     <X size={20} color={c.text} />
                   </Pressable>
                 </View>
-                <Pressable
-                  onPress={() => setMode(mode === 'light' ? 'dark' : 'light')}
-                  style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderColor: c.border }}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    {mode === 'light' ? <Moon size={18} color={c.text} /> : <Sun size={18} color={c.text} />}
-                    <Text style={{ color: c.text, fontWeight: '600' }}>Appearance</Text>
+                <View style={{ paddingVertical: 14, borderBottomWidth: 1, borderColor: c.border }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 12 }}>
+                    {mode === 'light' ? <Sun size={18} color={c.primary} /> : <Moon size={18} color={c.primary} />}
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: c.text, fontWeight: '700' }}>Appearance</Text>
+                      <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>Choose how LOOP looks on this device</Text>
+                    </View>
                   </View>
-                  <Text style={{ color: c.muted, fontSize: 12 }}>{mode === 'light' ? 'Light' : 'Dark'}</Text>
-                </Pressable>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    {(['light', 'dark', 'system'] as const).map(option => {
+                      const selected = appearanceMode === option;
+                      return (
+                        <Pressable
+                          key={option}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected }}
+                          onPress={() => { void chooseAppearance(option); }}
+                          style={{ flex: 1, minHeight: 40, borderRadius: 10, borderWidth: 1, borderColor: selected ? c.primary : c.border, backgroundColor: selected ? c.primaryTint : c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}
+                        >
+                          <Text style={{ color: selected ? c.primary : c.muted, fontSize: 12, fontWeight: selected ? '800' : '600', textTransform: 'capitalize' }}>{option}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
                 <Pressable
                   onPress={() => setDataSaver(value => !value)}
                   style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
@@ -1686,7 +1748,7 @@ export default function HomeScreen() {
                     <Text style={{ color: c.text, fontWeight: '600' }}>Data saver / Lite mode</Text>
                     <Text style={{ color: c.muted, fontSize: 11, marginTop: 4 }}>Reduce media use when supported</Text>
                   </View>
-                  <Text style={{ color: dataSaver ? '#F05A28' : c.muted, fontWeight: '700', fontSize: 12 }}>
+                  <Text style={{ color: dataSaver ? c.primary : c.muted, fontWeight: '700', fontSize: 12 }}>
                     {dataSaver ? 'ON' : 'OFF'}
                   </Text>
                 </Pressable>
@@ -1806,7 +1868,7 @@ export default function HomeScreen() {
                             <Text style={{ color: c.text, fontSize: 13, fontWeight: '700' }}>{label}</Text>
                             <Text style={{ color: c.muted, fontSize: 11, lineHeight: 16, marginTop: 4 }}>{description}</Text>
                           </View>
-                          <View style={{ width: 46, height: 27, borderRadius: 14, padding: 3, backgroundColor: privacyPreferences[key] ? '#F05A28' : c.border, justifyContent: 'center' }}>
+                          <View style={{ width: 46, height: 27, borderRadius: 14, padding: 3, backgroundColor: privacyPreferences[key] ? c.primary : c.border, justifyContent: 'center' }}>
                             <View style={{ width: 21, height: 21, borderRadius: 11, backgroundColor: '#FFFFFF', alignSelf: privacyPreferences[key] ? 'flex-end' : 'flex-start' }} />
                           </View>
                         </Pressable>
@@ -1827,7 +1889,7 @@ export default function HomeScreen() {
                     accessibilityRole="button"
                     disabled={privacyPreferencesLoading || privacyPreferencesSaving}
                     onPress={savePrivacyPreferences}
-                    style={{ minHeight: 50, backgroundColor: '#F05A28', borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 18, opacity: privacyPreferencesLoading || privacyPreferencesSaving ? 0.6 : 1 }}
+                    style={{ minHeight: 50, backgroundColor: c.primary, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 18, opacity: privacyPreferencesLoading || privacyPreferencesSaving ? 0.6 : 1 }}
                   >
                     {privacyPreferencesSaving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Save preferences</Text>}
                   </Pressable>
@@ -1962,7 +2024,7 @@ export default function HomeScreen() {
               onPress={publishPost}
               disabled={!canPost || postBusy}
               style={{
-                backgroundColor: canPost && !postBusy ? '#F05A28' : '#263247',
+                backgroundColor: canPost && !postBusy ? c.primary : '#263247',
                 paddingHorizontal: 17,
                 paddingVertical: 9,
                 borderRadius: 22,
@@ -1983,7 +2045,7 @@ export default function HomeScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 18, marginBottom: 20 }}>
               <View style={{
                 width: 40, height: 40, borderRadius: 20,
-                backgroundColor: '#F05A28',
+                backgroundColor: c.primary,
                 alignItems: 'center', justifyContent: 'center',
               }}>
                 <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>Y</Text>
@@ -2083,7 +2145,7 @@ export default function HomeScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flex: 1 }}>
                   {[10, 19, 14, 24, 12, 20, 15, 25, 11, 18].map((height, index) => (
                     <View key={index} style={{
-                      width: 3, height, borderRadius: 3, backgroundColor: '#F05A28',
+                      width: 3, height, borderRadius: 3, backgroundColor: c.primary,
                     }} />
                   ))}
                   <Text style={{ color: '#F8FAFC', fontSize: 12, marginLeft: 9 }}>
@@ -2091,7 +2153,7 @@ export default function HomeScreen() {
                   </Text>
                 </View>
                 <Pressable onPress={stopVoice} style={{
-                  backgroundColor: '#F05A28', borderRadius: 18,
+                  backgroundColor: c.primary, borderRadius: 18,
                   paddingHorizontal: 13, paddingVertical: 8,
                 }}>
                   <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>Stop</Text>
@@ -2195,7 +2257,7 @@ export default function HomeScreen() {
                 <Text style={{ color: '#CBD5E1', fontSize: 12 }}>Poll</Text>
               </Pressable>
               <View style={{ flex: 1 }} />
-              <Text style={{ color: draft.length >= 3000 ? '#F05A28' : '#64748B', fontSize: 11 }}>
+              <Text style={{ color: draft.length >= 3000 ? c.primary : '#64748B', fontSize: 11 }}>
                 {draft.length}/3000
               </Text>
             </View>
@@ -2274,7 +2336,7 @@ export default function HomeScreen() {
               width: 7,
               height: 7,
               borderRadius: 4,
-              backgroundColor: '#F05A28',
+              backgroundColor: c.primary,
             }} />
           </Pressable>
 
@@ -2329,7 +2391,7 @@ export default function HomeScreen() {
       {selectedPostId === null && activeTab !== 'Create' && <View style={[s.bottomNav, { backgroundColor: c.nav, borderColor: c.border, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 10) }]}>
         {['Home', 'Communities', 'Create', 'Chats', 'Profile'].map(tab => {
           const active = activeTab === tab;
-          const iconColor = active ? '#F05A28' : c.muted;
+          const iconColor = active ? c.primary : c.muted;
           return (
             <Pressable
               key={tab}
@@ -2339,7 +2401,7 @@ export default function HomeScreen() {
               {tab === 'Create' ? (
                 <View style={{
                   width: 43, height: 43, borderRadius: 15,
-                  backgroundColor: '#F05A28',
+                  backgroundColor: c.primary,
                   alignItems: 'center', justifyContent: 'center',
                   marginTop: -15,
                 }}>
@@ -2355,7 +2417,7 @@ export default function HomeScreen() {
                 <UserRound size={21} color={iconColor} />
               )}
               <Text style={{
-                color: active ? '#F05A28' : c.muted,
+                color: active ? c.primary : c.muted,
                 fontSize: 10,
                 fontWeight: active ? '800' : '600',
               }}>{tab}</Text>
