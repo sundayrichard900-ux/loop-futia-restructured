@@ -48,3 +48,10 @@ export function subscribeToPushInteractions(onData: (data: Record<string, unknow
     onData(data as Record<string, unknown>);
   });
 }
+
+export async function getLastPushInteraction() {
+  const response = await Notifications.getLastNotificationResponseAsync();
+  if (!response) return null;
+  await Notifications.clearLastNotificationResponseAsync();
+  return response.notification.request.content.data as Record<string, unknown>;
+}
