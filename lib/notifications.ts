@@ -37,3 +37,19 @@ export function subscribeToNotifications(userId: string, onChange: () => void) {
     .subscribe();
   return () => { void supabase.removeChannel(channel); };
 }
+
+export async function dispatchPushForEvent(kind: string, entityType: string, entityId: string) {
+  try {
+    const { data, error } = await supabase.rpc('get_actor_notification_ids', {
+      p_kind: kind, p_entity_type: entityType, p_entity_id: entityId,
+    });
+    if (error) throw error;
+    await Promise.all((data ?? []).map(async notificationId => {
+      const result = await supabase.functions.invoke('send-push', { body: { notification_id: notificationId } });
+      if (result.error) console.warn('Push dispatch unavailable:', result.error.message);
+    }));
+  } catch (error) {
+    // In-app notifications remain available if remote push has not been deployed/configured.
+    console.warn('Remote push dispatch skipped:', error);
+  }
+}
