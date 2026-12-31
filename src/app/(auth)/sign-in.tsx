@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Link, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Colors } from '@/constants/theme';
+import { useAppearance } from '@/contexts/appearance-context';
 import { useAuth } from '../../../lib/auth';
 
 type Palette = typeof Colors.light | typeof Colors.dark;
 
 export default function SignInScreen() {
-  const palette = useColorScheme() === 'dark' ? Colors.dark : Colors.light;
+  const { colors: palette } = useAppearance();
   const s = createStyles(palette);
   const { signIn } = useAuth();
   const [email, setEmail] = useState('');
