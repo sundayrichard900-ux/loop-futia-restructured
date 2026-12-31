@@ -5,7 +5,7 @@ import { supabase } from '../../lib/supabase';
 
 export type AppearanceMode = 'light' | 'dark' | 'system';
 type ResolvedMode = 'light' | 'dark';
-type Palette = typeof Colors.light & { primary: string; primaryAction: string; primaryPressed: string; primaryTint: string; sky: string; skyTint: string };
+type Palette = Record<keyof typeof Colors.light, string>;
 
 type AppearanceContextValue = {
   appearanceMode: AppearanceMode;
