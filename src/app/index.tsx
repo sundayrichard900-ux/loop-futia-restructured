@@ -73,7 +73,6 @@ const themes = {
     nav: Colors.light.backgroundElement,
     tag: Colors.light.skyTint,
     primaryTint: Colors.light.primaryTint,
-    tagText: '#1765A8',
     input: Colors.light.text,
     success: Colors.light.success,
     sky: Colors.light.sky,
@@ -91,7 +90,6 @@ const themes = {
     nav: Colors.dark.backgroundElement,
     tag: Colors.dark.skyTint,
     primaryTint: Colors.dark.primaryTint,
-    tagText: '#9AD8FF',
     input: Colors.dark.text,
     success: Colors.dark.success,
     sky: Colors.dark.sky,
@@ -868,12 +866,12 @@ export default function HomeScreen() {
                   width: 47,
                   height: 47,
                   borderRadius: 24,
-                  backgroundColor: item.own ? c.surfaceAlt : '#263348',
+                  backgroundColor: item.own ? c.surfaceAlt : c.chatBubble,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
                   <Text style={{
-                    color: item.own ? c.muted : '#F4B49C',
+                    color: item.own ? c.muted : c.primary,
                     fontSize: 17,
                     fontWeight: '800',
                   }}>{item.initials}</Text>
@@ -1009,7 +1007,7 @@ export default function HomeScreen() {
                 backgroundColor: c.surfaceAlt,
               }}>
                 <Text style={{
-                  color: '#D5A28D',
+                  color: c.primary,
                   fontSize: 9,
                   fontWeight: '800',
                   letterSpacing: 0.5,
