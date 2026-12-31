@@ -19,6 +19,7 @@
   ],
   "exclude": [
     "backups",
-    "src/components/app-tabs.web.tsx"
+    "src/components/app-tabs.web.tsx",
+    "supabase/functions"
   ]
 }
