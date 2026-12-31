@@ -673,7 +673,7 @@ export default function HomeScreen() {
     feedMoreBusy.current = false;
     setPosts([]);
 
-    const cacheKey = 'feed:' + session.user.id + ':' + (followingFeed ? 'following' : 'for-you');
+    const cacheKey = 'feed:' + session.user.id + ':' + activeFilter.toLowerCase().replace(/\\s+/g, '-');
     void readCachedValue<FeedPage>(cacheKey).then(cached => {
       if (requestId !== feedRequestId.current || !cached) return;
       setPosts(cached.posts);
@@ -710,7 +710,7 @@ export default function HomeScreen() {
     return () => {
       feedRequestId.current += 1;
     };
-  }, [session?.user.id, authLoading, followingFeed, feedReloadKey]);
+  }, [session?.user.id, authLoading, followingFeed, activeFilter, feedReloadKey]);
 
   useEffect(() => {
     if (activeTab !== 'Profile' || !session?.user.id || !displayedProfile?.id) return;
