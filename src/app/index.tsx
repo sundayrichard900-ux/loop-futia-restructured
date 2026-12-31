@@ -521,17 +521,35 @@ export default function HomeScreen() {
     feedMoreBusy.current = false;
     setPosts([]);
 
+    const cacheKey = 'feed:' + session.user.id + ':' + (followingFeed ? 'following' : 'for-you');
+    void readCachedValue<FeedPage>(cacheKey).then(cached => {
+      if (requestId !== feedRequestId.current || !cached) return;
+      setPosts(cached.posts);
+      setFeedCursor(cached.nextCursor);
+      setFeedHasMore(cached.hasMore);
+      setFeedLoading(false);
+    }).catch(() => undefined);
+
     loadFeedPage(session.user.id, followingFeed, null, FEED_PAGE_SIZE)
       .then(page => {
         if (requestId !== feedRequestId.current) return;
         setPosts(page.posts);
         setFeedCursor(page.nextCursor);
         setFeedHasMore(page.hasMore);
+        void cacheValue(cacheKey, page).catch(() => undefined);
       })
-      .catch(error => {
+      .catch(async error => {
         if (requestId !== feedRequestId.current) return;
-        console.warn('Feed loading failed:', error);
-        setFeedError(error instanceof Error ? error.message : 'The feed could not be loaded.');
+        const cached = await readCachedValue<FeedPage>(cacheKey).catch(() => null);
+        if (cached) {
+          setPosts(cached.posts);
+          setFeedCursor(cached.nextCursor);
+          setFeedHasMore(cached.hasMore);
+          setFeedError('Showing saved posts. Reconnect to refresh your feed.');
+        } else {
+          console.warn('Feed loading failed:', error);
+          setFeedError(error instanceof Error ? error.message : 'The feed could not be loaded.');
+        }
       })
       .finally(() => {
         if (requestId === feedRequestId.current) setFeedLoading(false);
@@ -1624,6 +1642,53 @@ export default function HomeScreen() {
       );
     }
 
+    if (activeTab === 'Notifications') {
+      const unreadCount = notifications.filter(item => !item.readAt).length;
+      const openNotification = async (item: LoopNotification) => {
+        if (!item.readAt) {
+          try { await markNotificationRead(item.id); } catch (error) { setNotificationsError(error instanceof Error ? error.message : 'Could not update notification.'); }
+          setNotifications(current => current.map(value => value.id === item.id ? { ...value, readAt: new Date().toISOString() } : value));
+        }
+        if (item.entityType === 'conversation' && item.entityId) {
+          setSelectedChat(item.entityId);
+          setActiveTab('Chats');
+        } else if (item.entityType === 'post' && item.entityId) {
+          setSelectedPostId(item.entityId);
+          setActiveTab('Home');
+        } else if (item.entityType === 'community' && item.entityId) {
+          setCommunityScope('Joined');
+          setActiveTab('Communities');
+        }
+      };
+      return (
+        <View style={{ paddingTop: 18 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 15 }}>
+            <View>
+              <Text style={[s.eyebrow, { color: c.primary }]}>YOUR UPDATES</Text>
+              <Text style={{ color: c.text, fontSize: 25, fontWeight: '800', marginTop: 5 }}>Notifications</Text>
+            </View>
+            {unreadCount > 0 ? <Pressable onPress={async () => {
+              try { await markAllNotificationsRead(); setNotifications(current => current.map(item => ({ ...item, readAt: item.readAt ?? new Date().toISOString() }))); }
+              catch (error) { setNotificationsError(error instanceof Error ? error.message : 'Could not mark notifications read.'); }
+            }}><Text style={{ color: c.primary, fontSize: 11, fontWeight: '800' }}>Mark all read</Text></Pressable> : null}
+          </View>
+          {notificationsError ? <Text style={{ color: '#D94848', fontSize: 12, marginBottom: 10 }}>{notificationsError}</Text> : null}
+          {notificationsLoading && notifications.length === 0 ? <ActivityIndicator color={c.primary} style={{ marginTop: 30 }} /> : null}
+          {notifications.map(item => (
+            <Pressable key={item.id} onPress={() => void openNotification(item)} style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 14, borderBottomWidth: 1, borderColor: c.border, backgroundColor: item.readAt ? 'transparent' : c.primaryTint, paddingHorizontal: 8, borderRadius: 9 }}>
+              <Avatar name={item.actorName} imageUrl={item.actorAvatar} size={42} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: c.text, fontSize: 13, fontWeight: item.readAt ? '500' : '800' }}>{item.actorName} {item.kind === 'like' ? 'liked your post' : item.kind === 'comment' ? 'commented on your post' : item.kind === 'reply' ? 'replied to your comment' : item.kind === 'follow' ? 'started following you' : item.kind === 'message' ? 'sent you a message' : item.kind === 'community_request' ? 'requested to join your community' : item.kind === 'community_join' ? 'approved your community request' : 'sent you an update'}</Text>
+                <Text style={{ color: c.muted, fontSize: 10, marginTop: 5 }}>{new Date(item.createdAt).toLocaleString()}</Text>
+              </View>
+              {!item.readAt ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c.primaryAction }} /> : null}
+            </Pressable>
+          ))}
+          {!notificationsLoading && notifications.length === 0 ? <View style={{ alignItems: 'center', paddingVertical: 42 }}><Bell size={28} color={c.muted} /><Text style={{ color: c.text, fontSize: 15, fontWeight: '800', marginTop: 12 }}>You are all caught up</Text><Text style={{ color: c.muted, fontSize: 12, marginTop: 5 }}>New activity will appear here.</Text></View> : null}
+        </View>
+      );
+    }
+
     if (activeTab === 'Profile') {
       const viewingOwnProfile = !viewProfile || viewProfile.id === session?.user.id;
 
@@ -2601,22 +2666,15 @@ export default function HomeScreen() {
 
           <Pressable
             accessibilityLabel="Notifications"
-            onPress={() => Alert.alert(
-              'Notifications',
-              'Notifications are not connected yet. This area will show updates from LOOP when the service is available.'
-            )}
+            onPress={() => setActiveTab('Notifications')}
             style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
           >
             <Bell size={21} color={c.text} />
-            <View style={{
-              position: 'absolute',
-              right: 5,
-              top: 4,
-              width: 7,
-              height: 7,
-              borderRadius: 4,
-              backgroundColor: c.primaryAction,
-            }} />
+            {notifications.some(item => !item.readAt) ? <View style={{
+              position: 'absolute', right: 4, top: 3, minWidth: 16, height: 16,
+              borderRadius: 8, backgroundColor: c.primaryAction, alignItems: 'center',
+              justifyContent: 'center', paddingHorizontal: 3,
+            }}><Text style={{ color: '#FFFFFF', fontSize: 9, fontWeight: '800' }}>{notifications.filter(item => !item.readAt).length > 9 ? '9+' : notifications.filter(item => !item.readAt).length}</Text></View> : null}
           </Pressable>
 
         </View>
