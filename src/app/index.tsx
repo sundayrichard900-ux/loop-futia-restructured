@@ -30,7 +30,8 @@ import { createClientMessageId, loadConversations, loadMessages, markConversatio
 import { loadCommunities, joinCommunity, type Community } from '../../lib/communities';
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages } from '../../lib/offline-cache';
 import { loadNotifications, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification } from '../../lib/notifications';
-import { uploadProfileAvatar } from '../../lib/media';
+import { uploadProfileAvatar, uploadPostImage, uploadPostAudio } from '../../lib/media';
+import { loadPolls, voteOnPoll, type PostPoll } from '../../lib/polls';
 import { loadSavedPostIds, savePost, repostPost, reportContent, setBlocked, setMuted } from '../../lib/safety';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/auth';
@@ -118,6 +119,8 @@ export default function HomeScreen() {
   const { appearanceMode, mode, accentTheme, fontTheme, fontFamily, colors, setAppearanceMode, setAccentTheme, setFontTheme } = useAppearance();
   const [posts, setPosts] = useState<Post[]>([]);
   const [savedPostIds, setSavedPostIds] = useState<Set<string>>(new Set());
+  const [polls, setPolls] = useState<Record<string, PostPoll>>({});
+  const [pollVoting, setPollVoting] = useState<Record<string, boolean>>({});
   const [savingPostIds, setSavingPostIds] = useState<Record<string, boolean>>({});
   const [feedLoading, setFeedLoading] = useState(true);
   const [feedError, setFeedError] = useState('');
@@ -370,6 +373,39 @@ export default function HomeScreen() {
   const shareRepost = async (post: Post) => {
     try { await repostPost(String(post.id)); Alert.alert('Reposted', 'This post has been added to your profile.'); }
     catch (error) { Alert.alert('Repost failed', error instanceof Error ? error.message : 'Please try again.'); }
+  };
+
+  useEffect(() => {
+    const ids = posts.map(post => String(post.id));
+    if (!ids.length) { setPolls({}); return; }
+    let active = true;
+    loadPolls(ids).then(result => { if (active) setPolls(result); }).catch(error => console.warn('Polls could not be loaded:', error));
+    return () => { active = false; };
+  }, [posts.map(post => String(post.id)).join('|')]);
+
+  const voteInPoll = async (postId: string, optionId: string) => {
+    if (pollVoting[postId]) return;
+    const previous = polls[postId];
+    if (!previous || previous.closed) return;
+    setPollVoting(current => ({ ...current, [postId]: true }));
+    setPolls(current => {
+      const poll = current[postId];
+      if (!poll) return current;
+      const options = poll.options.map(option => ({
+        ...option,
+        votes: option.votes + (option.id === optionId ? 1 : 0) - (option.selected ? 1 : 0),
+        selected: option.id === optionId,
+      }));
+      return { ...current, [postId]: { ...poll, options, totalVotes: poll.totalVotes + (poll.votedOptionId ? 0 : 1), votedOptionId: optionId } };
+    });
+    try {
+      await voteOnPoll(postId, optionId);
+      const fresh = await loadPolls([postId]);
+      setPolls(current => ({ ...current, ...fresh }));
+    } catch (error) {
+      setPolls(current => ({ ...current, [postId]: previous }));
+      Alert.alert('Vote not saved', error instanceof Error ? error.message : 'Please try again.');
+    } finally { setPollVoting(current => ({ ...current, [postId]: false })); }
   };
 
   const chooseAccentTheme = async (value: AccentTheme) => {
@@ -940,13 +976,6 @@ export default function HomeScreen() {
     }
 
     const content = draft.trim();
-    if (photoUri || voiceUri || pollOpen) {
-      Alert.alert(
-        'Text posts only',
-        'Images, voice notes and polls are not supported by the current backend. Your post draft and attachments are being kept; remove the unsupported items to publish text.'
-      );
-      return;
-    }
     if (content.length < 1 || content.length > 3000) {
       Alert.alert('Post length', 'Text posts must contain 1–3000 characters.');
       return;
@@ -956,7 +985,17 @@ export default function HomeScreen() {
     posting.current = true;
     setPostBusy(true);
     try {
-      const newPost = await createTextPost(session.user.id, content, postCategory, profile);
+      const media: Array<{ path: string; url: string; mimeType: string; kind: string }> = [];
+      if (photoUri) {
+        const uploaded = await uploadPostImage(photoUri);
+        media.push({ ...uploaded, kind: 'image' });
+      }
+      if (voiceUri) {
+        const uploaded = await uploadPostAudio(voiceUri);
+        media.push({ ...uploaded, kind: 'audio' });
+      }
+      const poll = pollOpen ? { question: pollQuestion.trim(), options: [pollOptionOne.trim(), pollOptionTwo.trim()] } : null;
+      const newPost = await createTextPost(session.user.id, content, postCategory, profile, { media, poll });
       if (activeFilter === 'For you') {
         setPosts(current => [newPost, ...current.filter(post => post.id !== newPost.id)]);
       } else {
@@ -966,6 +1005,12 @@ export default function HomeScreen() {
         ? { ...current, posts: current.posts + 1 }
         : current);
       setDraft('');
+      setPhotoUri(null);
+      setVoiceUri(null);
+      setPollOpen(false);
+      setPollQuestion('');
+      setPollOptionOne('');
+      setPollOptionTwo('');
       setAudience('Everyone');
       setActiveTab('Home');
       setToast('Posted!');
@@ -1247,6 +1292,38 @@ export default function HomeScreen() {
             marginTop: 12,
             marginBottom: 13,
           }}>{post.content}</Text>
+          {post.media?.filter(item => item.kind === 'image' && item.url).length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 9 }}>
+              {post.media.filter(item => item.kind === 'image' && item.url).map((item,index) => (
+                <Image key={item.path ?? index} source={{ uri: item.url }} resizeMode="cover"
+                  style={{ width: post.media.filter(value => value.kind === 'image' && value.url).length === 1 ? '100%' : '48%', aspectRatio: post.media.filter(value => value.kind === 'image' && value.url).length === 1 ? 1.55 : 1, borderRadius: 11 }} />
+              ))}
+            </View>
+          ) : null}
+          {post.media?.some(item => item.kind === 'audio') ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, padding: 12, marginTop: 9, backgroundColor: c.surfaceAlt, borderRadius: 10 }}>
+              <Mic size={18} color={c.primary} />
+              <Text style={{ color: c.text, fontSize: 12, fontWeight: '700' }}>Audio attachment</Text>
+            </View>
+          ) : null}
+          {polls[String(post.id)] ? (
+            <View style={{ marginTop: 12, borderWidth: 1, borderColor: c.border, borderRadius: 12, padding: 13, gap: 9 }}>
+              <Text style={{ color: c.text, fontWeight: '800', fontSize: 13 }}>{polls[String(post.id)].question}</Text>
+              {polls[String(post.id)].options.map(option => {
+                const poll = polls[String(post.id)];
+                const percentage = poll.totalVotes ? Math.round(option.votes / poll.totalVotes * 100) : 0;
+                return <Pressable key={option.id} onPress={() => void voteInPoll(String(post.id), option.id)} disabled={poll.closed || !!pollVoting[String(post.id)]}
+                  style={{ borderWidth: 1, borderColor: option.selected ? c.primary : c.border, borderRadius: 8, overflow: 'hidden', minHeight: 39, justifyContent: 'center', paddingHorizontal: 10 }}>
+                  <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: percentage + '%', backgroundColor: c.primaryTint }} />
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                    <Text style={{ color: c.text, fontSize: 11, fontWeight: option.selected ? '800' : '600' }}>{option.label}</Text>
+                    <Text style={{ color: c.muted, fontSize: 10 }}>{poll.totalVotes ? percentage + '%' : 'Vote'}</Text>
+                  </View>
+                </Pressable>;
+              })}
+              <Text style={{ color: c.muted, fontSize: 10 }}>{polls[String(post.id)].totalVotes} votes · {polls[String(post.id)].closed ? 'Poll closed' : polls[String(post.id)].votedOptionId ? 'Your vote is recorded' : 'Select an option'}</Text>
+            </View>
+          ) : null}
 
           <View style={{
             flexDirection: 'row',
