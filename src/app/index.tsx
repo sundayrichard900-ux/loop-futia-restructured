@@ -20,7 +20,7 @@ import {
   ChevronRight, ImagePlus, Mic, X, Heart,
   Share2, House, LogOut,
 } from 'lucide-react-native';
-import { Colors } from '@/constants/theme';
+import { AccentThemes, Colors, type AccentTheme } from '@/constants/theme';
 import { PRIVACY_POLICY_VERSION } from '@/constants/legalDocuments';
 import { useAppearance } from '@/contexts/appearance-context';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -91,7 +91,7 @@ const themes = {
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { appearanceMode, mode, setAppearanceMode } = useAppearance();
+  const { appearanceMode, mode, accentTheme, colors, setAppearanceMode, setAccentTheme } = useAppearance();
   const [posts, setPosts] = useState<Post[]>([]);
   const [feedLoading, setFeedLoading] = useState(true);
   const [feedError, setFeedError] = useState('');
@@ -169,7 +169,7 @@ export default function HomeScreen() {
 
   const { session, loading: authLoading, signOut } = useAuth();
 
-  const chooseAppearance = async (value: 'light' | 'dark' | 'system') => {
+  const chooseAccentTheme = async (value: AccentTheme) => {\n    try {\n      await setAccentTheme(value);\n    } catch (error) {\n      console.warn('Accent theme could not be saved:', error);\n      Alert.alert('Theme not saved', 'The colour changed on this screen, but your account preference could not be saved. Please try again.');\n    }\n  };\n\n  const chooseAppearance = async (value: 'light' | 'dark' | 'system') => {
     try {
       await setAppearanceMode(value);
     } catch (error) {
@@ -528,7 +528,7 @@ export default function HomeScreen() {
     }
   };
 
-  const c = themes[mode];
+  const c = {\n    ...themes[mode],\n    primary: colors.primary,\n    primaryAction: colors.primaryAction,\n    tag: colors.skyTint,\n    primaryTint: colors.primaryTint,\n    tagText: colors.primary,\n    sky: colors.sky,\n  };
 
   const shareAsText = async () => {
     if (!sharePost) return;
@@ -1705,6 +1705,34 @@ export default function HomeScreen() {
                           style={{ flex: 1, minHeight: 40, borderRadius: 10, borderWidth: 1, borderColor: selected ? c.primary : c.border, backgroundColor: selected ? c.primaryTint : c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}
                         >
                           <Text style={{ color: selected ? c.primary : c.muted, fontSize: 12, fontWeight: selected ? '800' : '600', textTransform: 'capitalize' }}>{option}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+                <View style={{ paddingVertical: 15, borderBottomWidth: 1, borderColor: c.border }}>
+                  <Text style={{ color: c.text, fontWeight: '700' }}>Colour theme</Text>
+                  <Text style={{ color: c.muted, fontSize: 11, lineHeight: 17, marginTop: 4, marginBottom: 12 }}>
+                    Choose an accent colour. LOOP's navy structure and readable surfaces stay consistent in both appearance modes.
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                    {Object.entries(AccentThemes).map(([key, preset]) => {
+                      const selected = accentTheme === key;
+                      const swatch = preset[mode].primary;
+                      return (
+                        <Pressable
+                          key={key}
+                          accessibilityRole="radio"
+                          accessibilityLabel={preset.label + ' colour theme'}
+                          accessibilityState={{ selected }}
+                          onPress={() => { void chooseAccentTheme(key as AccentTheme); }}
+                          style={{ width: '30%', minHeight: 58, borderRadius: 10, borderWidth: selected ? 2 : 1, borderColor: selected ? swatch : c.border, backgroundColor: c.surfaceAlt, padding: 8, flexDirection: 'row', alignItems: 'center', gap: 7 }}
+                        >
+                          <View style={{ width: 19, height: 19, borderRadius: 10, backgroundColor: swatch, borderWidth: 1, borderColor: c.border }} />
+                          <Text numberOfLines={1} style={{ color: c.text, fontSize: 11, fontWeight: selected ? '800' : '600', flexShrink: 1 }}>
+                            {preset.label}
+                          </Text>
+                          {selected ? <Text style={{ color: swatch, fontWeight: '900' }}>✓</Text> : null}
                         </Pressable>
                       );
                     })}
