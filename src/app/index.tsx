@@ -1730,7 +1730,7 @@ export default function HomeScreen() {
                 <View style={{ paddingVertical: 15, borderBottomWidth: 1, borderColor: c.border }}>
                   <Text style={{ color: c.text, fontWeight: '700' }}>Colour theme</Text>
                   <Text style={{ color: c.muted, fontSize: 11, lineHeight: 17, marginTop: 4, marginBottom: 12 }}>
-                    Choose an accent colour. LOOP's navy structure and readable surfaces stay consistent in both appearance modes.
+                    Choose an accent colour. LOOP&apos;s navy structure and readable surfaces stay consistent in both appearance modes.
                   </Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
                     {Object.entries(AccentThemes).map(([key, preset]) => {
