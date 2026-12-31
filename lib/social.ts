@@ -1,3 +1,4 @@
+import { dispatchPushForEvent } from './notifications';
 import { supabase } from './supabase';
 
 const RELATED_PAGE_SIZE = 500;
@@ -340,6 +341,7 @@ export async function setPostLiked(
     : await query;
 
   if (result.error) throw result.error;
+  if (liked) void dispatchPushForEvent('like','post',String(postId));
 }
 
 export async function loadComments(postId: string | number): Promise<SocialComment[]> {
@@ -405,6 +407,8 @@ export async function createComment(
   if (error) throw error;
 
   const row = data as CommentRow;
+  void dispatchPushForEvent(parentCommentId ? 'reply' : 'comment','post',String(postId));
+  if (parentCommentId) void dispatchPushForEvent('comment','post',String(postId));
   return {
     id: row.id,
     author: authorProfile?.display_name ?? 'LOOP member',
@@ -453,6 +457,7 @@ export async function setFollowing(
       .eq('following_id', profileId);
 
   if (result.error) throw result.error;
+  if (following) void dispatchPushForEvent('follow','profile',profileId);
 }
 
 export async function loadProfilePosts(profileId: string, viewerId: string, mediaOnly = false): Promise<SocialPost[]> {
