@@ -29,7 +29,7 @@
 1. The Edge Function validates the signed-in user with Supabase Auth.
 2. It checks the server-managed \`loop_moderators\` registry for an active \`moderator\` or \`admin\` role.
 3. Queue listing invokes a service-role-only RPC that joins reports to posts and filters to public global posts in SQL before returning content.
-4. Decisions pass the authenticated actor ID to a second service-role-only RPC. That RPC independently rechecks the active moderator registry, locks the report/post, verifies the post is still public, updates only the report status, and writes an audit row atomically.
+4. Decisions pass the authenticated actor ID to a second service-role-only RPC. That RPC locks the moderator registry row against concurrent revocation, then locks the report/post, verifies the post is still public, updates only the report status, and writes an audit row atomically.
 5. If the report is closed, missing, or its post is no longer public, the decision returns a conflict and makes no change.
 
 The client cannot submit post text as the source of truth. It can submit only a report UUID and a bounded decision/rationale. The server retrieves the actual post text from the database.
