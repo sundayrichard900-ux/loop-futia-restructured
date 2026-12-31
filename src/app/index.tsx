@@ -169,7 +169,16 @@ export default function HomeScreen() {
 
   const { session, loading: authLoading, signOut } = useAuth();
 
-  const chooseAccentTheme = async (value: AccentTheme) => {\n    try {\n      await setAccentTheme(value);\n    } catch (error) {\n      console.warn('Accent theme could not be saved:', error);\n      Alert.alert('Theme not saved', 'The colour changed on this screen, but your account preference could not be saved. Please try again.');\n    }\n  };\n\n  const chooseAppearance = async (value: 'light' | 'dark' | 'system') => {
+  const chooseAccentTheme = async (value: AccentTheme) => {
+    try {
+      await setAccentTheme(value);
+    } catch (error) {
+      console.warn('Accent theme could not be saved:', error);
+      Alert.alert('Theme not saved', 'The colour changed on this screen, but your account preference could not be saved. Please try again.');
+    }
+  };
+
+  const chooseAppearance = async (value: 'light' | 'dark' | 'system') => {
     try {
       await setAppearanceMode(value);
     } catch (error) {
@@ -528,7 +537,15 @@ export default function HomeScreen() {
     }
   };
 
-  const c = {\n    ...themes[mode],\n    primary: colors.primary,\n    primaryAction: colors.primaryAction,\n    tag: colors.skyTint,\n    primaryTint: colors.primaryTint,\n    tagText: colors.primary,\n    sky: colors.sky,\n  };
+  const c = {
+    ...themes[mode],
+    primary: colors.primary,
+    primaryAction: colors.primaryAction,
+    tag: colors.skyTint,
+    primaryTint: colors.primaryTint,
+    tagText: colors.primary,
+    sky: colors.sky,
+  };
 
   const shareAsText = async () => {
     if (!sharePost) return;
