@@ -1619,6 +1619,37 @@ export default function HomeScreen() {
   ) : null;
 
 
+  const sendChatAttachment = async (type: 'image' | 'audio', media: ChatMessage['media']) => {
+    if (!selectedChat || !session?.user.id) return;
+    const clientMessageId = createClientMessageId();
+    const optimistic: ChatMessage = {
+      id: 'local-' + clientMessageId, conversationId: selectedChat, clientMessageId,
+      senderId: session.user.id, senderName: profile?.display_name ?? 'You',
+      senderAvatar: profile?.avatar_url ?? null, body: '', type, media,
+      replyToId: null, createdAt: new Date().toISOString(), editedAt: null,
+      deletedAt: null, status: 'sending', readAt: null,
+    };
+    setChatMessages(current => ({ ...current, [selectedChat]: [...(current[selectedChat] ?? []), optimistic] }));
+    try {
+      const sent = await sendChatMessageApi({ conversationId: selectedChat, body: '', type, media, clientMessageId });
+      setChatMessages(current => {
+        const next = { ...current, [selectedChat]: (current[selectedChat] ?? []).map(message => message.clientMessageId === clientMessageId ? sent : message) };
+        void cacheValue('messages:' + selectedChat, next[selectedChat]).catch(() => undefined);
+        return next;
+      });
+      setChatItems(await loadConversations(session.user.id));
+    } catch (error) {
+      await queueMessage({ clientMessageId, conversationId: selectedChat, payload: { body: '', type, media, replyToId: null } });
+      await updateQueuedMessageFailure(clientMessageId, error instanceof Error ? error.message : 'Attachment send failed');
+      setChatMessages(current => {
+        const next = { ...current, [selectedChat]: (current[selectedChat] ?? []).map(message => message.clientMessageId === clientMessageId ? { ...message, status: 'failed' as const } : message) };
+        void cacheValue('messages:' + selectedChat, next[selectedChat]).catch(() => undefined);
+        return next;
+      });
+      setChatError('Attachment not sent. It is saved on this device; tap Retry when online.');
+    }
+  };
+
   const startChatVoiceRecording = async () => {
     if (!selectedChat || !session?.user.id || chatSending) return;
     try {
@@ -1645,18 +1676,7 @@ export default function HomeScreen() {
       const uri = recorder.uri;
       if (!uri) throw new Error('The voice note file was not created.');
       const uploaded = await uploadVoiceNote(uri, selectedChat);
-      const clientMessageId = createClientMessageId();
-      const sent = await sendChatMessageApi({
-        conversationId: selectedChat, body: '', type: 'audio',
-        media: [{ path: uploaded.path, mimeType: uploaded.mimeType, durationMs, waveform: chatWaveform }],
-        clientMessageId,
-      });
-      setChatMessages(current => {
-        const next = { ...current, [selectedChat]: [...(current[selectedChat] ?? []), sent] };
-        void cacheValue('messages:' + selectedChat, next[selectedChat]).catch(() => undefined);
-        return next;
-      });
-      if (session.user.id) setChatItems(await loadConversations(session.user.id));
+      await sendChatAttachment('audio', [{ path: uploaded.path, mimeType: uploaded.mimeType, durationMs, waveform: chatWaveform }]);
       setChatWaveform([]);
     } catch (error) {
       Alert.alert('Voice note not sent', error instanceof Error ? error.message : 'Please try again.');
@@ -1672,16 +1692,7 @@ export default function HomeScreen() {
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.78 });
       if (result.canceled || !result.assets[0]) return;
       const uploaded = await uploadPostImage(result.assets[0].uri);
-      const sent = await sendChatMessageApi({
-        conversationId: selectedChat, body: '', type: 'image',
-        media: [{ path: uploaded.path, url: uploaded.url, mimeType: uploaded.mimeType }],
-      });
-      setChatMessages(current => {
-        const next = { ...current, [selectedChat]: [...(current[selectedChat] ?? []), sent] };
-        void cacheValue('messages:' + selectedChat, next[selectedChat]).catch(() => undefined);
-        return next;
-      });
-      setChatItems(await loadConversations(session.user.id));
+      await sendChatAttachment('image', [{ path: uploaded.path, url: uploaded.url, mimeType: uploaded.mimeType }]);
     } catch (error) {
       Alert.alert('Photo not sent', error instanceof Error ? error.message : 'Please try again.');
     } finally { setChatSending(false); }
@@ -1689,7 +1700,7 @@ export default function HomeScreen() {
 
   const sendChatMessage = async (retryMessage?: ChatMessage) => {
     const content = retryMessage?.body ?? chatDraft.trim();
-    if (!content || !selectedChat || !session?.user.id || chatSending) return;
+    if ((!content && !(retryMessage?.media.length)) || !selectedChat || !session?.user.id || chatSending) return;
     const clientMessageId = retryMessage?.clientMessageId ?? createClientMessageId();
     const optimistic: ChatMessage = retryMessage ?? {
       id: 'local-' + clientMessageId, conversationId: selectedChat, clientMessageId,
