@@ -16,6 +16,7 @@ type AppearanceContextValue = {
   colors: Palette;
   setAppearanceMode: (value: AppearanceMode) => Promise<void>;
   setAccentTheme: (value: AccentTheme) => Promise<void>;
+  setFontTheme: (value: FontTheme) => Promise<void>;
 };
 
 type StoredPreferences = {
