@@ -14,10 +14,9 @@ import { Link, router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../../../lib/auth';
+import { PRIVACY_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '@/constants/legalDocuments';
 
 const ORANGE = '#F05A28';
-const TERMS_VERSION = '2026-12-31';
-const PRIVACY_VERSION = '2026-12-31';
 
 export default function SignUpScreen() {
   const { signUp } = useAuth();
@@ -73,11 +72,11 @@ export default function SignUpScreen() {
             display_name: cleanName,
             username: cleanUsername,
             minimum_age_confirmed: true,
-            minimum_age_policy_version: PRIVACY_VERSION,
+            minimum_age_policy_version: PRIVACY_POLICY_VERSION,
             terms_accepted: true,
-            terms_version: TERMS_VERSION,
+            terms_version: TERMS_OF_SERVICE_VERSION,
             privacy_notice_acknowledged: true,
-            privacy_version: PRIVACY_VERSION,
+            privacy_version: PRIVACY_POLICY_VERSION,
             analytics_enabled: analyticsEnabled,
             personalization_enabled: personalizationEnabled,
             marketing_enabled: marketingEnabled,
