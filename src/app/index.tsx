@@ -822,7 +822,7 @@ export default function HomeScreen() {
                 height: 57,
                 borderRadius: 29,
                 borderWidth: 2,
-                borderColor: item.own ? c.border : [c.primary, '#F59E0B', '#E8795C'][index % 3],
+                borderColor: item.own ? c.border : [c.primary, c.sky, c.border][index % 3],
                 padding: 3,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -1629,7 +1629,7 @@ export default function HomeScreen() {
                     backgroundColor: c.surfaceAlt, borderRadius: 9, marginBottom: 15,
                   }}
                 />
-                <Text style={{ color: '#94A3B8', fontSize: 11, marginTop: 8, lineHeight: 17 }}>
+                <Text style={{ color: c.muted, fontSize: 11, marginTop: 8, lineHeight: 17 }}>
                   Text posts are supported. Image, voice and poll attachments are drafts only and cannot be published yet.
                 </Text>
 
@@ -1985,9 +1985,9 @@ export default function HomeScreen() {
             justifyContent: 'space-between',
           }}>
             <Pressable onPress={closeComposer} hitSlop={12} style={{ width: 65 }}>
-              <X size={23} color="#F8FAFC" />
+              <X size={23} color={c.text} />
             </Pressable>
-            <Text style={{ color: '#F8FAFC', fontSize: 16, fontWeight: '700' }}>
+            <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>
               New Post
             </Text>
             <Pressable
@@ -2027,11 +2027,11 @@ export default function HomeScreen() {
                   style={{
                     flexDirection: 'row', alignItems: 'center',
                     alignSelf: 'flex-start', marginTop: 4,
-                    backgroundColor: '#1B2638', borderRadius: 15,
+                    backgroundColor: c.surfaceAlt, borderRadius: 15,
                     paddingHorizontal: 9, paddingVertical: 5,
                   }}
                 >
-                  <Text style={{ color: '#CBD5E1', fontSize: 11 }}>
+                  <Text style={{ color: c.muted, fontSize: 11 }}>
                     Posting to: {audience}  ▾
                   </Text>
                 </Pressable>
@@ -2040,9 +2040,9 @@ export default function HomeScreen() {
 
             {audienceOpen && (
               <View style={{
-                backgroundColor: '#172235', borderRadius: 12,
+                backgroundColor: c.surfaceAlt, borderRadius: 12,
                 padding: 7, marginBottom: 14,
-                borderWidth: 1, borderColor: '#334155',
+                borderWidth: 1, borderColor: c.border,
               }}>
                 {audienceOptions.map(option => (
                   <Pressable
@@ -2054,7 +2054,7 @@ export default function HomeScreen() {
                     style={{
                       paddingVertical: 11, paddingHorizontal: 10,
                       borderRadius: 8,
-                      backgroundColor: audience === option ? '#29364A' : 'transparent',
+                      backgroundColor: audience === option ? c.backgroundSelected : 'transparent',
                     }}
                   >
                     <Text style={{ color: '#F8FAFC', fontSize: 13 }}>
@@ -2073,7 +2073,7 @@ export default function HomeScreen() {
               value={draft}
               onChangeText={setDraft}
               placeholder="What's happening on LOOP?"
-              placeholderTextColor="#64748B"
+              placeholderTextColor={c.muted}
               multiline
               autoFocus
               maxLength={3000}
@@ -2098,7 +2098,7 @@ export default function HomeScreen() {
                   onPress={() => setPhotoUri(null)}
                   style={{
                     position: 'absolute', right: 7, top: 7,
-                    backgroundColor: '#0B1120', borderRadius: 14, padding: 5,
+                    backgroundColor: c.surfaceAlt, borderRadius: 14, padding: 5,
                   }}
                 >
                   <X size={15} color="#FFFFFF" />
@@ -2142,7 +2142,7 @@ export default function HomeScreen() {
                   Voice note attached
                 </Text>
                 <Pressable onPress={() => setVoiceUri(null)}>
-                  <X size={18} color="#94A3B8" />
+                  <X size={18} color={c.muted} />
                 </Pressable>
               </View>
             )}
@@ -2227,7 +2227,7 @@ export default function HomeScreen() {
                 <Text style={{ color: '#CBD5E1', fontSize: 12 }}>Poll</Text>
               </Pressable>
               <View style={{ flex: 1 }} />
-              <Text style={{ color: draft.length >= 3000 ? c.primary : '#64748B', fontSize: 11 }}>
+              <Text style={{ color: draft.length >= 3000 ? c.primary : c.muted, fontSize: 11 }}>
                 {draft.length}/3000
               </Text>
             </View>
