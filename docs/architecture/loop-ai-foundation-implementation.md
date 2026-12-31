@@ -38,7 +38,7 @@ This is not a production moderation system and must not receive real user conten
 
 The AI gateway remains synthetic-only and is not deployed. It does not fetch reports or posts, process direct messages, store classifications, or change moderation status. The moderator-check endpoint only verifies the caller's access; it does not return reports or content.
 
-The database migrations are committed to this branch but have not been applied to the live Supabase project. No provider key, internal token, or moderator assignment has been created or deployed.
+The database migrations are committed to this branch but have not been applied to the live Supabase project. No provider key or internal AI token has been created or deployed. The sole existing LOOP account has an audited platform `admin` assignment in the live moderator registry; this does not by itself grant access to an undeployed review UI or deploy the moderator-check function.
 
 The AI quota control includes a global kill switch, synthetic-only mode, approved-provider allowlist, global daily/monthly request ceilings, a task-level daily ceiling and metadata-only usage events. The counters are serialized through a locked control row to avoid concurrent requests exceeding configured limits.
 
@@ -56,7 +56,7 @@ Do not deploy these functions or apply either migration until the provider's cur
 
 1. Complete CI verification of moderator authorization changes.
 2. Review both SQL migrations and run Supabase security advisors against a disposable/staging database.
-3. Confirm the platform owner account and provision the initial moderator through a trusted server-side process only after approval.
+3. Confirm the platform owner account and preserve the audited initial admin assignment; any future moderator assignments must use a trusted server-side process.
 4. Add an approved second free provider and safe fallback behavior.
 5. Design the reported-public-post lookup and review queue; explicitly exclude private messages and community private content.
 6. Keep AI recommendations advisory; moderators make the final decision.
