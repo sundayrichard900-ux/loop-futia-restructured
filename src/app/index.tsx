@@ -1320,7 +1320,7 @@ export default function HomeScreen() {
           {filtered.map(item => (
             <View key={item.id} style={{ paddingVertical: 14, paddingHorizontal: 16, marginHorizontal: -16, borderBottomWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 12, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
-                <Users size={21} color="#F05A28" />
+                <Users size={21} color={c.primary} />
               </View>
               <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
                 <Text style={{ color: c.text, fontSize: 14, fontWeight: '800', flexShrink: 1 }}>{item.name}</Text>
@@ -1355,7 +1355,7 @@ export default function HomeScreen() {
             </Pressable>
             <View style={{ paddingVertical: 14, borderBottomWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center', gap: 11 }}>
               <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
-                <UserRound size={20} color="#F05A28" />
+                <UserRound size={20} color={c.primary} />
               </View>
               <View>
                 <Text style={{ color: c.text, fontSize: 15, fontWeight: '800' }}>{chat?.name || 'Conversation'}</Text>
@@ -1400,7 +1400,7 @@ export default function HomeScreen() {
           {visibleChats.map(item => (
             <Pressable key={item.id} onPress={() => setSelectedChat(item.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 17, borderBottomWidth: 1, borderColor: c.border }}>
               <View style={{ width: 47, height: 47, borderRadius: 24, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
-                {item.id === 'devs' ? <Users size={20} color="#F05A28" /> : <UserRound size={21} color="#F05A28" />}
+                {item.id === 'devs' ? <Users size={20} color={c.primary} /> : <UserRound size={21} color={c.primary} />}
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: c.text, fontWeight: '800', fontSize: 14 }}>{item.name}</Text>
@@ -1474,7 +1474,7 @@ export default function HomeScreen() {
                   {displayedProfile?.avatar_url ? (
                     <Image source={{ uri: displayedProfile.avatar_url }} style={{ width: 84, height: 84 }} />
                   ) : (
-                    <UserRound size={35} color="#F05A28" />
+                    <UserRound size={35} color={c.primary} />
                   )}
                 </View>
 
@@ -2002,7 +2002,7 @@ export default function HomeScreen() {
         <View style={{
           flex: 1,
           minHeight: 620,
-          backgroundColor: '#0B1120',
+          backgroundColor: c.bg,
           marginHorizontal: -16,
           marginTop: -8,
           paddingTop: Math.max(insets.top, 12),
@@ -2167,7 +2167,7 @@ export default function HomeScreen() {
                 borderRadius: 11, padding: 12,
                 flexDirection: 'row', alignItems: 'center',
               }}>
-                <Mic size={18} color="#F05A28" />
+                <Mic size={18} color={c.primary} />
                 <Text style={{ color: '#F8FAFC', marginLeft: 9, flex: 1, fontSize: 12 }}>
                   Voice note attached
                 </Text>
@@ -2197,7 +2197,7 @@ export default function HomeScreen() {
                     placeholder={['Ask a question...', 'Option 1', 'Option 2'][index]}
                     placeholderTextColor="#64748B"
                     style={{
-                      color: '#F8FAFC', backgroundColor: '#0B1120',
+                      color: c.text, backgroundColor: c.surfaceAlt,
                       borderRadius: 8, paddingHorizontal: 11,
                       paddingVertical: 10, marginTop: 7, fontSize: 13,
                     }}
@@ -2239,21 +2239,21 @@ export default function HomeScreen() {
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 25 }}>
               <Pressable onPress={choosePhoto} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                <ImagePlus size={19} color="#F05A28" />
+                <ImagePlus size={19} color={c.primary} />
                 <Text style={{ color: '#CBD5E1', fontSize: 12 }}>Photo</Text>
               </Pressable>
               <Pressable
                 onPress={recorderState.isRecording ? stopVoice : startVoice}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}
               >
-                <Mic size={19} color="#F05A28" />
+                <Mic size={19} color={c.primary} />
                 <Text style={{ color: '#CBD5E1', fontSize: 12 }}>Voice</Text>
               </Pressable>
               <Pressable
                 onPress={() => setPollOpen(value => !value)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}
               >
-                <Users size={19} color="#F05A28" />
+                <Users size={19} color={c.primary} />
                 <Text style={{ color: '#CBD5E1', fontSize: 12 }}>Poll</Text>
               </Pressable>
               <View style={{ flex: 1 }} />
@@ -2515,7 +2515,7 @@ const s = StyleSheet.create({
   shareCloseButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   shareCardCapture: { width: '100%' },
   shareCard: {
-    backgroundColor: '#F7F5F0', borderRadius: 15,
+    backgroundColor: '#EAF2FB', borderRadius: 15,
     padding: 23, minHeight: 275, justifyContent: 'space-between',
   },
   shareCardTop: {
