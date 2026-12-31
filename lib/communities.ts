@@ -84,3 +84,15 @@ export async function redeemCommunityInvite(token: string) {
   if (error) throw error;
   return data as string;
 }
+
+export type ProfileCommunity = { id: string; name: string; description: string; privacy: CommunityPrivacy; category: string };
+export async function loadProfileCommunities(userId: string): Promise<ProfileCommunity[]> {
+  const { data, error } = await supabase.from('community_members')
+    .select('communities!inner(id,name,description,privacy,category)')
+    .eq('user_id', userId).eq('status','active').limit(50);
+  if (error) throw error;
+  return (data ?? []).map(row => {
+    const community = Array.isArray(row.communities) ? row.communities[0] : row.communities;
+    return community ? { id: community.id, name: community.name, description: community.description, privacy: community.privacy, category: community.category } : null;
+  }).filter((item): item is ProfileCommunity => !!item);
+}
