@@ -19,6 +19,8 @@ type PostRow = {
   content: string;
   tag: string | null;
   created_at: string;
+  media?: Array<{ path?: string; url?: string; mimeType?: string; kind?: string }>;
+  audience?: string;
 };
 
 type LikeRow = {
@@ -48,6 +50,7 @@ export type SocialPost = {
   liked: boolean;
   commentCount: number;
   profile: Profile | null;
+  media: Array<{ path?: string; url?: string; mimeType?: string; kind?: string }>;
 };
 
 export type SocialComment = {
@@ -175,6 +178,7 @@ async function enrichPosts(rows: PostRow[], viewerId: string): Promise<SocialPos
       liked: likedByViewer.has(post.id),
       commentCount: commentCounts.get(post.id) ?? 0,
       profile,
+      media: Array.isArray(post.media) ? post.media : [],
     };
   });
 }
@@ -204,7 +208,7 @@ async function queryPostPage(
 ) {
   let query = supabase
     .from('posts')
-    .select('id, user_id, content, tag, created_at')
+    .select('id, user_id, content, tag, created_at, media, audience')
     .order('created_at', { ascending: false })
     .order('id', { ascending: false });
 
@@ -273,14 +277,27 @@ export async function createTextPost(
   userId: string,
   content: string,
   tag: string,
-  authorProfile: Profile | null
+  authorProfile: Profile | null,
+  options?: {
+    media?: Array<{ path?: string; url?: string; mimeType?: string; kind?: string }>;
+    audience?: 'everyone' | 'followers';
+    poll?: { question: string; options: string[] } | null;
+  }
 ) {
+  const { data: postId, error: createError } = await supabase.rpc('create_post_with_poll', {
+    p_content: content,
+    p_tag: tag,
+    p_media: options?.media ?? [],
+    p_audience: options?.audience ?? 'everyone',
+    p_poll_question: options?.poll?.question ?? null,
+    p_poll_options: options?.poll?.options ?? null,
+  });
+  if (createError) throw createError;
   const { data, error } = await supabase
     .from('posts')
-    .insert({ user_id: userId, content, tag })
-    .select('id, user_id, content, tag, created_at')
+    .select('id,user_id,content,tag,created_at,media,audience')
+    .eq('id', postId)
     .single();
-
   if (error) throw error;
   const post = data as PostRow;
   return {
@@ -296,6 +313,7 @@ export async function createTextPost(
     liked: false,
     commentCount: 0,
     profile: authorProfile,
+    media: Array.isArray(post.media) ? post.media : [],
   } satisfies SocialPost;
 }
 
