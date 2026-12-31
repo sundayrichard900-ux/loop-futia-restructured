@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import { uploadPostImage } from './media';
+import { uploadStoryImage } from './media';
 export type StoryItem = { id: string; mediaUrl: string; path: string; caption: string; createdAt: string; viewed: boolean };
 export type StoryGroup = { userId: string; name: string; username: string; avatarUrl: string | null; own: boolean; items: StoryItem[]; hasUnseen: boolean };
 export async function loadStories(userId: string): Promise<StoryGroup[]> {
@@ -19,6 +19,14 @@ export async function loadStories(userId: string): Promise<StoryGroup[]> {
   if (views.error) throw views.error;
   const profileMap = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
   const viewed = new Set((views.data ?? []).map(view => view.story_id));
+  const signedUrls = new Map<string,string>();
+  await Promise.all(rows.map(async row => {
+    const media = Array.isArray(row.media) ? row.media[0] : row.media;
+    const path = media?.path ?? '';
+    if (!path) return;
+    const { data, error } = await supabase.storage.from('loop-stories').createSignedUrl(path,300);
+    if (!error && data?.signedUrl) signedUrls.set(row.id,data.signedUrl);
+  }));
   const groups = new Map<string, StoryGroup>();
   for (const row of rows) {
     const profile = profileMap.get(row.user_id);
@@ -31,7 +39,7 @@ export async function loadStories(userId: string): Promise<StoryGroup[]> {
     };
     const isViewed = viewed.has(row.id);
     group.items.push({
-      id: row.id, mediaUrl: media?.url ?? '', path: media?.path ?? '',
+      id: row.id, mediaUrl: signedUrls.get(row.id) ?? '', path: media?.path ?? '',
       caption: row.caption ?? '', createdAt: row.created_at, viewed: isViewed,
     });
     if (!isViewed && row.user_id !== userId) group.hasUnseen = true;
@@ -41,12 +49,12 @@ export async function loadStories(userId: string): Promise<StoryGroup[]> {
   return result.sort((a,b) => Number(b.own)-Number(a.own) || Number(b.hasUnseen)-Number(a.hasUnseen));
 }
 export async function createStory(uri: string, caption = '', communityId: string | null = null) {
-  const uploaded = await uploadPostImage(uri);
+  const uploaded = await uploadStoryImage(uri);
   const user = (await supabase.auth.getUser()).data.user;
   if (!user) throw new Error('Sign in to post a status.');
   const { error } = await supabase.from('stories').insert({
     user_id: user.id, caption: caption.slice(0,240),
-    media: [{ path: uploaded.path, url: uploaded.url, mimeType: uploaded.mimeType }],
+    media: [{ path: uploaded.path, mimeType: uploaded.mimeType }],
     community_id: communityId,
   });
   if (error) throw error;
