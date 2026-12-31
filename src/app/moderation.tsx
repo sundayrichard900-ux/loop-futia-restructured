@@ -263,7 +263,7 @@ export default function ModerationScreen() {
         ) : null}
       </ScrollView>
 
-      <Modal visible={!!selected} transparent animationType="slide" onRequestClose={() => !saving && setSelected(null)}>
+      <Modal visible={!!selected} transparent animationType="slide" onRequestClose={() => { if (!saving) setSelected(null); }}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: surface, paddingBottom: Math.max(insets.bottom, 20) }]}>
             <Text style={[styles.sectionTitle, { color: text, fontFamily }]}>{decision === 'resolved' ? 'Resolve report' : 'Dismiss report'}</Text>
@@ -303,6 +303,9 @@ const styles = StyleSheet.create({
   header: { minHeight: 66, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1 },
   backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   heading: { fontSize: 20, fontWeight: '800' },
+  primaryButton: { minHeight: 46, paddingHorizontal: 20, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  cardTitle: { fontSize: 15, fontWeight: '800' },
   sectionTitle: { fontSize: 17, fontWeight: '800' },
   small: { fontSize: 11, lineHeight: 17 },
   muted: { fontSize: 13, lineHeight: 20 },
