@@ -232,7 +232,8 @@ export async function loadFeedPage(
   followingOnly: boolean,
   cursor: FeedCursor | null,
   pageSize = FEED_PAGE_SIZE,
-  category?: string | null
+  category?: string | null,
+  rankByInterests = false
 ): Promise<FeedPage> {
   const followedIds = followingOnly ? await loadFollowingIds(viewerId) : null;
   if (followedIds && followedIds.length === 0) {
@@ -272,7 +273,32 @@ export async function loadFeedPage(
   if (mutedError) throw mutedError;
   const mutedIds = new Set((mutedRows ?? []).map(row => row.muted_id));
   const visibleRows = pageRows.filter(post => !mutedIds.has(post.user_id));
-  const posts = await enrichPosts(visibleRows, viewerId);
+  let posts = await enrichPosts(visibleRows, viewerId);
+  if (rankByInterests && posts.length > 1) {
+    const { data: interestRows, error: interestError } = await supabase.from('user_interests')
+      .select('interest').eq('user_id',viewerId);
+    if (interestError) throw interestError;
+    const interests = (interestRows ?? []).map(row => row.interest.toLowerCase());
+    if (interests.length) {
+      const ranked = posts.map(post => {
+        const content = post.content.toLowerCase();
+        const tag = post.tag.toLowerCase();
+        const score = interests.reduce((total,interest) => total +
+          (tag.includes(interest) ? 4 : 0) +
+          (content.includes(interest) ? 1 : 0),0);
+        return { post, score };
+      }).sort((a,b) => b.score-a.score || new Date(b.post.createdAt).getTime()-new Date(a.post.createdAt).getTime());
+      const remaining = [...ranked];
+      const diversified: SocialPost[] = [];
+      while (remaining.length) {
+        const lastAuthors = diversified.slice(-2).map(post => post.userId);
+        let nextIndex = remaining.findIndex(item => !lastAuthors.includes(item.post.userId));
+        if (nextIndex < 0) nextIndex = 0;
+        diversified.push(remaining.splice(nextIndex,1)[0].post);
+      }
+      posts = diversified;
+    }
+  }
   const last = pageRows.at(-1);
 
   return {
