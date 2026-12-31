@@ -17,7 +17,7 @@ export async function registerPushToken() {
   if (!Device.isDevice) return null;
   const user = (await supabase.auth.getUser()).data.user;
   if (!user) return null;
-  const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+  const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
   if (!projectId) {
     console.warn('Push token registration skipped: configure extra.eas.projectId after linking LOOP to EAS.');
     return null;
