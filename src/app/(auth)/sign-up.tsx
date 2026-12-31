@@ -9,7 +9,6 @@ import {
   Text,
   TextInput,
   View,
-  useColorScheme,
 } from 'react-native';
 import { Link, router } from 'expo-router';
 import * as Linking from 'expo-linking';
@@ -18,11 +17,12 @@ import { useAuth } from '../../../lib/auth';
 import { PRIVACY_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '@/constants/legalDocuments';
 
 import { Colors } from '@/constants/theme';
+import { useAppearance } from '@/contexts/appearance-context';
 
 type Palette = typeof Colors.light | typeof Colors.dark;
 
 export default function SignUpScreen() {
-  const palette = useColorScheme() === 'dark' ? Colors.dark : Colors.light;
+  const { colors: palette } = useAppearance();
   const s = createStyles(palette);
   const { signUp } = useAuth();
   const [name, setName] = useState('');
