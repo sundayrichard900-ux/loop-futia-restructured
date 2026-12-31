@@ -1257,20 +1257,10 @@ export default function HomeScreen() {
   ) : null;
 
 
-  const communityItems = [
-    { id: 'cyber', name: 'Cyber Security', type: 'Interest', members: 'Open community', description: 'Security research, practical learning and industry discussions.' },
-    { id: 'software', name: 'Software Builders', type: 'Interest', members: 'Open community', description: 'Build projects, share resources and find collaborators.' },
-    { id: 'creative', name: 'Creative Circle', type: 'Interest', members: 'Open community', description: 'Design, photography, writing and creative projects.' },
-    { id: 'tech', name: 'Tech & Startups', type: 'Interest', members: 'Open community', description: 'Programming, product ideas and building businesses.' },
-    { id: 'football', name: 'Football', type: 'Interest', members: 'Open community', description: 'Fixtures, teams and football conversations from everywhere.' },
-    { id: 'business', name: 'Entrepreneurs & Founders', type: 'Interest', members: 'Open community', description: 'Ideas, opportunities and business-building conversations.' },
-  ];
-
-  const chatItems = [
-    { id: 'ada', name: 'Ada Eze', detail: 'Cyber Security', preview: 'Are you joining the study group?', time: '2m' },
-    { id: 'daniel', name: 'Daniel', detail: 'Software developer', preview: 'I shared the project notes.', time: '18m' },
-    { id: 'devs', name: 'Builders Circle', detail: 'Group · 8 members', preview: 'Mira: Anyone free to review this?', time: '1h' },
-  ];
+  // Until the conversations and community APIs are connected, keep these
+  // collections empty rather than rendering fabricated people or groups.
+  const communityItems: Array<{ id: string; name: string; type: string; members: string; description: string; access: 'open' | 'private' }> = [];
+  const chatItems: Array<{ id: string; name: string; detail: string; preview: string; time: string; unreadCount?: number }> = [];
 
   const sendChatMessage = () => {
     const content = chatDraft.trim();
@@ -1334,18 +1324,21 @@ export default function HomeScreen() {
                 <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>{item.type} · {item.members}</Text>
                 <Text style={{ color: c.muted, fontSize: 12, marginTop: 5, lineHeight: 17 }}>{item.description}</Text>
               </View>
-              <Pressable onPress={() => {
-                  Alert.alert(
-                    'Community joining is coming soon',
-                    'LOOP communities will be open to everyone. Membership is not connected in this preview yet.'
-                  );
-                }} style={{ flexShrink: 0, borderWidth: 1, borderColor: c.border, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8 }}>
-                <Text style={{ color: c.text, fontSize: 11, fontWeight: '700' }}>Request</Text>
+              <Pressable
+                onPress={() => Alert.alert(item.access === 'open' ? 'Join community' : 'Request to join', 'Community membership is not available yet.')}
+                style={{ flexShrink: 0, borderWidth: 1, borderColor: c.border, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8 }}
+              >
+                <Text style={{ color: c.text, fontSize: 11, fontWeight: '700' }}>{item.access === 'open' ? 'Join' : 'Request'}</Text>
               </Pressable>
             </View>
           ))}
-          {filtered.length === 0 && <Text style={{ color: c.muted, paddingVertical: 25 }}>No matching communities.</Text>}
-          <Text style={{ color: c.muted, fontSize: 10, marginTop: 20, lineHeight: 16 }}>Membership is open to everyone. Community sync and group creation are still in development.</Text>
+          {filtered.length === 0 && (
+            <View style={{ paddingVertical: 30, paddingHorizontal: 8, alignItems: 'center' }}>
+              <Users size={28} color={c.muted} />
+              <Text style={{ color: c.text, fontSize: 15, fontWeight: '700', marginTop: 12 }}>No communities to show</Text>
+              <Text style={{ color: c.muted, fontSize: 12, textAlign: 'center', marginTop: 6, lineHeight: 18 }}>Communities will appear here when they are available.</Text>
+            </View>
+          )}
         </View>
       );
     }
@@ -1370,7 +1363,6 @@ export default function HomeScreen() {
               </View>
             </View>
             <View style={{ flex: 1, paddingVertical: 18, gap: 10 }}>
-              <Text style={{ color: c.muted, textAlign: 'center', fontSize: 10, marginBottom: 12 }}>DEMO CONVERSATION · NOT SENT TO A SERVER</Text>
               {messages.length === 0 ? <Text style={{ color: c.muted, textAlign: 'center', marginTop: 30 }}>This conversation is empty. Send a message to begin.</Text> : messages.map(message => (
                 <View key={message.id} style={{ alignSelf: message.mine ? 'flex-end' : 'flex-start', maxWidth: '84%', backgroundColor: message.mine ? c.primaryAction : c.chatBubble, padding: 12, borderRadius: 13 }}>
                   <Text style={{ color: message.mine ? '#FFFFFF' : c.text, fontSize: 14, lineHeight: 20 }}>{message.text}</Text>
@@ -1404,6 +1396,13 @@ export default function HomeScreen() {
             <Search size={17} color={c.muted} />
             <TextInput value={chatQuery} onChangeText={setChatQuery} placeholder="Search conversations" placeholderTextColor={c.muted} style={{ flex: 1, padding: 13, color: c.text }} />
           </View>
+          {visibleChats.length === 0 && (
+            <View style={{ paddingVertical: 38, paddingHorizontal: 18, alignItems: 'center' }}>
+              <MessageCircle size={30} color={c.muted} />
+              <Text style={{ color: c.text, fontSize: 15, fontWeight: '700', marginTop: 12 }}>Your chats will appear here</Text>
+              <Text style={{ color: c.muted, fontSize: 12, textAlign: 'center', marginTop: 6, lineHeight: 18 }}>When messaging is connected, you can start private and group conversations from this inbox.</Text>
+            </View>
+          )}
           {visibleChats.map(item => (
             <Pressable key={item.id} onPress={() => setSelectedChat(item.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 17, borderBottomWidth: 1, borderColor: c.border }}>
               <View style={{ width: 47, height: 47, borderRadius: 24, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
@@ -1418,7 +1417,6 @@ export default function HomeScreen() {
               <ChevronRight size={16} color={c.muted} />
             </Pressable>
           ))}
-          <Text style={{ color: c.muted, fontSize: 10, marginTop: 20, lineHeight: 16 }}>Sample conversations are for interface testing. Messages are local only and are not delivered.</Text>
         </View>
       );
     }
@@ -2400,20 +2398,6 @@ export default function HomeScreen() {
             }} />
           </Pressable>
 
-          <Pressable
-            accessibilityLabel="Open profile"
-            onPress={() => { setViewProfile(null); setActiveTab('Profile'); }}
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 17,
-              backgroundColor: '#263348',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <UserRound size={18} color="#F4B49C" />
-          </Pressable>
         </View>
       </View>
       )}
