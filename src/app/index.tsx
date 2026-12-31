@@ -148,6 +148,8 @@ export default function HomeScreen() {
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [draft, setDraft] = useState('');
+  const [draftSaved, setDraftSaved] = useState(false);
+  const draftHydrated = useRef(false);
   const [comments, setComments] = useState<Record<string, Comment[]>>({});
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState('');
@@ -246,6 +248,47 @@ export default function HomeScreen() {
       }).catch(error => Alert.alert('Invite unavailable', error instanceof Error ? error.message : 'This invite link cannot be used.'));
     }
   }, [session?.user.id, routeParams.communityInvite, routeParams.conversationId, routeParams.postId]);
+
+  useEffect(() => {
+    const userId = session?.user.id;
+    if (!userId || activeTab !== 'Create') return;
+    let active = true;
+    draftHydrated.current = false;
+    readCachedValue<{
+      content: string; category: string; audience: string; pollOpen: boolean;
+      pollQuestion: string; pollOptions: string[];
+    }>('post-draft:' + userId).then(saved => {
+      if (!active) return;
+      if (saved && !draft.trim()) {
+        setDraft(saved.content ?? '');
+        setPostCategory(saved.category ?? 'General');
+        setAudience(saved.audience ?? 'Everyone');
+        setPollOpen(!!saved.pollOpen);
+        setPollQuestion(saved.pollQuestion ?? '');
+        setPollOptions(saved.pollOptions ?? ['', '']);
+      }
+      setDraftSaved(!!saved);
+      draftHydrated.current = true;
+    }).catch(() => { draftHydrated.current = true; });
+    return () => { active = false; };
+  }, [session?.user.id, activeTab]);
+
+  useEffect(() => {
+    const userId = session?.user.id;
+    if (!userId || activeTab !== 'Create' || !draftHydrated.current) return;
+    const hasContent = !!(draft.trim() || pollQuestion.trim() || photoUri || voiceUri);
+    const timer = setTimeout(() => {
+      if (!hasContent) {
+        void cacheValue('post-draft:' + userId, null).then(() => setDraftSaved(false)).catch(() => undefined);
+        return;
+      }
+      void cacheValue('post-draft:' + userId, {
+        content: draft, category: postCategory, audience, pollOpen,
+        pollQuestion, pollOptions, savedAt: new Date().toISOString(),
+      }).then(() => setDraftSaved(true)).catch(() => setDraftSaved(false));
+    }, 650);
+    return () => clearTimeout(timer);
+  }, [session?.user.id, activeTab, draft, postCategory, audience, pollOpen, pollQuestion, pollOptions, photoUri, voiceUri]);
 
   useEffect(() => {
     const userId = session?.user.id;
@@ -1126,6 +1169,9 @@ export default function HomeScreen() {
         ? { ...current, posts: current.posts + 1 }
         : current);
       setDraft('');
+      draftHydrated.current = true;
+      setDraftSaved(false);
+      void cacheValue('post-draft:' + session.user.id, null).catch(() => undefined);
       setPhotoUri(null);
       setVoiceUri(null);
       setPollOpen(false);
@@ -2809,9 +2855,10 @@ export default function HomeScreen() {
             <Pressable onPress={closeComposer} hitSlop={12} style={{ width: 65 }}>
               <X size={23} color={c.text} />
             </Pressable>
-            <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>
-              New Post
-            </Text>
+            <View style={{ alignItems: 'center' }}>
+              <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>New Post</Text>
+              {draftSaved ? <Text style={{ color: c.muted, fontSize: 9, marginTop: 2 }}>Draft saved on this device</Text> : null}
+            </View>
             <Pressable
               onPress={publishPost}
               disabled={!canPost || postBusy}
