@@ -67,3 +67,26 @@ before insert or update on public.loop_moderators
 for each row execute function public.audit_loop_moderator_change();
 
 revoke all on function public.audit_loop_moderator_change() from public, anon, authenticated;
+
+
+-- Bootstrap the initial platform owner only when exactly one account exists.
+-- This migration intentionally fails closed if the project has multiple accounts.
+do $$
+declare
+  v_user_id uuid;
+  v_user_count bigint;
+begin
+  select count(*) into v_user_count from auth.users;
+  if v_user_count <> 1 then
+    raise exception 'Expected exactly one initial LOOP account; found %', v_user_count;
+  end if;
+
+  select id into strict v_user_id from auth.users;
+
+  insert into public.loop_moderators
+    (user_id, role, active, changed_by, change_reason)
+  values
+    (v_user_id, 'admin', true, v_user_id,
+     'Initial platform owner bootstrap: sole existing LOOP account.');
+end;
+$$;
