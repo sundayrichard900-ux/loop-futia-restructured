@@ -1097,7 +1097,7 @@ export default function HomeScreen() {
         media.push({ ...uploaded, kind: 'audio' });
       }
       const poll = pollOpen ? { question: pollQuestion.trim(), options: [pollOptionOne.trim(), pollOptionTwo.trim()] } : null;
-      const newPost = await createTextPost(session.user.id, content, postCategory, profile, { media, poll, audience: audience === 'Followers' ? 'followers' : 'everyone' });
+      const newPost = await createTextPost(content, postCategory, profile, { media, poll, audience: audience === 'Followers' ? 'followers' : 'everyone' });
       if (activeFilter === 'For you') {
         setPosts(current => [newPost, ...current.filter(post => post.id !== newPost.id)]);
       } else {
