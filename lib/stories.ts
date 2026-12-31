@@ -24,7 +24,7 @@ export async function loadStories(userId: string): Promise<StoryGroup[]> {
     const profile = profileMap.get(row.user_id);
     if (!profile) continue;
     const media = Array.isArray(row.media) ? row.media[0] : row.media;
-    const group = groups.get(row.user_id) ?? {
+    const group: StoryGroup = groups.get(row.user_id) ?? {
       userId: row.user_id, name: profile.display_name ?? 'LOOP member',
       username: profile.username ?? '', avatarUrl: profile.avatar_url,
       own: row.user_id === userId, items: [], hasUnseen: false,
