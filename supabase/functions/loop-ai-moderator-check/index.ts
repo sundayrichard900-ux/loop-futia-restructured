@@ -67,18 +67,17 @@ Deno.serve(async (request) => {
     },
   );
 
-  if (authorization.status === "unauthorized") {
-    return jsonResponse({ error: "A valid signed-in session is required." }, 401);
+  switch (authorization.status) {
+    case "unauthorized":
+      return jsonResponse({ error: "A valid signed-in session is required." }, 401);
+    case "forbidden":
+      return jsonResponse({ error: "Platform moderator access is required." }, 403);
+    case "unavailable":
+      return jsonResponse({ error: "Moderator authorization is temporarily unavailable." }, 503);
+    case "authorized":
+      return jsonResponse({
+        authorized: true,
+        role: authorization.role,
+      });
   }
-  if (authorization.status === "forbidden") {
-    return jsonResponse({ error: "Platform moderator access is required." }, 403);
-  }
-  if (authorization.status === "unavailable") {
-    return jsonResponse({ error: "Moderator authorization is temporarily unavailable." }, 503);
-  }
-
-  return jsonResponse({
-    authorized: true,
-    role: authorization.role,
-  });
 });
