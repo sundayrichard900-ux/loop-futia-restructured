@@ -1041,7 +1041,7 @@ export default function HomeScreen() {
         media.push({ ...uploaded, kind: 'audio' });
       }
       const poll = pollOpen ? { question: pollQuestion.trim(), options: [pollOptionOne.trim(), pollOptionTwo.trim()] } : null;
-      const newPost = await createTextPost(session.user.id, content, postCategory, profile, { media, poll });
+      const newPost = await createTextPost(session.user.id, content, postCategory, profile, { media, poll, audience: audience === 'Followers' ? 'followers' : 'everyone' });
       if (activeFilter === 'For you') {
         setPosts(current => [newPost, ...current.filter(post => post.id !== newPost.id)]);
       } else {
@@ -2661,9 +2661,7 @@ export default function HomeScreen() {
           pollOptionOne.trim() && pollOptionTwo.trim())
       );
 
-      const audienceOptions = [
-        'Everyone',
-      ];
+      const audienceOptions = ['Everyone', 'Followers'];
 
       const seconds = Math.floor(recorderState.durationMillis / 1000);
       const timer = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
@@ -2671,7 +2669,7 @@ export default function HomeScreen() {
       return (
         <View style={{
           flex: 1,
-          minHeight: 620,
+          minHeight: 0,
           backgroundColor: c.bg,
           marginHorizontal: -16,
           marginTop: -8,
@@ -2713,13 +2711,7 @@ export default function HomeScreen() {
             contentContainerStyle={{ paddingBottom: 35 }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 18, marginBottom: 20 }}>
-              <View style={{
-                width: 40, height: 40, borderRadius: 20,
-                backgroundColor: c.primaryAction,
-                alignItems: 'center', justifyContent: 'center',
-              }}>
-                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>Y</Text>
-              </View>
+              <Avatar name={profile?.display_name ?? 'You'} imageUrl={profile?.avatar_url} size={40} />
               <View style={{ marginLeft: 11, flex: 1 }}>
                 <Text style={{ color: c.text, fontSize: 14, fontWeight: '700' }}>You</Text>
                 <Pressable
@@ -2764,7 +2756,7 @@ export default function HomeScreen() {
                   </Pressable>
                 ))}
                 <Text style={{ color: '#94A3B8', fontSize: 11, padding: 9 }}>
-                  Community-specific posting will be enabled when community membership sync is connected.
+                  Followers-only posts are visible to people who follow your account.
                 </Text>
               </View>
             )}
@@ -2927,9 +2919,7 @@ export default function HomeScreen() {
                 <Text style={{ color: '#CBD5E1', fontSize: 12 }}>Poll</Text>
               </Pressable>
               <View style={{ flex: 1 }} />
-              <Text style={{ color: draft.length >= 3000 ? c.primary : c.muted, fontSize: 11 }}>
-                {draft.length}/3000
-              </Text>
+              {draft.length >= 2700 ? <Text style={{ color: draft.length >= 2950 ? c.primary : c.muted, fontSize: 11 }}>{draft.length}/3000</Text> : null}
             </View>
           </ScrollView>
         </View>
