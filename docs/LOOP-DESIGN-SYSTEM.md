@@ -35,7 +35,7 @@ Users can choose one of ten accent presets in Settings → Appearance → Colour
 
 The accent selection changes primary actions, active navigation, links, selected states and highlights. It does not recolour structural text, neutral surfaces, incoming chat bubbles or semantic success/warning/error states. Each preset has separate light and dark values.
 
-The selected accent is stored per account in `user_appearance_preferences.accent_theme`. Existing accounts default to Blue. Light, Dark and System appearance remain independent of the accent selection. The SQL migration `20261231160000_add_accent_theme_preferences.sql` must be applied to the Supabase project before this version is deployed.
+The selected accent is stored per account in `user_appearance_preferences.accent_theme`. Existing accounts default to Blue. Light, Dark and System appearance remain independent of the accent selection. The SQL migration `20261231135547_add_accent_theme_preferences.sql` must be applied to the Supabase project before this version is deployed.
 
 ## Appearance preferences
 
