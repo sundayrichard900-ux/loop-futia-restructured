@@ -77,6 +77,7 @@ declare
   v_event_id uuid;
 begin
   if p_task is distinct from 'classify_public_content'
+     or p_source is null
      or p_source not in ('synthetic_test', 'reported_public_post')
      or p_provider is null
      or p_model is null
@@ -172,6 +173,7 @@ set search_path = ''
 as $$
 begin
   if p_usage_event_id is null
+     or p_outcome is null
      or p_outcome not in ('succeeded', 'rate_limited', 'quota_exhausted', 'failed')
      or p_latency_ms is null
      or p_latency_ms not between 0 and 120000
