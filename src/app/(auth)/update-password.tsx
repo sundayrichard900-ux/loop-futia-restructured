@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Link, useLocalSearchParams } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../lib/auth';
 import { Colors } from '@/constants/theme';
+import { useAppearance } from '@/contexts/appearance-context';
 
 type Palette = typeof Colors.light | typeof Colors.dark;
 
 export default function UpdatePasswordScreen() {
-  const palette = useColorScheme() === 'dark' ? Colors.dark : Colors.light;
+  const { colors: palette } = useAppearance();
   const s = createStyles(palette);
   const {
     code: codeParam,
