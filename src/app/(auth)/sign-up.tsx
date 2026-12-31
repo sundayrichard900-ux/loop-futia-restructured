@@ -1,36 +1,232 @@
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { Link, router } from 'expo-router';
 import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../../../lib/auth';
+
 const ORANGE = '#F05A28';
+const TERMS_VERSION = '2026-12-31';
+const PRIVACY_VERSION = '2026-12-31';
+const TERMS_URL = 'https://github.com/sundayrichard900-ux/loop-futia-restructured/blob/feature/global-platform-privacy-trust-auth/docs/TERMS-OF-SERVICE-DRAFT.md';
+const PRIVACY_URL = 'https://github.com/sundayrichard900-ux/loop-futia-restructured/blob/feature/global-platform-privacy-trust-auth/docs/PRIVACY-POLICY-DRAFT.md';
+
 export default function SignUpScreen() {
   const { signUp } = useAuth();
-  const [name,setName]=useState(''); const [username,setUsername]=useState(''); const [email,setEmail]=useState(''); const [password,setPassword]=useState('');
-  const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState('');
-  const submit=async()=>{
-    const n=name.trim(), u=username.trim().toLowerCase(), e=email.trim().toLowerCase();
-    if(n.length<1||n.length>60){setError('Enter a name between 1 and 60 characters.');return;}
-    if(!/^[a-z0-9_]{3,24}$/.test(u)){setError('Username must be 3–24 characters: lowercase letters, numbers or underscores.');return;}
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){setError('Enter a valid email address.');return;}
-    if(password.length<8){setError('Use a password with at least 8 characters.');return;}
-    setBusy(true);setError('');setNotice('');
-    try{
-      const result=await signUp({email:e,password,options:{data:{display_name:n,username:u},emailRedirectTo:Linking.createURL('callback')}});
-      if(result.needsEmailConfirmation)setNotice('Check your email for the confirmation link. Open it on this device, then return to LOOP.');
-      else router.replace('/');
-    }catch(err:any){setError(err?.message||'Account creation failed. Please try again.');}finally{setBusy(false);}
+  const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false);
+  const [minimumAgeConfirmed, setMinimumAgeConfirmed] = useState(false);
+  const [analyticsEnabled, setAnalyticsEnabled] = useState(false);
+  const [personalizationEnabled, setPersonalizationEnabled] = useState(false);
+  const [marketingEnabled, setMarketingEnabled] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const openDocument = async (url: string) => {
+    try {
+      await WebBrowser.openBrowserAsync(url);
+    } catch {
+      await Linking.openURL(url);
+    }
   };
-  return <KeyboardAvoidingView style={s.screen} behavior={Platform.OS==='ios'?'padding':undefined}><StatusBar style="dark"/><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-    <View style={s.mark}><Text style={s.markText}>L</Text></View><Text style={s.brand}>loop.</Text><Text style={s.heading}>Create your account</Text><Text style={s.copy}>Create a LOOP account to connect with people and communities worldwide.</Text>
-    <Text style={s.label}>Full name</Text><TextInput value={name} onChangeText={setName} style={s.input} placeholder="Your name" placeholderTextColor="#89919D" autoCapitalize="words" maxLength={60}/>
-    <Text style={s.label}>Username</Text><TextInput value={username} onChangeText={v=>setUsername(v.toLowerCase().replace(/[^a-z0-9_]/g,''))} style={s.input} placeholder="e.g. rix_udo" placeholderTextColor="#89919D" autoCapitalize="none" maxLength={24}/><Text style={s.hint}>3–24 characters. Letters, numbers and underscores.</Text>
-    <Text style={s.label}>Email address</Text><TextInput value={email} onChangeText={setEmail} style={s.input} placeholder="you@example.com" placeholderTextColor="#89919D" autoCapitalize="none" keyboardType="email-address" autoComplete="email"/>
-    <Text style={s.label}>Password</Text><TextInput value={password} onChangeText={setPassword} style={s.input} placeholder="At least 8 characters" placeholderTextColor="#89919D" secureTextEntry autoComplete="new-password"/>
-    {!!error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}{!!notice&&<Text accessibilityRole="alert" style={s.notice}>{notice}</Text>}
-    <Pressable onPress={submit} disabled={busy} style={[s.button,busy&&s.disabled]}>{busy?<ActivityIndicator color="#fff"/>:<Text style={s.buttonText}>Create account</Text>}</Pressable>
-    <View style={s.footer}><Text style={s.muted}>Already registered? </Text><Link href="/(auth)/sign-in" style={s.link}>Sign in</Link></View>
-  </ScrollView></KeyboardAvoidingView>;
+
+  const submit = async () => {
+    const cleanName = name.trim();
+    const cleanUsername = username.trim().toLowerCase();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (cleanName.length < 1 || cleanName.length > 60) {
+      setError('Enter a name between 1 and 60 characters.');
+      return;
+    }
+    if (!/^[a-z0-9_]{3,24}$/.test(cleanUsername)) {
+      setError('Username must be 3–24 characters: lowercase letters, numbers or underscores.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError('Enter a valid email address.');
+      return;
+    }
+    if (password.length < 8) {
+      setError('Use a password with at least 8 characters.');
+      return;
+    }
+    if (!minimumAgeConfirmed || !termsAccepted || !privacyAcknowledged) {
+      setError('Confirm the minimum age, accept the Terms and acknowledge the Privacy Policy to continue.');
+      return;
+    }
+
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const result = await signUp({
+        email: cleanEmail,
+        password,
+        options: {
+          data: {
+            display_name: cleanName,
+            username: cleanUsername,
+            minimum_age_confirmed: true,
+            minimum_age_policy_version: PRIVACY_VERSION,
+            terms_accepted: true,
+            terms_version: TERMS_VERSION,
+            privacy_notice_acknowledged: true,
+            privacy_version: PRIVACY_VERSION,
+            analytics_enabled: analyticsEnabled,
+            personalization_enabled: personalizationEnabled,
+            marketing_enabled: marketingEnabled,
+          },
+          emailRedirectTo: Linking.createURL('callback'),
+        },
+      });
+
+      if (result.needsEmailConfirmation) {
+        setNotice('Check your email for the confirmation link. Open it on this device, then return to LOOP.');
+      } else {
+        router.replace('/');
+      }
+    } catch (caughtError) {
+      setError(caughtError instanceof Error ? caughtError.message : 'Account creation failed. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const checkboxStyle = (checked: boolean) => [
+    s.checkbox,
+    checked && s.checkboxChecked,
+  ];
+
+  return (
+    <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <StatusBar style="dark" />
+      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+        <View style={s.mark}><Text style={s.markText}>L</Text></View>
+        <Text style={s.brand}>loop.</Text>
+        <Text style={s.heading}>Create your account</Text>
+        <Text style={s.copy}>Create a LOOP account to connect with people and communities worldwide. You do not need to be a student or belong to an institution.</Text>
+
+        <Text style={s.label}>Full name</Text>
+        <TextInput value={name} onChangeText={setName} style={s.input} placeholder="Your name" placeholderTextColor="#89919D" autoCapitalize="words" maxLength={60} />
+
+        <Text style={s.label}>Username</Text>
+        <TextInput value={username} onChangeText={value => setUsername(value.toLowerCase().replace(/[^a-z0-9_]/g, ''))} style={s.input} placeholder="Choose a username" placeholderTextColor="#89919D" autoCapitalize="none" maxLength={24} />
+        <Text style={s.hint}>3–24 characters. Letters, numbers and underscores.</Text>
+
+        <Text style={s.label}>Email address</Text>
+        <TextInput value={email} onChangeText={setEmail} style={s.input} placeholder="you@example.com" placeholderTextColor="#89919D" autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
+
+        <Text style={s.label}>Password</Text>
+        <TextInput value={password} onChangeText={setPassword} style={s.input} placeholder="At least 8 characters" placeholderTextColor="#89919D" secureTextEntry autoComplete="new-password" />
+
+        <View style={s.legalSection}>
+          <Text style={s.sectionHeading}>Before you continue</Text>
+          <Text style={s.draftNotice}>The linked Terms and Privacy Policy are working drafts and are not approved for public launch. Final legal review and publication are still required.</Text>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void openDocument(TERMS_URL)}
+            style={s.documentLink}
+          >
+            <Text style={s.documentLinkText}>Read Terms of Service (draft)</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void openDocument(PRIVACY_URL)}
+            style={s.documentLink}
+          >
+            <Text style={s.documentLinkText}>Read Privacy Policy (draft)</Text>
+          </Pressable>
+
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: minimumAgeConfirmed }} onPress={() => setMinimumAgeConfirmed(value => !value)} style={s.checkRow}>
+            <View style={checkboxStyle(minimumAgeConfirmed)}>{minimumAgeConfirmed ? <Text style={s.checkMark}>✓</Text> : null}</View>
+            <Text style={s.checkText}>I confirm that I am at least 16 years old. This is an age declaration; additional age-assurance safeguards remain a pre-launch requirement.</Text>
+          </Pressable>
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: termsAccepted }} onPress={() => setTermsAccepted(value => !value)} style={s.checkRow}>
+            <View style={checkboxStyle(termsAccepted)}>{termsAccepted ? <Text style={s.checkMark}>✓</Text> : null}</View>
+            <Text style={s.checkText}>I agree to the Terms of Service.</Text>
+          </Pressable>
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: privacyAcknowledged }} onPress={() => setPrivacyAcknowledged(value => !value)} style={s.checkRow}>
+            <View style={checkboxStyle(privacyAcknowledged)}>{privacyAcknowledged ? <Text style={s.checkMark}>✓</Text> : null}</View>
+            <Text style={s.checkText}>I acknowledge that I have read the Privacy Policy.</Text>
+          </Pressable>
+
+          <Text style={s.optionalHeading}>Optional choices — off by default</Text>
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: analyticsEnabled }} onPress={() => setAnalyticsEnabled(value => !value)} style={s.checkRow}>
+            <View style={checkboxStyle(analyticsEnabled)}>{analyticsEnabled ? <Text style={s.checkMark}>✓</Text> : null}</View>
+            <Text style={s.checkText}>Allow optional product analytics to help improve LOOP.</Text>
+          </Pressable>
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: personalizationEnabled }} onPress={() => setPersonalizationEnabled(value => !value)} style={s.checkRow}>
+            <View style={checkboxStyle(personalizationEnabled)}>{personalizationEnabled ? <Text style={s.checkMark}>✓</Text> : null}</View>
+            <Text style={s.checkText}>Allow my activity to be used for personalised recommendations when that feature is available.</Text>
+          </Pressable>
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: marketingEnabled }} onPress={() => setMarketingEnabled(value => !value)} style={s.checkRow}>
+            <View style={checkboxStyle(marketingEnabled)}>{marketingEnabled ? <Text style={s.checkMark}>✓</Text> : null}</View>
+            <Text style={s.checkText}>Receive optional product updates and offers.</Text>
+          </Pressable>
+        </View>
+
+        {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+        {!!notice && <Text accessibilityRole="alert" style={s.notice}>{notice}</Text>}
+
+        <Pressable onPress={submit} disabled={busy} style={[s.button, busy && s.disabled]}>
+          {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.buttonText}>Create account</Text>}
+        </Pressable>
+
+        <View style={s.footer}>
+          <Text style={s.muted}>Already registered? </Text>
+          <Link href="/(auth)/sign-in" style={s.link}>Sign in</Link>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
 }
-const s=StyleSheet.create({screen:{flex:1,backgroundColor:'#F7F5F0'},content:{flexGrow:1,justifyContent:'center',paddingHorizontal:26,paddingVertical:34},mark:{width:42,height:42,borderRadius:12,backgroundColor:ORANGE,alignItems:'center',justifyContent:'center',marginBottom:12},markText:{color:'#fff',fontSize:25,fontWeight:'900'},brand:{color:'#172033',fontSize:21,fontWeight:'900'},heading:{color:'#172033',fontSize:27,fontWeight:'800',marginTop:30},copy:{color:'#647084',fontSize:13,lineHeight:20,marginTop:7,marginBottom:18},label:{color:'#273244',fontSize:13,fontWeight:'700',marginBottom:7,marginTop:13},input:{height:50,borderWidth:1,borderColor:'#DCE1E7',borderRadius:10,backgroundColor:'#fff',paddingHorizontal:14,color:'#172033',fontSize:14},hint:{color:'#89919D',fontSize:11,marginTop:6},error:{color:'#B42318',fontSize:13,lineHeight:19,marginTop:13},notice:{color:'#176B54',backgroundColor:'#E8F4EF',borderRadius:9,padding:12,fontSize:13,lineHeight:19,marginTop:13},button:{height:52,backgroundColor:ORANGE,borderRadius:10,alignItems:'center',justifyContent:'center',marginTop:23},disabled:{opacity:.65},buttonText:{color:'#fff',fontSize:15,fontWeight:'800'},footer:{flexDirection:'row',justifyContent:'center',marginTop:24},muted:{color:'#647084',fontSize:13},link:{color:ORANGE,fontSize:13,fontWeight:'800'}});
+
+const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#F7F5F0' },
+  content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 26, paddingVertical: 34 },
+  mark: { width: 42, height: 42, borderRadius: 12, backgroundColor: ORANGE, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  markText: { color: '#fff', fontSize: 25, fontWeight: '900' },
+  brand: { color: '#172033', fontSize: 21, fontWeight: '900' },
+  heading: { color: '#172033', fontSize: 27, fontWeight: '800', marginTop: 30 },
+  copy: { color: '#647084', fontSize: 13, lineHeight: 20, marginTop: 7, marginBottom: 18 },
+  label: { color: '#273244', fontSize: 13, fontWeight: '700', marginBottom: 7, marginTop: 13 },
+  input: { minHeight: 50, borderWidth: 1, borderColor: '#DCE1E7', borderRadius: 10, backgroundColor: '#fff', paddingHorizontal: 14, color: '#172033', fontSize: 14 },
+  hint: { color: '#89919D', fontSize: 11, marginTop: 6 },
+  legalSection: { marginTop: 24, paddingTop: 18, borderTopWidth: 1, borderColor: '#DCE1E7' },
+  sectionHeading: { color: '#172033', fontSize: 16, fontWeight: '800' },
+  draftNotice: { color: '#8A4B10', backgroundColor: '#FFF3DF', borderRadius: 9, padding: 11, fontSize: 11, lineHeight: 17, marginTop: 10 },
+  documentLink: { minHeight: 42, justifyContent: 'center', borderBottomWidth: 1, borderColor: '#E5E7EB' },
+  documentLinkText: { color: ORANGE, fontSize: 12, fontWeight: '800' },
+  checkRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 10 },
+  checkbox: { width: 20, height: 20, borderWidth: 1.5, borderColor: '#9AA3AF', borderRadius: 5, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  checkboxChecked: { backgroundColor: ORANGE, borderColor: ORANGE },
+  checkMark: { color: '#fff', fontSize: 13, fontWeight: '900', lineHeight: 16 },
+  checkText: { flex: 1, color: '#344054', fontSize: 12, lineHeight: 18 },
+  optionalHeading: { color: '#172033', fontSize: 12, fontWeight: '800', marginTop: 15, marginBottom: 2 },
+  error: { color: '#B42318', fontSize: 13, lineHeight: 19, marginTop: 13 },
+  notice: { color: '#176B54', backgroundColor: '#E8F4EF', borderRadius: 9, padding: 12, fontSize: 13, lineHeight: 19, marginTop: 13 },
+  button: { height: 52, backgroundColor: ORANGE, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 23 },
+  disabled: { opacity: .65 },
+  buttonText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 24 },
+  muted: { color: '#647084', fontSize: 13 },
+  link: { color: ORANGE, fontSize: 13, fontWeight: '800' },
+});
