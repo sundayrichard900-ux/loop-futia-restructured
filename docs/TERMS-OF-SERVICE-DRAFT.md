@@ -17,7 +17,7 @@ These Terms govern access to and use of LOOP, including its mobile applications,
 
 By creating an account or using LOOP, you agree to these Terms. If you do not agree, do not create an account or use the service.
 
-LOOP is a global social platform. Registration and ordinary use are not restricted by school, university, country, student status or membership in an institution. Users must be at least 16 years old. Users aged 16–17 may receive additional protections and may need parent or guardian involvement where applicable law requires it. The age threshold and onboarding safeguards must be reviewed for each launch market before public release.
+LOOP is a global social platform. Registration and ordinary use are not restricted by school, university, country, student status or membership in an institution. Users must be at least 16 years old. The current signup flow records a self-declaration of this minimum age; that declaration is not independent age assurance. Users aged 16–17 may receive additional protections and may need parent or guardian involvement where applicable law requires it. The age threshold and onboarding safeguards must be reviewed for each launch market before public release.
 
 You must provide accurate account information, keep your credentials secure and promptly update information that becomes inaccurate. You are responsible for activity carried out through your account, subject to applicable law and any security failures attributable to LOOP.
 
@@ -77,7 +77,7 @@ Our Privacy Policy explains the personal data LOOP processes, why it is processe
 
 The Privacy Policy is a notice, not a blanket consent to every type of processing. Where consent is the appropriate legal basis, LOOP will request it separately and clearly. Optional analytics, personalisation and marketing choices must remain separate from acceptance of these Terms and must not be required for basic account access.
 
-You can review and change available consent preferences in the app. You may request a copy of your data and delete your account through the controls provided when those services are available. Some information may be retained where required or permitted by law, for security, dispute resolution or legal claims; applicable exceptions will be explained in the Privacy Policy.
+You can review and change optional consent preferences in the app. The current development branch includes an in-app account-deletion control; data export is still being developed. Some information may be retained where required or permitted by law, for security, dispute resolution or legal claims; applicable exceptions will be explained in the Privacy Policy.
 
 ## 8. Paid features and subscriptions
 
@@ -91,7 +91,7 @@ Some features may rely on third-party services such as hosting, authentication, 
 
 ## 10. Account suspension and termination
 
-You may stop using LOOP at any time and may delete your account through the in-app deletion control when available.
+You may stop using LOOP at any time and may delete your account through the in-app deletion control.
 
 We may restrict or terminate access where reasonably necessary to enforce these Terms, protect users, comply with law, address security threats or prevent harm. Where appropriate, we will provide an explanation and appeal route.
 
