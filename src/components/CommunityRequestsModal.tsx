@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, View } from 'react-native';
 import { ThemedText as Text } from './ThemedText';
 import { Check, X } from 'lucide-react-native';
@@ -15,14 +15,18 @@ export function CommunityRequestsModal({ visible, communityId, communityName, co
   const [loading, setLoading] = useState(false);
   const [busyIds, setBusyIds] = useState<Record<string, boolean>>({});
   const [error, setError] = useState('');
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     if (!communityId) return;
     setLoading(true); setError('');
     try { setRequests(await loadCommunityRequests(communityId)); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Requests could not be loaded.'); }
     finally { setLoading(false); }
-  };
-  useEffect(() => { if (visible) void refresh(); }, [visible, communityId]);
+  }, [communityId]);
+  useEffect(() => {
+    if (!visible) return;
+    const timer = setTimeout(() => { void refresh(); }, 0);
+    return () => clearTimeout(timer);
+  }, [visible, refresh]);
   const decide = async (userId: string, decision: 'active' | 'declined') => {
     if (!communityId) return;
     setBusyIds(current => ({ ...current, [userId]: true }));
