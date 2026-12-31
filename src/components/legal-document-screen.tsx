@@ -8,7 +8,7 @@ type Props = {
 };
 
 function cleanMarkdown(value: string) {
-  return value.replace(/\*\*/g, '').replace(/`/g, '').trim();
+  return value.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)').replace(/\*\*/g, '').replace(/`/g, '').trim();
 }
 
 export default function LegalDocumentScreen({ title, content }: Props) {
@@ -33,7 +33,7 @@ export default function LegalDocumentScreen({ title, content }: Props) {
         </View>
         {lines.map((line, index) => {
           const value = cleanMarkdown(line);
-          if (!value || line.startsWith('# ')) return null;
+          if (!value || line.startsWith('# ') || value.includes('DRAFT — NOT APPROVED FOR PUBLICATION')) return null;
           if (line.startsWith('### ')) return <Text key={index} style={styles.subheading}>{cleanMarkdown(line.slice(4))}</Text>;
           if (line.startsWith('## ')) return <Text key={index} style={styles.heading}>{cleanMarkdown(line.slice(3))}</Text>;
           if (line.startsWith('> ')) return <Text key={index} style={styles.quote}>{cleanMarkdown(line.slice(2))}</Text>;
