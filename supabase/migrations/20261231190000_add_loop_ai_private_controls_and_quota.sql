@@ -2,8 +2,9 @@
 -- Disabled by default; no model traffic is enabled by this migration.
 
 create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
-grant usage on schema private to service_role;
+revoke all on schema private from public, anon;
+-- Existing RLS policies call private membership helpers for authenticated users.
+grant usage on schema private to authenticated, service_role;
 
 create table private.loop_ai_runtime_config (
   singleton boolean primary key default true check (singleton),
