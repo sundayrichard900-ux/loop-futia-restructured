@@ -9,7 +9,7 @@ import {
   setAudioModeAsync,
 } from 'expo-audio';
 import {
-  View, Text as NativeText, Image, ScrollView, Pressable, TextInput as NativeTextInput, Share, Modal, Alert, ActivityIndicator,
+  View, Text as NativeText, Image, ScrollView, Pressable, TextInput as NativeTextInput, Share, Modal, Alert, ActivityIndicator, AppState,
   StyleSheet, StatusBar, KeyboardAvoidingView, Platform, type TextProps, type TextInputProps,
 } from 'react-native';
 import ViewShot from 'react-native-view-shot';
@@ -551,6 +551,15 @@ export default function HomeScreen() {
       Alert.alert('Vote not saved', error instanceof Error ? error.message : 'Please try again.');
     } finally { setPollVoting(current => ({ ...current, [postId]: false })); }
   };
+
+  useEffect(() => {
+    if (!session?.user.id) return;
+    void syncQueuedMessages().catch(error => console.warn('Queued message sync paused:',error));
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void syncQueuedMessages().catch(error => console.warn('Queued message sync paused:',error));
+    });
+    return () => subscription.remove();
+  }, [session?.user.id]);
 
   const chooseAccentTheme = async (value: AccentTheme) => {
     try {
@@ -1727,6 +1736,41 @@ export default function HomeScreen() {
       setChatItems(current => current.map(chat => chat.id === item.id ? { ...chat, pinned: item.pinned } : chat));
       Alert.alert('Could not update pin',error instanceof Error?error.message:'Please try again.');
     }
+  };
+
+  const syncQueuedMessages = async () => {
+    if (!session?.user.id) return;
+    const queued = await listQueuedMessages();
+    for (const item of queued) {
+      if (item.attempts >= 10) continue;
+      try {
+        const payload = JSON.parse(item.payload) as {
+          body?: string; type?: ChatMessage['type']; media?: ChatMessage['media']; replyToId?: string | null;
+        };
+        const sent = await sendChatMessageApi({
+          conversationId: item.conversation_id,
+          clientMessageId: item.client_message_id,
+          body: payload.body ?? '',
+          type: payload.type ?? 'text',
+          media: payload.media ?? [],
+          replyToId: payload.replyToId ?? null,
+        });
+        await removeQueuedMessage(item.client_message_id);
+        setChatMessages(current => {
+          const existing = current[item.conversation_id] ?? [];
+          const found = existing.some(message => message.clientMessageId === item.client_message_id);
+          const nextMessages = found
+            ? existing.map(message => message.clientMessageId === item.client_message_id ? sent : message)
+            : [...existing,sent];
+          void cacheValue('messages:' + item.conversation_id,nextMessages).catch(() => undefined);
+          return { ...current, [item.conversation_id]: nextMessages };
+        });
+      } catch (error) {
+        await updateQueuedMessageFailure(item.client_message_id,error instanceof Error ? error.message : 'Retry failed');
+        break;
+      }
+    }
+    setChatItems(await loadConversations(session.user.id));
   };
 
   const handleChatDraftChange = (value: string) => {
