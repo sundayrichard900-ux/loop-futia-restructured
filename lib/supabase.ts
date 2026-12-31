@@ -3,11 +3,16 @@ import 'expo-sqlite/localStorage/install';
 
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const supabasePublishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+const supabasePublishableKey =
+  process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ||
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim();
 
 if (!supabaseUrl || !supabasePublishableKey) {
-  throw new Error('Supabase environment variables are missing. Check your .env file.');
+  throw new Error(
+    'Supabase configuration is incomplete. Set EXPO_PUBLIC_SUPABASE_URL and either ' +
+      'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY or EXPO_PUBLIC_SUPABASE_ANON_KEY in .env, then restart Expo.',
+  );
 }
 
 const REQUEST_TIMEOUT_MS = 20_000;
