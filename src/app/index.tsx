@@ -30,6 +30,7 @@ import { createClientMessageId, loadConversations, loadMessages, markConversatio
 import { loadCommunities, joinCommunity, type Community } from '../../lib/communities';
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages } from '../../lib/offline-cache';
 import { loadNotifications, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification } from '../../lib/notifications';
+import { uploadProfileAvatar } from '../../lib/media';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
@@ -358,6 +359,9 @@ export default function HomeScreen() {
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [editDisplayName, setEditDisplayName] = useState('');
   const [editUsername, setEditUsername] = useState('');
+  const [editBio, setEditBio] = useState('');
+  const [editRoleLabel, setEditRoleLabel] = useState('');
+  const [editAvatarUri, setEditAvatarUri] = useState<string | null>(null);
   const [profileSaving, setProfileSaving] = useState(false);
   const [postBusy, setPostBusy] = useState(false);
 
@@ -626,7 +630,7 @@ export default function HomeScreen() {
       try {
         const profileResult = await supabase
           .from('profiles')
-          .select('id, username, display_name, avatar_url')
+          .select('id, username, display_name, avatar_url, bio, role_label')
           .eq('id', session.user.id)
           .maybeSingle();
 
@@ -650,6 +654,9 @@ export default function HomeScreen() {
   const openProfileEditor = () => {
     setEditDisplayName(profile?.display_name ?? '');
     setEditUsername(profile?.username ?? '');
+    setEditBio(profile?.bio ?? '');
+    setEditRoleLabel(profile?.role_label ?? '');
+    setEditAvatarUri(null);
     setEditProfileOpen(true);
   };
 
@@ -661,6 +668,12 @@ export default function HomeScreen() {
 
     const displayName = editDisplayName.trim();
     const username = editUsername.trim().toLowerCase();
+    const bio = editBio.trim();
+    const roleLabel = editRoleLabel.trim();
+    if (bio.length > 280 || roleLabel.length > 60) {
+      Alert.alert('Profile text too long', 'Bio is limited to 280 characters and role to 60 characters.');
+      return;
+    }
 
     if (displayName.length < 1 || displayName.length > 60) {
       Alert.alert('Invalid name', 'Your display name must be between 1 and 60 characters.');
@@ -674,14 +687,21 @@ export default function HomeScreen() {
 
     setProfileSaving(true);
     try {
+      const uploadedAvatar = editAvatarUri ? await uploadProfileAvatar(editAvatarUri) : null;
       const values = {
         id: session.user.id,
         display_name: displayName,
         username,
+        bio,
+        role_label: roleLabel,
+        ...(uploadedAvatar ? { avatar_url: uploadedAvatar.url } : {}),
       };
       const updateValues = {
         display_name: displayName,
         username,
+        bio,
+        role_label: roleLabel,
+        ...(uploadedAvatar ? { avatar_url: uploadedAvatar.url } : {}),
       };
 
       const result = profile
@@ -1749,6 +1769,8 @@ export default function HomeScreen() {
                     @{displayedProfile.username}
                   </Text>
                 )}
+                {!!displayedProfile?.role_label && <Text style={{ color: c.primary, fontSize: 12, fontWeight: '700', marginTop: 7 }}>{displayedProfile.role_label}</Text>}
+                {!!displayedProfile?.bio && <Text style={{ color: c.muted, fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 9, maxWidth: 300 }}>{displayedProfile.bio}</Text>}
                 {viewingOwnProfile ? (
                   <>
                     <Pressable
@@ -1941,9 +1963,23 @@ export default function HomeScreen() {
                   }}
                 />
 
-                <Text style={{ color: c.muted, fontSize: 11, marginTop: 8, lineHeight: 17 }}>
-                  Bio and avatar uploads are not available until their backend storage is configured.
-                </Text>
+                <Text style={{ color: c.text, fontSize: 12, fontWeight: '700', marginTop: 14, marginBottom: 6 }}>Bio</Text>
+                <TextInput value={editBio} onChangeText={setEditBio} maxLength={280} multiline placeholder="A little about you" placeholderTextColor={c.muted}
+                  style={{ minHeight: 78, padding: 12, color: c.text, backgroundColor: c.surfaceAlt, borderRadius: 9, textAlignVertical: 'top' }} />
+                <Text style={{ color: c.muted, fontSize: 10, textAlign: 'right', marginTop: 4 }}>{editBio.length}/280</Text>
+                <Text style={{ color: c.text, fontSize: 12, fontWeight: '700', marginTop: 12, marginBottom: 6 }}>Role or headline</Text>
+                <TextInput value={editRoleLabel} onChangeText={setEditRoleLabel} maxLength={60} placeholder="e.g. Designer, student, founder" placeholderTextColor={c.muted}
+                  style={{ minHeight: 48, paddingHorizontal: 13, color: c.text, backgroundColor: c.surfaceAlt, borderRadius: 9 }} />
+                <Pressable onPress={async () => {
+                  try {
+                    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+                    if (!permission.granted) throw new Error('Photo library permission is required.');
+                    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1,1], quality: 0.78 });
+                    if (!result.canceled && result.assets[0]) setEditAvatarUri(result.assets[0].uri);
+                  } catch (error) { Alert.alert('Photo unavailable', error instanceof Error ? error.message : 'Could not select a profile photo.'); }
+                }} style={{ minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: c.border, borderRadius: 9, marginTop: 14, paddingHorizontal: 13 }}>
+                  <Text style={{ color: c.primary, fontSize: 12, fontWeight: '800' }}>{editAvatarUri ? 'Change selected photo' : 'Choose profile photo'}</Text>
+                </Pressable>
 
                 <Pressable
                   accessibilityRole="button"
