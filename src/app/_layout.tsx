@@ -34,6 +34,8 @@ function RootNavigator() {
       </Stack.Protected>
       <Stack.Screen name="update-password" />
       <Stack.Screen name="callback" />
+      <Stack.Screen name="privacy-policy" />
+      <Stack.Screen name="terms-of-service" />
     </Stack>
   );
 }
