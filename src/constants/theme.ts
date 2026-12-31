@@ -36,6 +36,29 @@ export const AccentThemes = {
 } as const;
 
 export type AccentTheme = keyof typeof AccentThemes;
+
+// Font presets use platform-native families already available on iOS, Android
+// and the web. No remote font download or additional runtime dependency is needed.
+export const FontThemes = {
+  system: { label: 'System', ios: 'system-ui', android: 'sans-serif', web: 'var(--font-display)', default: 'normal' },
+  serif: { label: 'Serif', ios: 'Georgia', android: 'serif', web: 'var(--font-serif)', default: 'serif' },
+  rounded: { label: 'Rounded', ios: 'Avenir Next', android: 'sans-serif-rounded', web: 'var(--font-rounded)', default: 'sans-serif' },
+  mono: { label: 'Monospace', ios: 'Menlo', android: 'monospace', web: 'var(--font-mono)', default: 'monospace' },
+} as const;
+
+export type FontTheme = keyof typeof FontThemes;
+export const FontFamilies = Object.fromEntries(
+  Object.entries(FontThemes).map(([key, preset]) => [
+    key,
+    Platform.select({
+      ios: preset.ios,
+      android: preset.android,
+      web: preset.web,
+      default: preset.default,
+    }) ?? 'normal',
+  ]),
+) as Record<FontTheme, string>;
+
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
 export const Fonts = Platform.select({
