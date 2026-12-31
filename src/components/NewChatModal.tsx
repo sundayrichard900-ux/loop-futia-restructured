@@ -21,7 +21,7 @@ export function NewChatModal({ visible, userId, colors, onClose, onCreated }: Pr
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
-    if (!visible || query.trim().length < 2) { setPeople([]); return; }
+    if (!visible || query.trim().length < 2) return;
     let active = true;
     const timer = setTimeout(async () => {
       setSearching(true);
