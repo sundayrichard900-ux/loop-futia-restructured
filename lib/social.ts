@@ -526,7 +526,7 @@ export async function loadProfilePosts(profileId: string, viewerId: string, medi
 }
 
 export async function loadSavedPosts(viewerId: string): Promise<SocialPost[]> {
-  const { data: savedRows, error: savedError } = await supabase.from('post_saves')
+  const { data: savedRows, error: savedError } = await supabase.from('post_bookmarks')
     .select('post_id,created_at').eq('user_id',viewerId).order('created_at',{ascending:false}).limit(60);
   if (savedError) throw savedError;
   const ids = (savedRows ?? []).map(row => row.post_id);
