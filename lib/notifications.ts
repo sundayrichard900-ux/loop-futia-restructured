@@ -44,7 +44,7 @@ export async function dispatchPushForEvent(kind: string, entityType: string, ent
       p_kind: kind, p_entity_type: entityType, p_entity_id: entityId,
     });
     if (error) throw error;
-    await Promise.all((data ?? []).map(async notificationId => {
+    await Promise.all((data ?? []).map(async (notificationId: string) => {
       const result = await supabase.functions.invoke('send-push', { body: { notification_id: notificationId } });
       if (result.error) console.warn('Push dispatch unavailable:', result.error.message);
     }));
