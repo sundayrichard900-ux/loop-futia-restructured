@@ -89,12 +89,16 @@ begin
     return false;
   end if;
 
-  if not exists (
-    select 1 from public.loop_moderators m
-    where m.user_id = p_actor_user_id
-      and m.active = true
-      and m.role in ('moderator', 'admin')
-  ) then
+  -- Hold a row-level share lock so a concurrent moderator revocation waits
+  -- until this decision transaction commits or rolls back.
+  perform 1
+  from public.loop_moderators m
+  where m.user_id = p_actor_user_id
+    and m.active = true
+    and m.role in ('moderator', 'admin')
+  for share;
+
+  if not found then
     return false;
   end if;
 
