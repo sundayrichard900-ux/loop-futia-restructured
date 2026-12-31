@@ -20,7 +20,7 @@ type PostRow = {
   content: string;
   tag: string | null;
   created_at: string;
-  media?: Array<{ path?: string; url?: string; mimeType?: string; kind?: string }>;
+  media?: Array<{ path?: string; url?: string; mimeType?: string; kind?: string; aspectRatio?: number }>;
   audience?: string;
 };
 
