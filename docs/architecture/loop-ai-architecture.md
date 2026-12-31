@@ -248,7 +248,7 @@ Read-only inspection of the connected LOOP project found:
 - 30 public tables; all 30 have RLS enabled.
 - 58 public RLS policies.
 - 20 public functions, all SECURITY DEFINER; 18 are executable by authenticated, and none are executable by anon.
-- Supabase security advisor flags those 18 authenticated-callable definer functions for review. Inspect function bodies and authorization checks before deciding whether each grant is intentional; do not revoke them indiscriminately.
+- Supabase security advisor flags those 18 authenticated-callable definer functions. Read-only source inspection found pinned search paths and an explicit auth.uid() check in 17; the aggregate community-count function uses private membership/moderator helpers that themselves bind access to auth.uid(). This is not evidence of a confirmed exploit, but the advisor warnings remain and the functions need permission/edge-case tests before public release. Do not revoke grants indiscriminately.
 - Supabase Auth leaked-password protection is disabled and should be enabled before public release.
 - Two active Edge Functions: send-push and delete-account.
 - Four storage buckets exist: public loop-post-audio and loop-post-media; private loop-stories and loop-voice.
