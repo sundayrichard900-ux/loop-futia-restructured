@@ -27,7 +27,7 @@ function stableHash(value: string) {
 }
 
 export function Avatar({ name, imageUrl, size = 42, radius }: AvatarProps) {
-  const { mode } = useAppearance();
+  const { mode, fontFamily } = useAppearance();
   const palette = mode === 'dark' ? darkPalette : lightPalette;
   const backgroundColor = palette[stableHash(name.toLowerCase()) % palette.length];
   const foregroundColor = mode === 'dark' ? '#F2F7FF' : '#173B63';
@@ -49,7 +49,7 @@ export function Avatar({ name, imageUrl, size = 42, radius }: AvatarProps) {
       {imageUrl ? (
         <Image source={{ uri: imageUrl }} style={{ width: size, height: size }} resizeMode="cover" />
       ) : (
-        <Text style={{ color: foregroundColor, fontSize: Math.max(11, size * 0.34), fontWeight: '800' }}>
+        <Text style={{ color: foregroundColor, fontFamily, fontSize: Math.max(11, size * 0.34), fontWeight: '800' }}>
           {getAvatarInitials(name)}
         </Text>
       )}
