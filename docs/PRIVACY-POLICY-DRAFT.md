@@ -7,10 +7,10 @@
 **Effective date:** [Insert date]  
 **Last updated:** [Insert date]  
 **Service:** LOOP (the “Platform” or “Service”)  
-**Data controller / operator:** [Insert full legal name of the person or registered entity responsible for LOOP]  
-**Contact address:** [Insert business or service address]  
-**Privacy contact:** [Insert monitored privacy email address]  
-**Data Protection Officer / representative (if required):** [Insert details or explain the appointed contact arrangement]
+**Data controller / operator:** Richard Sunday (individual operator)  
+**Contact address:** 8 Ntuen ibok lane, Ikot Abasi, Nigeria  
+**Privacy contact:** sundayrichard686@gmail.com  
+**Data Protection Officer / representative (if required):** [To be confirmed after assessing whether appointment is legally required]
 
 ## 1. About this policy
 
@@ -211,7 +211,7 @@ LOOP must establish and enforce a clear minimum-age policy before public launch.
 
 We do not intend to knowingly collect children's personal data in violation of applicable law. If we learn that personal data has been collected unlawfully from a child, we will take appropriate steps to address it, which may include deleting the data or account.
 
-**Publication blocker:** the operator must decide and implement the minimum age, age-assurance process, and any parental/guardian consent requirements before this section can be finalised.
+LOOP's minimum registration age is **16**. We do not intend to knowingly allow anyone under 16 to create an account. A person aged 16 or 17 is still a child for relevant purposes under the Nigeria Data Protection Act 2023. Section 31 requires a data controller relying on consent for a child's personal data to obtain consent from a parent or legal guardian, and to use appropriate mechanisms to verify age and consent. Section 31(5) also contemplates rules for children aged 13 and above who specifically request electronic information-society services. The application of that provision and any applicable NDPC rules must be confirmed by Nigerian privacy counsel before LOOP onboards 16- or 17-year-olds. Until that review is complete, LOOP should apply the conservative approach of obtaining verifiable parent or legal-guardian consent wherever consent is the lawful basis for processing a 16- or 17-year-old's personal data. Age assurance must be proportionate and privacy-preserving; LOOP should not collect full identity documents from every user merely to check age unless a lawful, necessary and proportionate process has been established.
 
 ## 14. Third-party services and links
 
@@ -246,7 +246,8 @@ This checklist is an internal drafting aid and should not be displayed as part o
 - [ ] Confirm whether LOOP must appoint a Data Protection Officer or other representative.
 - [ ] Audit every production data flow, Supabase table, Storage bucket, Edge Function, analytics SDK and external API.
 - [ ] Confirm Supabase project region, subprocessors, retention, backup and deletion behaviour.
-- [ ] Decide the minimum user age and implement age assurance and any required guardian-consent process.
+- [x] Set the proposed minimum registration age at 16.
+- [ ] Obtain Nigerian privacy-law review of onboarding users aged 16–17 under NDPA section 31(1) and 31(5), including any applicable NDPC rules; implement age assurance and verifiable parent/guardian consent where required before onboarding those users.
 - [ ] Approve a data-retention schedule, including verification evidence, messages, reports, logs and backups.
 - [ ] Implement and test account deletion, data access/export, correction and consent withdrawal workflows.
 - [ ] Define exactly what is public, community-only, follower-only and private; test backend access policies.
