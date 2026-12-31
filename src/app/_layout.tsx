@@ -1,8 +1,7 @@
 import { Stack } from 'expo-router';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, useColorScheme } from 'react-native';
 import { AuthProvider, useAuth } from '../../lib/auth';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useColorScheme } from 'react-native';
 import { Colors } from '@/constants/theme';
 import { AppearanceProvider } from '@/contexts/appearance-context';
 
