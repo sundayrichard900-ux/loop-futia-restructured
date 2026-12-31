@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState, useRef, useEffect } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -26,8 +26,9 @@ import { useAppearance } from '@/contexts/appearance-context';
 import { Avatar } from '@/components/Avatar';
 import { NewChatModal } from '@/components/NewChatModal';
 import { CommunityCreateModal } from '@/components/CommunityCreateModal';
+import { CommunityRequestsModal } from '@/components/CommunityRequestsModal';
 import { createClientMessageId, loadConversations, loadMessages, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
-import { loadCommunities, joinCommunity, type Community } from '../../lib/communities';
+import { loadCommunities, joinCommunity, createCommunityInvite, redeemCommunityInvite, type Community } from '../../lib/communities';
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages } from '../../lib/offline-cache';
 import { loadNotifications, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification } from '../../lib/notifications';
 import { uploadProfileAvatar, uploadPostImage, uploadPostAudio, uploadVoiceNote } from '../../lib/media';
@@ -216,6 +217,26 @@ export default function HomeScreen() {
   });
 
   const { session, loading: authLoading, signOut } = useAuth();
+  const routeParams = useLocalSearchParams<{ communityInvite?: string; conversationId?: string; postId?: string }>();
+  const [requestsCommunity, setRequestsCommunity] = useState<Community | null>(null);
+  const [inviteBusyIds, setInviteBusyIds] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (!session?.user.id) return;
+    const invite = typeof routeParams.communityInvite === 'string' ? routeParams.communityInvite : '';
+    const conversationId = typeof routeParams.conversationId === 'string' ? routeParams.conversationId : '';
+    const postId = typeof routeParams.postId === 'string' ? routeParams.postId : '';
+    if (conversationId) { setSelectedChat(conversationId); setActiveTab('Chats'); }
+    if (postId) { setSelectedPostId(postId); setActiveTab('Home'); }
+    if (invite) {
+      redeemCommunityInvite(invite).then(async communityId => {
+        setActiveTab('Communities'); setCommunityScope('Joined');
+        setCommunityItems(await loadCommunities(session.user.id));
+        Alert.alert('Community joined', 'You now have access to the invited community.');
+        router.replace('/');
+      }).catch(error => Alert.alert('Invite unavailable', error instanceof Error ? error.message : 'This invite link cannot be used.'));
+    }
+  }, [session?.user.id, routeParams.communityInvite, routeParams.conversationId, routeParams.postId]);
 
   useEffect(() => {
     const userId = session?.user.id;
@@ -1750,8 +1771,23 @@ export default function HomeScreen() {
                   {item.description ? <Text style={{ color: c.muted, fontSize: 12, marginTop: 5, lineHeight: 17 }}>{item.description}</Text> : null}
                 </View>
                 {membershipLabel ? (
-                  <View style={{ flexShrink: 0, borderWidth: 1, borderColor: c.border, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 }}>
-                    <Text style={{ color: c.muted, fontSize: 11, fontWeight: '700' }}>{membershipLabel}</Text>
+                  <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                    <View style={{ borderWidth: 1, borderColor: c.border, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}>
+                      <Text style={{ color: c.muted, fontSize: 10, fontWeight: '700' }}>{membershipLabel}</Text>
+                    </View>
+                    {item.role === 'owner' || item.role === 'moderator' ? (
+                      <View style={{ flexDirection: 'row', gap: 8 }}>
+                        <Pressable onPress={() => setRequestsCommunity(item)}><Text style={{ color: c.primary, fontSize: 9, fontWeight: '800' }}>Requests</Text></Pressable>
+                        <Pressable disabled={!!inviteBusyIds[item.id]} onPress={async () => {
+                          setInviteBusyIds(current => ({ ...current, [item.id]: true }));
+                          try {
+                            const token = await createCommunityInvite(item.id);
+                            await Share.share({ message: 'Join ' + item.name + ' on LOOP: loop://?communityInvite=' + token });
+                          } catch (error) { Alert.alert('Invite unavailable', error instanceof Error ? error.message : 'Could not create an invite.'); }
+                          finally { setInviteBusyIds(current => ({ ...current, [item.id]: false })); }
+                        }}><Text style={{ color: c.primary, fontSize: 9, fontWeight: '800' }}>{inviteBusyIds[item.id] ? '...' : 'Invite'}</Text></Pressable>
+                      </View>
+                    ) : null}
                   </View>
                 ) : (
                   <Pressable onPress={() => void performMembershipAction(item)} disabled={!!communityBusyIds[item.id]} style={{ flexShrink: 0, borderWidth: 1, borderColor: c.primary, backgroundColor: item.privacy === 'open' ? c.primaryAction : 'transparent', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8, opacity: communityBusyIds[item.id] ? 0.55 : 1 }}>
@@ -2234,6 +2270,19 @@ export default function HomeScreen() {
               if (session?.user.id) {
                 try { setChatItems(await loadConversations(session.user.id)); }
                 catch (error) { setChatError(error instanceof Error ? error.message : 'Inbox refresh failed.'); }
+              }
+            }}
+          />
+          <CommunityRequestsModal
+            visible={!!requestsCommunity}
+            communityId={requestsCommunity?.id ?? null}
+            communityName={requestsCommunity?.name ?? 'Community'}
+            colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primaryAction: c.primaryAction }}
+            onClose={() => setRequestsCommunity(null)}
+            onUpdated={async () => {
+              if (session?.user.id) {
+                try { setCommunityItems(await loadCommunities(session.user.id, communityQuery)); }
+                catch (error) { setCommunityError(error instanceof Error ? error.message : 'Community refresh failed.'); }
               }
             }}
           />
