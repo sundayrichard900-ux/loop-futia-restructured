@@ -1242,6 +1242,7 @@ export default function HomeScreen() {
   };
 
   const openProfile = (userProfile: Profile | null, userId: string) => {
+    setProfileTab('Posts');
     if (userId === session?.user.id) {
       setViewProfile(null);
     } else if (userProfile) {
