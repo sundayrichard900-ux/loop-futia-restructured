@@ -5,7 +5,6 @@ import {
   StyleSheet,
   Text,
   View,
-  useColorScheme,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Linking from 'expo-linking';
@@ -13,13 +12,14 @@ import { StatusBar } from 'expo-status-bar';
 import { supabase } from '../../lib/supabase';
 import { ensureProfileFromUser } from '../../lib/auth';
 import { Colors } from '@/constants/theme';
+import { useAppearance } from '@/contexts/appearance-context';
 
 type Palette = typeof Colors.light | typeof Colors.dark;
 
 type CallbackStatus = 'loading' | 'success' | 'error';
 
 export default function AuthCallbackScreen() {
-  const palette = useColorScheme() === 'dark' ? Colors.dark : Colors.light;
+  const { colors: palette } = useAppearance();
   const styles = createStyles(palette);
   const params = useLocalSearchParams<{
     code?: string;
