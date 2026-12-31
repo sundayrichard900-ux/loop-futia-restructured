@@ -40,13 +40,14 @@ export async function loadStories(userId: string): Promise<StoryGroup[]> {
   const result = [...groups.values()];
   return result.sort((a,b) => Number(b.own)-Number(a.own) || Number(b.hasUnseen)-Number(a.hasUnseen));
 }
-export async function createStory(uri: string, caption = '') {
+export async function createStory(uri: string, caption = '', communityId: string | null = null) {
   const uploaded = await uploadPostImage(uri);
   const user = (await supabase.auth.getUser()).data.user;
   if (!user) throw new Error('Sign in to post a status.');
   const { error } = await supabase.from('stories').insert({
     user_id: user.id, caption: caption.slice(0,240),
     media: [{ path: uploaded.path, url: uploaded.url, mimeType: uploaded.mimeType }],
+    community_id: communityId,
   });
   if (error) throw error;
 }
