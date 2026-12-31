@@ -10,8 +10,8 @@ This branch preserves the existing authentication work and removes institution-s
 - Signup requires a minimum-age declaration, versioned Terms acceptance and Privacy Policy acknowledgement.
 - Optional analytics, personalisation and marketing choices are separate and default to off.
 - Supabase stores versioned consent events, minimum-age declarations and per-user privacy preferences with row-level security.
-- Settings includes privacy-preference controls, policy links and a confirmed account-deletion flow.
-- Authenticated account deletion runs through a server-side Edge Function, requires recent password reauthentication and a typed DELETE confirmation.
+- Settings includes privacy-preference controls, native in-app Privacy Policy and Terms pages, and a confirmed account-deletion flow.
+- Authenticated account deletion runs through a server-side Edge Function, requires current-password reauthentication within 10 minutes and a typed DELETE confirmation.
 - Privacy Policy and Terms of Service drafts are included in the repository and clearly marked as drafts.
 
 ## Still prototype or not ready for public release
@@ -20,7 +20,7 @@ This branch preserves the existing authentication work and removes institution-s
 - Messaging and notifications are not yet connected end to end.
 - Data export is not implemented.
 - Independent age assurance and any required parent/guardian consent for 16–17-year-olds remain legal and implementation blockers.
-- The legal drafts need qualified review, completion of outstanding placeholders, and publication on an official LOOP-controlled policy page.
+- The legal drafts need qualified review, completion of outstanding placeholders, and final approval before the in-app documents can be treated as production policies.
 - Account deletion and signup consent have not yet been end-to-end tested with a disposable test account. If media storage or additional processors are added, deletion must be extended to cover them.
 
 ## Backend changes applied to the connected LOOP Supabase project
