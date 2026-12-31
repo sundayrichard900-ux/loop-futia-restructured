@@ -1975,6 +1975,7 @@ export default function HomeScreen() {
                           } catch (error) { Alert.alert('Invite unavailable', error instanceof Error ? error.message : 'Could not create an invite.'); }
                           finally { setInviteBusyIds(current => ({ ...current, [item.id]: false })); }
                         }}><Text style={{ color: c.primary, fontSize: 9, fontWeight: '800' }}>{inviteBusyIds[item.id] ? '...' : 'Invite'}</Text></Pressable>
+                        {item.role === 'moderator' ? <Pressable onPress={() => confirmLeaveCommunity(item)}><Text style={{ color: c.muted, fontSize: 9, fontWeight: '800' }}>Leave</Text></Pressable> : null}
                       </View>
                     ) : item.role !== 'owner' ? (
                       <Pressable onPress={() => confirmLeaveCommunity(item)}><Text style={{ color: c.muted, fontSize: 9, fontWeight: '800' }}>Leave</Text></Pressable>
