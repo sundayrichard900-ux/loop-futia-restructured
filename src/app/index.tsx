@@ -50,6 +50,7 @@ import {
   loadFeedPage,
   loadProfileStats,
   loadProfilePosts,
+  loadSavedPosts,
   setFollowing,
   setPostLiked,
   type FeedCursor,
@@ -842,6 +843,9 @@ export default function HomeScreen() {
         if (profileTab === 'Communities') {
           const items = await loadProfileCommunities(displayedProfile.id);
           if (active) setProfileCommunities(items);
+        } else if (profileTab === 'Saved' && displayedProfile.id === session.user.id) {
+          const items = await loadSavedPosts(session.user.id);
+          if (active) setProfilePosts(items);
         } else {
           const items = await loadProfilePosts(displayedProfile.id, session.user.id, profileTab === 'Media');
           if (active) setProfilePosts(items);
@@ -2280,7 +2284,7 @@ export default function HomeScreen() {
               </View>
 
               <View style={{ flexDirection: 'row', marginTop: 18, borderBottomWidth: 1, borderColor: c.border }}>
-                {['Posts', 'Media', 'Communities'].map(item => (
+                {['Posts', 'Media', 'Communities', ...(viewingOwnProfile ? ['Saved'] : [])].map(item => (
                   <Pressable
                     key={item}
                     accessibilityRole="tab"
@@ -2302,7 +2306,7 @@ export default function HomeScreen() {
 
               {profileContentError ? <Text style={{ color: '#D94848', paddingVertical: 12 }}>{profileContentError}</Text> : null}
               {profileContentLoading ? <ActivityIndicator color={c.primary} style={{ marginTop: 22 }} /> : null}
-              {profileTab === 'Posts' || profileTab === 'Media' ? (
+              {profileTab === 'Posts' || profileTab === 'Media' || profileTab === 'Saved' ? (
                 <View style={{ paddingTop: 10 }}>
                   {profilePosts.map(post => (
                     <Pressable key={String(post.id)} onPress={() => setSelectedPostId(post.id)} style={{ paddingVertical: 15, borderBottomWidth: 1, borderColor: c.border }}>
@@ -2318,7 +2322,7 @@ export default function HomeScreen() {
                     </Pressable>
                   ))}
                   {!profileContentLoading && profilePosts.length === 0 ? <View style={{ paddingVertical: 28 }}>
-                    <Text style={{ color: c.muted, textAlign: 'center' }}>{profileTab === 'Media' ? 'No media posts yet.' : 'No posts yet.'}</Text>
+                    <Text style={{ color: c.muted, textAlign: 'center' }}>{profileTab === 'Media' ? 'No media posts yet.' : profileTab === 'Saved' ? 'No saved posts yet.' : 'No posts yet.'}</Text>
                     {viewingOwnProfile ? <Pressable onPress={() => setActiveTab('Create')} style={{ alignSelf: 'center', marginTop: 14, padding: 12, backgroundColor: c.primaryAction, borderRadius: 9 }}><Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Create a post</Text></Pressable> : null}
                   </View> : null}
                 </View>
