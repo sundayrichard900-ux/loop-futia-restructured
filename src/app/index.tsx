@@ -1750,7 +1750,7 @@ export default function HomeScreen() {
           conversationId: item.conversation_id,
           clientMessageId: item.client_message_id,
           body: payload.body ?? '',
-          type: payload.type ?? 'text',
+          type: payload.type === 'image' || payload.type === 'audio' || payload.type === 'file' ? payload.type : 'text',
           media: payload.media ?? [],
           replyToId: payload.replyToId ?? null,
         });
