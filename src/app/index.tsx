@@ -30,7 +30,8 @@ import { createClientMessageId, loadConversations, loadMessages, markConversatio
 import { loadCommunities, joinCommunity, type Community } from '../../lib/communities';
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages } from '../../lib/offline-cache';
 import { loadNotifications, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification } from '../../lib/notifications';
-import { uploadProfileAvatar, uploadPostImage, uploadPostAudio } from '../../lib/media';
+import { uploadProfileAvatar, uploadPostImage, uploadPostAudio, uploadVoiceNote } from '../../lib/media';
+import { VoiceMessagePlayer } from '@/components/VoiceMessagePlayer';
 import { loadPolls, voteOnPoll, type PostPoll } from '../../lib/polls';
 import { loadSavedPostIds, savePost, repostPost, reportContent, setBlocked, setMuted } from '../../lib/safety';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -172,7 +173,7 @@ export default function HomeScreen() {
   const [pollOptionOne, setPollOptionOne] = useState('');
   const [pollOptionTwo, setPollOptionTwo] = useState('');
   const [toast, setToast] = useState('');
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
   const recorderState = useAudioRecorderState(recorder);
 
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
@@ -183,6 +184,8 @@ export default function HomeScreen() {
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState('');
   const [chatSending, setChatSending] = useState(false);
+  const [chatRecording, setChatRecording] = useState(false);
+  const [chatWaveform, setChatWaveform] = useState<number[]>([]);
   const [chatReplyTo, setChatReplyTo] = useState<ChatMessage | null>(null);
   const [chatTypingIds, setChatTypingIds] = useState<string[]>([]);
   const [newChatOpen, setNewChatOpen] = useState(false);
@@ -291,6 +294,12 @@ export default function HomeScreen() {
     }, ids => { if (active) setChatTypingIds(ids.filter(id => id !== userId)); });
     return () => { active = false; unsubscribe(); };
   }, [session?.user.id, selectedChat, activeTab]);
+
+  useEffect(() => {
+    if (!recorderState.isRecording || typeof recorderState.metering !== 'number') return;
+    const normalized = Math.max(4, Math.min(22, Math.round(((recorderState.metering + 60) / 60) * 22)));
+    setChatWaveform(current => [...current.slice(-35), normalized]);
+  }, [recorderState.isRecording, recorderState.metering]);
 
   useEffect(() => {
     if (!selectedChat || !session?.user.id || activeTab !== 'Chats') return;
@@ -1566,6 +1575,74 @@ export default function HomeScreen() {
   ) : null;
 
 
+  const startChatVoiceRecording = async () => {
+    if (!selectedChat || !session?.user.id || chatSending) return;
+    try {
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) throw new Error('Microphone permission is required.');
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      setChatWaveform([]);
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setChatRecording(true);
+    } catch (error) {
+      Alert.alert('Recording unavailable', error instanceof Error ? error.message : 'Could not start recording.');
+    }
+  };
+
+  const stopAndSendChatVoice = async () => {
+    if (!selectedChat || !session?.user.id || chatSending) return;
+    setChatSending(true);
+    try {
+      const durationMs = recorderState.durationMillis;
+      await recorder.stop();
+      setChatRecording(false);
+      await setAudioModeAsync({ allowsRecording: false });
+      const uri = recorder.uri;
+      if (!uri) throw new Error('The voice note file was not created.');
+      const uploaded = await uploadVoiceNote(uri, selectedChat);
+      const clientMessageId = createClientMessageId();
+      const sent = await sendChatMessageApi({
+        conversationId: selectedChat, body: '', type: 'audio',
+        media: [{ path: uploaded.path, mimeType: uploaded.mimeType, durationMs, waveform: chatWaveform }],
+        clientMessageId,
+      });
+      setChatMessages(current => {
+        const next = { ...current, [selectedChat]: [...(current[selectedChat] ?? []), sent] };
+        void cacheValue('messages:' + selectedChat, next[selectedChat]).catch(() => undefined);
+        return next;
+      });
+      if (session.user.id) setChatItems(await loadConversations(session.user.id));
+      setChatWaveform([]);
+    } catch (error) {
+      Alert.alert('Voice note not sent', error instanceof Error ? error.message : 'Please try again.');
+    } finally { setChatSending(false); }
+  };
+
+  const sendChatImage = async () => {
+    if (!selectedChat || !session?.user.id || chatSending) return;
+    setChatSending(true);
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) throw new Error('Photo library permission is required.');
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.78 });
+      if (result.canceled || !result.assets[0]) return;
+      const uploaded = await uploadPostImage(result.assets[0].uri);
+      const sent = await sendChatMessageApi({
+        conversationId: selectedChat, body: '', type: 'image',
+        media: [{ path: uploaded.path, url: uploaded.url, mimeType: uploaded.mimeType }],
+      });
+      setChatMessages(current => {
+        const next = { ...current, [selectedChat]: [...(current[selectedChat] ?? []), sent] };
+        void cacheValue('messages:' + selectedChat, next[selectedChat]).catch(() => undefined);
+        return next;
+      });
+      setChatItems(await loadConversations(session.user.id));
+    } catch (error) {
+      Alert.alert('Photo not sent', error instanceof Error ? error.message : 'Please try again.');
+    } finally { setChatSending(false); }
+  };
+
   const sendChatMessage = async (retryMessage?: ChatMessage) => {
     const content = retryMessage?.body ?? chatDraft.trim();
     if (!content || !selectedChat || !session?.user.id || chatSending) return;
@@ -1727,14 +1804,8 @@ export default function HomeScreen() {
                   <Pressable key={message.clientMessageId} onLongPress={() => setChatReplyTo(message)} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: mine ? c.primaryAction : c.chatBubble, padding: 12, borderRadius: 13, borderWidth: message.status === 'failed' ? 1 : 0, borderColor: '#D94848' }}>
                     {reply ? <View style={{ borderLeftWidth: 2, borderLeftColor: mine ? '#FFFFFF99' : c.primary, paddingLeft: 8, marginBottom: 7 }}><Text numberOfLines={1} style={{ color: mine ? '#FFFFFFBB' : c.muted, fontSize: 10 }}>{reply.senderName}: {reply.body}</Text></View> : null}
                     {message.type === 'image' && message.media[0]?.url ? <Image source={{ uri: message.media[0].url }} style={{ width: 210, height: 170, borderRadius: 9, marginBottom: 7 }} resizeMode="cover" /> : null}
-                    {message.type === 'audio' ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 150 }}>
-                        <Mic size={17} color={mine ? '#FFFFFF' : c.primary} />
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                          {(message.media[0]?.waveform ?? [5,9,14,8,17,11,6,13,18,8,5,12]).map((height,index) => <View key={index} style={{ width: 3, height, borderRadius: 2, backgroundColor: mine ? '#FFFFFFCC' : c.primary }} />)}
-                        </View>
-                        <Text style={{ color: mine ? '#FFFFFF' : c.text, fontSize: 10 }}>Voice note</Text>
-                      </View>
+                    {message.type === 'audio' && message.media[0]?.path ? (
+                      <VoiceMessagePlayer path={message.media[0].path} waveform={message.media[0].waveform} mine={mine} />
                     ) : null}
                     {message.body ? <Text style={{ color: mine ? '#FFFFFF' : c.text, fontSize: 14, lineHeight: 20 }}>{message.body}</Text> : null}
                     <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 7, marginTop: 5 }}>
@@ -1753,9 +1824,17 @@ export default function HomeScreen() {
               <View style={{ flex: 1 }}><Text style={{ color: c.primary, fontSize: 10, fontWeight: '800' }}>Replying to {chatReplyTo.senderName}</Text><Text numberOfLines={1} style={{ color: c.muted, fontSize: 11 }}>{chatReplyTo.body || 'Attachment'}</Text></View>
               <Pressable onPress={() => setChatReplyTo(null)}><X size={17} color={c.muted} /></Pressable>
             </View> : null}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, borderTopWidth: 1, borderColor: c.border, paddingTop: 10 }}>
-              <TextInput value={chatDraft} onChangeText={setChatDraft} placeholder="Write a message..." placeholderTextColor={c.muted} multiline style={{ flex: 1, minHeight: 44, maxHeight: 100, color: c.text, backgroundColor: c.surfaceAlt, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10 }} />
-              <Pressable onPress={() => void sendChatMessage()} disabled={!chatDraft.trim() || chatSending} style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primaryAction, opacity: chatDraft.trim() && !chatSending ? 1 : 0.45 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, borderTopWidth: 1, borderColor: c.border, paddingTop: 10 }}>
+              <Pressable accessibilityLabel="Attach photo" onPress={() => void sendChatImage()} disabled={chatSending} style={{ width: 38, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                <ImagePlus size={19} color={c.primary} />
+              </Pressable>
+              <Pressable accessibilityLabel={chatRecording ? 'Stop and send voice note' : 'Record voice note'}
+                onPress={() => chatRecording ? void stopAndSendChatVoice() : void startChatVoiceRecording()}
+                disabled={chatSending} style={{ width: 38, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                {chatRecording ? <View style={{ width: 13, height: 13, borderRadius: 3, backgroundColor: '#D94848' }} /> : <Mic size={19} color={c.primary} />}
+              </Pressable>
+              <TextInput value={chatDraft} onChangeText={setChatDraft} placeholder={chatRecording ? 'Recording voice note…' : 'Write a message...'} editable={!chatRecording} placeholderTextColor={c.muted} multiline style={{ flex: 1, minHeight: 44, maxHeight: 100, color: c.text, backgroundColor: c.surfaceAlt, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10 }} />
+              <Pressable onPress={() => void sendChatMessage()} disabled={!chatDraft.trim() || chatSending || chatRecording} style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primaryAction, opacity: chatDraft.trim() && !chatSending && !chatRecording ? 1 : 0.45 }}>
                 {chatSending ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Send size={18} color="#FFFFFF" />}
               </Pressable>
             </View>
