@@ -34,7 +34,7 @@ import { loadCommunities, loadProfileCommunities, joinCommunity, createCommunity
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages } from '../../lib/offline-cache';
 import { loadNotifications, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification } from '../../lib/notifications';
 import { uploadProfileAvatar, uploadPostImage, uploadPostAudio, uploadVoiceNote } from '../../lib/media';
-import { loadUserInterests } from '../../lib/onboarding';
+import { isOnboardingCompleted } from '../../lib/onboarding';
 import { VoiceMessagePlayer } from '@/components/VoiceMessagePlayer';
 import { loadPolls, voteOnPoll, type PostPoll } from '../../lib/polls';
 import { loadSavedPostIds, savePost, repostPost, reportContent, setBlocked, setMuted } from '../../lib/safety';
@@ -478,8 +478,8 @@ export default function HomeScreen() {
     const userId = session?.user.id;
     if (!userId || profileStatus !== 'populated') return;
     let active = true;
-    loadUserInterests(userId).then(interests => {
-      if (active && interests.length === 0) setInterestOnboardingOpen(true);
+    isOnboardingCompleted(userId).then(completed => {
+      if (active && !completed) setInterestOnboardingOpen(true);
     }).catch(error => console.warn('Interest onboarding check failed:', error));
     return () => { active = false; };
   }, [session?.user.id, profileStatus]);
