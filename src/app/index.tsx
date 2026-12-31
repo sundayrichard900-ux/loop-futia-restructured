@@ -23,6 +23,7 @@ import {
 import { AccentThemes, Colors, FontFamilies, FontThemes, type AccentTheme, type FontTheme } from '@/constants/theme';
 import { PRIVACY_POLICY_VERSION } from '@/constants/legalDocuments';
 import { useAppearance } from '@/contexts/appearance-context';
+import { Avatar } from '@/components/Avatar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
@@ -984,15 +985,7 @@ export default function HomeScreen() {
           }}
         >
           <View style={s.postHeader}>
-            <View style={{
-              width: 42, height: 42, borderRadius: 21,
-              backgroundColor: c.surfaceAlt,
-              alignItems: 'center', justifyContent: 'center',
-            }}>
-              <Text style={{ color: '#F4B49C', fontSize: 16, fontWeight: '800' }}>
-                {post.author.charAt(0)}
-              </Text>
-            </View>
+            <Avatar name={post.author} imageUrl={post.profile?.avatar_url} size={42} />
 
             <View style={s.authorInfo}>
               <Pressable accessibilityRole="button" onPress={() => openProfile(post.profile, post.userId)}>
@@ -1111,11 +1104,7 @@ export default function HomeScreen() {
   const renderComment = (comment: Comment, postId: string | number, parentAuthor?: string): React.ReactNode => (
     <React.Fragment key={comment.id}>
       <View style={s.threadComment}>
-        <View style={[s.commentAvatar, { backgroundColor: c.tag }]}>
-          <Text style={[s.commentAvatarText, { color: c.primary }]}>
-            {comment.author.charAt(0).toUpperCase()}
-          </Text>
-        </View>
+        <Avatar name={comment.author} size={32} radius={11} />
 
         <View style={s.commentBody}>
           <View style={s.commentMeta}>
@@ -1187,9 +1176,7 @@ export default function HomeScreen() {
 
       <View style={[s.post, { backgroundColor: c.surface, borderColor: c.border }]}>
         <View style={s.postHeader}>
-          <View style={[s.avatar, { backgroundColor: c.tag }]}>
-            <Text style={[s.avatarText, { color: c.primary }]}>{selectedPost.author.charAt(0)}</Text>
-          </View>
+          <Avatar name={selectedPost.author} imageUrl={selectedPost.profile?.avatar_url} size={39} radius={14} />
           <View style={s.authorInfo}>
             <Text style={[s.author, { color: c.text }]}>{selectedPost.author}</Text>
             <Text style={[s.postMeta, { color: c.muted }]}>{selectedPost.time}</Text>
@@ -1358,9 +1345,7 @@ export default function HomeScreen() {
               <Text style={{ color: c.text, fontWeight: '700' }}>All chats</Text>
             </Pressable>
             <View style={{ paddingVertical: 14, borderBottomWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center', gap: 11 }}>
-              <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
-                <UserRound size={20} color={c.primary} />
-              </View>
+              <Avatar name={chat?.name ?? 'LOOP member'} size={42} />
               <View>
                 <Text style={{ color: c.text, fontSize: 15, fontWeight: '800' }}>{chat?.name || 'Conversation'}</Text>
                 <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>{chat?.detail || 'LOOP conversation'}</Text>
@@ -1409,9 +1394,7 @@ export default function HomeScreen() {
           )}
           {visibleChats.map(item => (
             <Pressable key={item.id} onPress={() => setSelectedChat(item.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 17, borderBottomWidth: 1, borderColor: c.border }}>
-              <View style={{ width: 47, height: 47, borderRadius: 24, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
-                {item.id === 'devs' ? <Users size={20} color={c.primary} /> : <UserRound size={21} color={c.primary} />}
-              </View>
+              <Avatar name={item.name} size={47} />
               <View style={{ flex: 1 }}>
                 <Text style={{ color: c.text, fontWeight: '800', fontSize: 14 }}>{item.name}</Text>
                 <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>{item.detail}</Text>
@@ -1475,17 +1458,7 @@ export default function HomeScreen() {
           ) : (
             <>
               <View style={{ alignItems: 'center', paddingBottom: 22 }}>
-                <View style={{
-                  width: 84, height: 84, borderRadius: 42,
-                  backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center',
-                  overflow: 'hidden',
-                }}>
-                  {displayedProfile?.avatar_url ? (
-                    <Image source={{ uri: displayedProfile.avatar_url }} style={{ width: 84, height: 84 }} />
-                  ) : (
-                    <UserRound size={35} color={c.primary} />
-                  )}
-                </View>
+                <Avatar name={displayedProfile?.display_name ?? displayedProfile?.username ?? 'LOOP member'} imageUrl={displayedProfile?.avatar_url} size={84} />
 
                 <Text style={{ color: c.text, fontSize: 21, fontWeight: '800', marginTop: 13 }}>
                   {displayedProfile?.display_name ?? 'Complete your profile'}
