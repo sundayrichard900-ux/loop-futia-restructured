@@ -2,6 +2,8 @@ import { Stack } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { AuthProvider, useAuth } from '../../lib/auth';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useColorScheme } from 'react-native';
+import { Colors } from '@/constants/theme';
 
 export default function RootLayout() {
   return (
@@ -15,6 +17,7 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { session, loading } = useAuth();
+  const palette = useColorScheme() === 'dark' ? Colors.dark : Colors.light;
 
   if (loading) {
     return (
@@ -45,6 +48,5 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F7F5F0',
   },
 });
