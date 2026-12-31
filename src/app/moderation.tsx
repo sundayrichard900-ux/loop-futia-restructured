@@ -51,7 +51,7 @@ export default function ModerationScreen() {
   const [decisionError, setDecisionError] = useState('');
 
   const loadQueue = useCallback(async (append = false, cursor?: Cursor | null) => {
-    if (!append) setLoading(true);
+    setLoading(true);
     setError('');
     try {
       const { data, error: invokeError } = await supabase.functions.invoke<QueueResponse>(
@@ -95,7 +95,7 @@ export default function ModerationScreen() {
       }
       setRole(data.role);
       setChecking(false);
-      await loadQueue();
+      if (active) await loadQueue();
     };
     void verify();
     return () => { active = false; };
