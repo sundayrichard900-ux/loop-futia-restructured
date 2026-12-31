@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, View } from 'react-native';
 import { ThemedText as Text } from './ThemedText';
 import { Check } from 'lucide-react-native';
@@ -14,15 +14,19 @@ export function InterestOnboardingModal({ visible, userId, colors, onComplete }:
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const load = useCallback(async () => {
+    await Promise.resolve();
+    setLoading(true);
+    setError('');
+    try { setSelected(await loadUserInterests(userId)); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Interests could not be loaded.'); }
+    finally { setLoading(false); }
+  },[userId]);
   useEffect(() => {
     if (!visible) return;
-    let active = true;
-    setLoading(true);
-    loadUserInterests(userId).then(values => { if (active) setSelected(values); })
-      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Interests could not be loaded.'); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [visible,userId]);
+    const timer = setTimeout(() => { void load(); },0);
+    return () => clearTimeout(timer);
+  },[visible,load]);
   const toggle = (value: string) => setSelected(current => current.includes(value) ? current.filter(item => item!==value) : [...current,value]);
   const skip = async () => {
     setSaving(true); setError('');
