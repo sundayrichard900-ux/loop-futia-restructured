@@ -14,7 +14,7 @@ import { ensureProfileFromUser } from '../../lib/auth';
 import { Colors } from '@/constants/theme';
 import { useAppearance } from '@/contexts/appearance-context';
 
-type Palette = typeof Colors.light | typeof Colors.dark;
+type Palette = Record<keyof typeof Colors.light, string>;
 
 type CallbackStatus = 'loading' | 'success' | 'error';
 
