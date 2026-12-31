@@ -55,6 +55,13 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: 'Your session could not be verified. Sign in again and retry.' }, 401);
   }
 
+  const lastSignInAt = userData.user.last_sign_in_at
+    ? Date.parse(userData.user.last_sign_in_at)
+    : 0;
+  if (!lastSignInAt || Date.now() - lastSignInAt > 10 * 60 * 1000) {
+    return jsonResponse({ error: 'For security, confirm your password again before deleting your account.' }, 401);
+  }
+
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
