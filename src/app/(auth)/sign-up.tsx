@@ -23,7 +23,7 @@ export default function SignUpScreen() {
     }catch(err:any){setError(err?.message||'Account creation failed. Please try again.');}finally{setBusy(false);}
   };
   return <KeyboardAvoidingView style={s.screen} behavior={Platform.OS==='ios'?'padding':undefined}><StatusBar style="dark"/><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-    <View style={s.mark}><Text style={s.markText}>L</Text></View><Text style={s.brand}>loop.</Text><Text style={s.heading}>Create your account</Text><Text style={s.copy}>Create a global LOOP account. FUTIA verification is optional and only applies to student-restricted communities.</Text>
+    <View style={s.mark}><Text style={s.markText}>L</Text></View><Text style={s.brand}>loop.</Text><Text style={s.heading}>Create your account</Text><Text style={s.copy}>Create a LOOP account to connect with people and communities worldwide.</Text>
     <Text style={s.label}>Full name</Text><TextInput value={name} onChangeText={setName} style={s.input} placeholder="Your name" placeholderTextColor="#89919D" autoCapitalize="words" maxLength={60}/>
     <Text style={s.label}>Username</Text><TextInput value={username} onChangeText={v=>setUsername(v.toLowerCase().replace(/[^a-z0-9_]/g,''))} style={s.input} placeholder="e.g. rix_udo" placeholderTextColor="#89919D" autoCapitalize="none" maxLength={24}/><Text style={s.hint}>3–24 characters. Letters, numbers and underscores.</Text>
     <Text style={s.label}>Email address</Text><TextInput value={email} onChangeText={setEmail} style={s.input} placeholder="you@example.com" placeholderTextColor="#89919D" autoCapitalize="none" keyboardType="email-address" autoComplete="email"/>
