@@ -35,15 +35,26 @@ Deno.test("fails closed when provider configuration is missing", async () => {
   );
 });
 
-Deno.test("maps provider quota responses", async () => {
-  const provider = new GroqClassificationProvider({
+Deno.test("distinguishes free-quota exhaustion from a temporary rate limit", async () => {
+  const quotaProvider = new GroqClassificationProvider({
     apiKey: "test-key",
     model: "synthetic-test-model",
     fetcher: async () => new Response("daily quota exceeded", { status: 429 }),
   });
-  await assertRejects(
-    () => provider.classify({ content: "Synthetic test content." }),
+  const quotaError = await assertRejects(
+    () => quotaProvider.classify({ content: "Synthetic test content." }),
     AIProviderError,
-    "rate-limited",
   );
+  assertEquals((quotaError as AIProviderError).code, "quota_exhausted");
+
+  const rateProvider = new GroqClassificationProvider({
+    apiKey: "test-key",
+    model: "synthetic-test-model",
+    fetcher: async () => new Response("too many requests", { status: 429 }),
+  });
+  const rateError = await assertRejects(
+    () => rateProvider.classify({ content: "Synthetic test content." }),
+    AIProviderError,
+  );
+  assertEquals((rateError as AIProviderError).code, "rate_limited");
 });
