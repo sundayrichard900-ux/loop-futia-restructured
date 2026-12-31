@@ -25,7 +25,7 @@ jobs:
         run: npm ci
 
       # Supabase Edge Functions use the Deno runtime and are checked separately.
-      # Theme, auth and route code is covered by this Expo TypeScript check.
+      # Theme, auth, composer and route code are covered by this Expo TypeScript check.
       - name: Type-check
         run: npx tsc --noEmit
 
