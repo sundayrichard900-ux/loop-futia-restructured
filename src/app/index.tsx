@@ -2021,7 +2021,7 @@ export default function HomeScreen() {
                 <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>Y</Text>
               </View>
               <View style={{ marginLeft: 11, flex: 1 }}>
-                <Text style={{ color: '#F8FAFC', fontSize: 14, fontWeight: '700' }}>You</Text>
+                <Text style={{ color: c.text, fontSize: 14, fontWeight: '700' }}>You</Text>
                 <Pressable
                   onPress={() => setAudienceOpen(value => !value)}
                   style={{
@@ -2057,7 +2057,7 @@ export default function HomeScreen() {
                       backgroundColor: audience === option ? c.backgroundSelected : 'transparent',
                     }}
                   >
-                    <Text style={{ color: '#F8FAFC', fontSize: 13 }}>
+                    <Text style={{ color: c.text, fontSize: 13 }}>
                       {option}
                       {audience === option ? '  ✓' : ''}
                     </Text>
@@ -2079,7 +2079,7 @@ export default function HomeScreen() {
               maxLength={3000}
               textAlignVertical="top"
               style={{
-                color: '#F8FAFC',
+                color: c.text,
                 fontSize: 19,
                 lineHeight: 28,
                 minHeight: 190,
@@ -2109,7 +2109,7 @@ export default function HomeScreen() {
             {recorderState.isRecording && (
               <View style={{
                 marginTop: 15, padding: 14, borderRadius: 12,
-                backgroundColor: '#172235',
+                backgroundColor: c.surfaceAlt,
                 flexDirection: 'row', alignItems: 'center',
               }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flex: 1 }}>
@@ -2118,7 +2118,7 @@ export default function HomeScreen() {
                       width: 3, height, borderRadius: 3, backgroundColor: c.primaryAction,
                     }} />
                   ))}
-                  <Text style={{ color: '#F8FAFC', fontSize: 12, marginLeft: 9 }}>
+                  <Text style={{ color: c.text, fontSize: 12, marginLeft: 9 }}>
                     {timer}
                   </Text>
                 </View>
@@ -2133,12 +2133,12 @@ export default function HomeScreen() {
 
             {voiceUri && !recorderState.isRecording && (
               <View style={{
-                marginTop: 12, backgroundColor: '#172235',
+                marginTop: 12, backgroundColor: c.surfaceAlt,
                 borderRadius: 11, padding: 12,
                 flexDirection: 'row', alignItems: 'center',
               }}>
                 <Mic size={18} color={c.primary} />
-                <Text style={{ color: '#F8FAFC', marginLeft: 9, flex: 1, fontSize: 12 }}>
+                <Text style={{ color: c.text, marginLeft: 9, flex: 1, fontSize: 12 }}>
                   Voice note attached
                 </Text>
                 <Pressable onPress={() => setVoiceUri(null)}>
@@ -2150,11 +2150,11 @@ export default function HomeScreen() {
             {pollOpen && (
               <View style={{
                 marginTop: 16, padding: 13, borderRadius: 12,
-                backgroundColor: '#172235',
-                borderWidth: 1, borderColor: '#334155',
+                backgroundColor: c.surfaceAlt,
+                borderWidth: 1, borderColor: c.border,
               }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>
-                  <Text style={{ color: '#F8FAFC', fontWeight: '700', fontSize: 13 }}>Create a poll</Text>
+                  <Text style={{ color: c.text, fontWeight: '700', fontSize: 13 }}>Create a poll</Text>
                   <Pressable onPress={() => setPollOpen(false)}>
                     <X size={18} color="#94A3B8" />
                   </Pressable>
@@ -2187,7 +2187,7 @@ export default function HomeScreen() {
                   style={{
                     paddingHorizontal: 13, paddingVertical: 8,
                     borderRadius: 18,
-                    backgroundColor: postCategory === category ? '#48291F' : '#172235',
+                    backgroundColor: postCategory === category ? c.backgroundSelected : c.surfaceAlt,
                     borderWidth: 1,
                     borderColor: postCategory === category ? '#A94A2C' : '#263449',
                   }}
