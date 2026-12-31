@@ -26,7 +26,7 @@ We aim to collect only data that is reasonably needed, explain why it is used, p
 
 The version of the project reviewed for this draft is a development prototype. It contains Supabase authentication and profile integration, but its feed examples and much of its social interaction experience are still local preview functionality. The reviewed code also includes device photo-library selection, voice recording permission requests and user-initiated sharing.
 
-The following capabilities are product plans, not claims that they are already operating in production: fully server-backed posts and media, messaging, notifications, communities, video uploads, AI-powered recommendations and algorithm oversight, Premium payments, data export, and in-app account deletion.
+The following capabilities remain product plans, not claims that they are already operating in production: fully server-backed messaging, notifications and communities, video uploads, AI-powered recommendations and algorithm oversight, Premium payments, and data export. The current development branch now includes versioned signup acknowledgements, stored optional privacy preferences and an authenticated account-deletion workflow. These changes still require end-to-end testing and release before they can be described as available to production users.
 
 When a planned feature is introduced, we must update this notice where necessary, configure the relevant privacy and security controls, and provide any required notice or consent before processing personal data through it. A feature must not be activated merely because it appears in a roadmap or interface.
 
@@ -99,6 +99,8 @@ Depending on the feature and applicable law, we may use personal data to:
 
 We will identify an appropriate lawful basis for each processing purpose. Depending on the circumstances, this may include performing a contract with the user, complying with a legal obligation, pursuing a legitimate interest that does not override the person's rights, protecting vital interests, or obtaining consent. Consent will not be used as a blanket substitute for identifying the correct lawful basis.
 
+The current development signup flow separately records acceptance of the versioned Terms of Service, acknowledgement of the Privacy Policy and a minimum-age declaration. Optional analytics, personalisation and marketing choices are separate and default to off. The current Settings screen lets an authenticated user review and change those optional preferences; changes are recorded with the policy version and timestamp. Analytics and personalised recommendation processing are not active in this preview, and marketing delivery is not configured.
+
 ## 5. Recommendations, AI and automated systems
 
 AI-powered recommendation and algorithm-oversight capabilities are planned for LOOP; they are not represented as active in the prototype reviewed for this draft.
@@ -156,13 +158,13 @@ When data is no longer needed, it will be securely deleted or irreversibly anony
 
 ## 10. Account access, download and deletion
 
-Users will be able to request access to and correction of their personal data, and LOOP intends to provide an in-app data-download and account-deletion process.
+Users may request access to and correction of their personal data. The current development branch includes an in-app account-deletion action and authenticated server-side deletion function. A data-download/export workflow is still planned and is not yet implemented.
 
-The planned account-deletion path is **Settings → Account → Delete Account**. It must clearly explain what will be deleted, what may remain temporarily or be retained by law, and what happens to content already shared with other users. The user must be able to verify the request securely and receive confirmation of its status.
+The current account-deletion path is **Settings → Delete account**. It requires an authenticated session and an explicit typed confirmation. The server-side function derives the account ID from the verified session rather than accepting a user-supplied ID. The app explains that deletion is permanent and cannot be undone.
 
-Deleting an account must not be a mere sign-out or profile-hiding action. The production deletion workflow must revoke sessions, remove or anonymise account-linked personal data from active systems, address user media and relevant derived data, and propagate deletion to processors where required. Information that must be retained for legal, security or dispute purposes will be restricted and retained only for the applicable period.
+Account deletion is not a sign-out or profile-hiding action. The current function deletes the authenticated Supabase Auth user; the current profiles, posts, comments, likes, follows, privacy-preference and consent tables reference that user with cascading deletion. The current project has no Storage buckets, so there are no server-stored user media objects to remove in this implementation. If Storage or additional processors are introduced, the deletion workflow must be extended and tested before those features launch. Deleting the Auth user invalidates refresh sessions, but an already-issued access-token JWT can remain valid until its expiry; sensitive operations must account for that window. Information that must be retained for legal, security or dispute purposes will be restricted and retained only for the applicable period.
 
-The in-app deletion and data-export functions are not yet confirmed as implemented in the reviewed prototype. Until they are available, privacy requests may be sent to [insert privacy email address]. We will verify the requester’s identity proportionately and respond within the period required by applicable law.
+The account-deletion code and backend function are present in the current development branch but have not yet completed end-to-end testing or production release. Data export is not yet implemented. Until an export workflow is available, privacy requests may be sent to sundayrichard686@gmail.com. We will verify the requester’s identity proportionately and respond within the period required by applicable law.
 
 ## 11. Your privacy rights
 
@@ -196,7 +198,7 @@ LOOP must establish and enforce a clear minimum-age policy before public launch.
 
 We do not intend to knowingly collect children's personal data in violation of applicable law. If we learn that personal data has been collected unlawfully from a child, we will take appropriate steps to address it, which may include deleting the data or account.
 
-LOOP's minimum registration age is **16**. We do not intend to knowingly allow anyone under 16 to create an account. A person aged 16 or 17 is still a child for relevant purposes under the Nigeria Data Protection Act 2023. Section 31 requires a data controller relying on consent for a child's personal data to obtain consent from a parent or legal guardian, and to use appropriate mechanisms to verify age and consent. Section 31(5) also contemplates rules for children aged 13 and above who specifically request electronic information-society services. The application of that provision and any applicable NDPC rules must be confirmed by Nigerian privacy counsel before LOOP onboards 16- or 17-year-olds. Until that review is complete, LOOP should apply the conservative approach of obtaining verifiable parent or legal-guardian consent wherever consent is the lawful basis for processing a 16- or 17-year-old's personal data. Age assurance must be proportionate and privacy-preserving; LOOP should not collect full identity documents from every user merely to check age unless a lawful, necessary and proportionate process has been established.
+LOOP's minimum registration age is **16**. The current signup flow records a self-declaration that the user is at least 16; this is not independent age assurance. We do not intend to knowingly allow anyone under 16 to create an account. A person aged 16 or 17 is still a child for relevant purposes under the Nigeria Data Protection Act 2023. Section 31 requires a data controller relying on consent for a child's personal data to obtain consent from a parent or legal guardian, and to use appropriate mechanisms to verify age and consent. Section 31(5) also contemplates rules for children aged 13 and above who specifically request electronic information-society services. The application of that provision and any applicable NDPC rules must be confirmed by Nigerian privacy counsel before LOOP onboards 16- or 17-year-olds. Until that review is complete, LOOP should apply the conservative approach of obtaining verifiable parent or legal-guardian consent wherever consent is the lawful basis for processing a 16- or 17-year-old's personal data. Age assurance must be proportionate and privacy-preserving; LOOP should not collect full identity documents from every user merely to check age unless a lawful, necessary and proportionate process has been established.
 
 ## 14. Third-party services and links
 
@@ -234,13 +236,13 @@ This checklist is an internal drafting aid and should not be displayed as part o
 - [x] Set the proposed minimum registration age at 16.
 - [ ] Obtain Nigerian privacy-law review of onboarding users aged 16–17 under NDPA section 31(1) and 31(5), including any applicable NDPC rules; implement age assurance and verifiable parent/guardian consent where required before onboarding those users.
 - [ ] Approve a data-retention schedule, including verification evidence, messages, reports, logs and backups.
-- [ ] Implement and test account deletion, data access/export, correction and consent withdrawal workflows.
+- [ ] Complete end-to-end testing of account deletion, preference changes and consent withdrawal; implement data export and correction workflows before public launch.
 - [ ] Define exactly what is public, community-only, follower-only and private; test backend access policies.
 - [ ] Before launching AI features, document the model/provider, inputs, purposes, retention, training settings, profiling logic, user controls, human review and impact assessment.
 - [ ] Before launching Premium, identify the payment provider and publish its role and relevant data handling.
 - [ ] Complete a privacy/data-protection impact assessment where required, especially for profiling, large-scale monitoring or other high-risk processing.
 - [ ] Review cross-border transfers and put required safeguards in place.
-- [ ] Prepare a separate Terms of Service and separate, granular consent screens. A privacy policy explains processing; it is not itself consent.
+- [ ] Obtain legal approval of the separate Terms of Service and Privacy Policy, publish both in-app, and test the separate versioned acceptance and optional-consent controls. A privacy policy explains processing; it is not itself consent.
 - [ ] Have Nigerian privacy counsel review compliance with the Nigeria Data Protection Act 2023 and NDPC GAID 2025, and assess additional laws in launch markets.
 - [ ] Make the policy accessible in-app and on a public web URL before registration or data collection.
 
