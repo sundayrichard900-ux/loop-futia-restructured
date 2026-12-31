@@ -41,3 +41,7 @@ export async function pickAndUploadImages(maxSelection = 4): Promise<UploadedMed
 export async function uploadVoiceNote(uri: string, mimeType = 'audio/m4a') {
   return uploadUri(uri, 'loop-voice', mimeType);
 }
+
+export async function uploadProfileAvatar(uri: string) {
+  return uploadUri(uri, 'loop-post-media', 'image/jpeg');
+}
