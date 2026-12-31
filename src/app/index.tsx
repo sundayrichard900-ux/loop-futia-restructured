@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {
   useAudioRecorder,
@@ -9,8 +9,8 @@ import {
   setAudioModeAsync,
 } from 'expo-audio';
 import {
-  View, Text, Image, ScrollView, Pressable, TextInput, Share, Modal, Alert, ActivityIndicator,
-  StyleSheet, StatusBar, KeyboardAvoidingView, Platform,
+  View, Text as NativeText, Image, ScrollView, Pressable, TextInput as NativeTextInput, Share, Modal, Alert, ActivityIndicator,
+  StyleSheet, StatusBar, KeyboardAvoidingView, Platform, type TextProps, type TextInputProps,
 } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
@@ -20,7 +20,7 @@ import {
   ChevronRight, ImagePlus, Mic, X, Heart,
   Share2, House, LogOut,
 } from 'lucide-react-native';
-import { AccentThemes, Colors, type AccentTheme } from '@/constants/theme';
+import { AccentThemes, Colors, FontThemes, type AccentTheme, type FontTheme } from '@/constants/theme';
 import { PRIVACY_POLICY_VERSION } from '@/constants/legalDocuments';
 import { useAppearance } from '@/contexts/appearance-context';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -91,7 +91,21 @@ const themes = {
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { appearanceMode, mode, accentTheme, colors, setAppearanceMode, setAccentTheme } = useAppearance();
+  const { appearanceMode, mode, accentTheme, fontTheme, fontFamily, colors, setAppearanceMode, setAccentTheme, setFontTheme } = useAppearance();
+  const Text = useMemo(() => {
+    const ThemedText = ({ style, ...props }: TextProps) => (
+      <NativeText {...props} style={[{ fontFamily }, style]} />
+    );
+    ThemedText.displayName = 'LOOPThemedText';
+    return ThemedText;
+  }, [fontFamily]);
+  const TextInput = useMemo(() => {
+    const ThemedTextInput = ({ style, ...props }: TextInputProps) => (
+      <NativeTextInput {...props} style={[{ fontFamily }, style]} />
+    );
+    ThemedTextInput.displayName = 'LOOPThemedTextInput';
+    return ThemedTextInput;
+  }, [fontFamily]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [feedLoading, setFeedLoading] = useState(true);
   const [feedError, setFeedError] = useState('');
@@ -175,6 +189,15 @@ export default function HomeScreen() {
     } catch (error) {
       console.warn('Accent theme could not be saved:', error);
       Alert.alert('Theme not saved', 'The colour changed on this screen, but your account preference could not be saved. Please try again.');
+    }
+  };
+
+  const chooseFontTheme = async (value: FontTheme) => {
+    try {
+      await setFontTheme(value);
+    } catch (error) {
+      console.warn('Font preference could not be saved:', error);
+      Alert.alert('Font not saved', 'The font changed on this screen, but your account preference could not be saved. Please try again.');
     }
   };
 
@@ -1722,6 +1745,31 @@ export default function HomeScreen() {
                           style={{ flex: 1, minHeight: 40, borderRadius: 10, borderWidth: 1, borderColor: selected ? c.primary : c.border, backgroundColor: selected ? c.primaryTint : c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}
                         >
                           <Text style={{ color: selected ? c.primary : c.muted, fontSize: 12, fontWeight: selected ? '800' : '600', textTransform: 'capitalize' }}>{option}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+                <View style={{ paddingVertical: 15, borderBottomWidth: 1, borderColor: c.border }}>
+                  <Text style={{ color: c.text, fontWeight: '700' }}>Font style</Text>
+                  <Text style={{ color: c.muted, fontSize: 11, lineHeight: 17, marginTop: 4, marginBottom: 12 }}>
+                    Choose a readable typeface for text throughout LOOP. This setting is saved to your account.
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {Object.entries(FontThemes).map(([key, preset]) => {
+                      const selected = fontTheme === key;
+                      const sampleFont = preset[Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'default'];
+                      return (
+                        <Pressable
+                          key={key}
+                          accessibilityRole="radio"
+                          accessibilityLabel={preset.label + ' font'}
+                          accessibilityState={{ selected }}
+                          onPress={() => { void chooseFontTheme(key as FontTheme); }}
+                          style={{ minWidth: '47%', flexGrow: 1, minHeight: 54, borderRadius: 10, borderWidth: selected ? 2 : 1, borderColor: selected ? c.primary : c.border, backgroundColor: selected ? c.primaryTint : c.surfaceAlt, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center' }}
+                        >
+                          <Text style={{ color: selected ? c.primary : c.text, fontFamily: sampleFont, fontSize: 14, fontWeight: '700' }}>{preset.label}</Text>
+                          <Text style={{ color: c.muted, fontFamily: sampleFont, fontSize: 11, marginTop: 2 }}>Aa Bb 123</Text>
                         </Pressable>
                       );
                     })}
