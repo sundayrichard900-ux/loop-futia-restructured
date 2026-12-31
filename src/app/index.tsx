@@ -1165,7 +1165,7 @@ export default function HomeScreen() {
     posting.current = true;
     setPostBusy(true);
     try {
-      const media: Array<{ path: string; url: string; mimeType: string; kind: string }> = [];
+      const media: Array<{ path: string; url: string; mimeType: string; kind: string; aspectRatio?: number }> = [];
       if (photoUri) {
         const uploaded = await uploadPostImage(photoUri, photoAspectRatio);
         media.push({ ...uploaded, kind: 'image' });
