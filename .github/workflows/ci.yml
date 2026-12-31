@@ -45,7 +45,7 @@ jobs:
           deno-version: v2.x
 
       - name: Type-check Edge Functions
-        run: deno check supabase/functions/loop-ai-gateway/index.ts supabase/functions/_shared/ai/contracts_test.ts supabase/functions/_shared/ai/groq-provider_test.ts
+        run: deno check supabase/functions/loop-ai-gateway/index.ts supabase/functions/loop-ai-moderator-check/index.ts supabase/functions/_shared/ai/contracts_test.ts supabase/functions/_shared/ai/groq-provider_test.ts supabase/functions/_shared/moderation/moderator-auth_test.ts
 
       - name: Test AI provider contracts
-        run: deno test --allow-env supabase/functions/_shared/ai
+        run: deno test --allow-env supabase/functions/_shared/ai supabase/functions/_shared/moderation
