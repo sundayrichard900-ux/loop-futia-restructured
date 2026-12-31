@@ -1381,66 +1381,84 @@ export default function HomeScreen() {
 
   const otherTab = () => {
     if (activeTab === 'Communities') {
-      const filtered = communityItems.filter(item =>
-        (communityFilter === 'All' || item.type === communityFilter) &&
-        `${item.name} ${item.description}`.toLowerCase().includes(communityQuery.toLowerCase())
-      );
-
+      const filtered = communityItems.filter(item => {
+        if (communityScope === 'Joined' && item.membership !== 'active') return false;
+        if (communityScope === 'Requests' && item.membership !== 'pending') return false;
+        if (communityScope === 'Discover' && item.membership === 'active') return false;
+        return communityFilter === 'All' || item.category === communityFilter;
+      });
+      const performMembershipAction = async (item: Community) => {
+        if (communityBusyIds[item.id] || !session?.user.id) return;
+        setCommunityBusyIds(current => ({ ...current, [item.id]: true }));
+        setCommunityError('');
+        try {
+          const result = await joinCommunity(item.id, item.privacy);
+          setCommunityItems(current => current.map(community => community.id === item.id
+            ? { ...community, membership: result === 'joined' ? 'active' : 'pending', memberCount: result === 'joined' ? community.memberCount + 1 : community.memberCount }
+            : community));
+        } catch (error) {
+          setCommunityError(error instanceof Error ? error.message : 'Membership could not be updated.');
+        } finally { setCommunityBusyIds(current => ({ ...current, [item.id]: false })); }
+      };
       return (
         <View style={{ paddingTop: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, gap: 10 }}>
             <View>
-              <Text style={[s.eyebrow, { color: c.primary }]}>DISCOVER COMMUNITIES</Text>
+              <Text style={[s.eyebrow, { color: c.primary }]}>FIND YOUR PEOPLE</Text>
               <Text style={{ color: c.text, fontSize: 25, fontWeight: '800', marginTop: 5 }}>Communities</Text>
             </View>
-            <Pressable onPress={() => setCommunityFilter('Interest')} style={{ backgroundColor: c.primaryAction, paddingHorizontal: 13, paddingVertical: 11, borderRadius: 9, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Pressable onPress={() => setCommunityCreateOpen(true)} style={{ backgroundColor: c.primaryAction, paddingHorizontal: 13, paddingVertical: 11, borderRadius: 9, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Plus size={16} color="#FFFFFF" />
-              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Start group</Text>
+              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Create</Text>
             </Pressable>
           </View>
-
           <View style={{ height: 44, marginBottom: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: c.surfaceAlt, borderRadius: 10, paddingHorizontal: 14 }}>
             <Search size={17} color={c.muted} />
             <TextInput value={communityQuery} onChangeText={setCommunityQuery} placeholder="Search communities" placeholderTextColor={c.muted} style={{ flex: 1, height: 44, paddingHorizontal: 10, color: c.text, fontSize: 14 }} />
           </View>
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{ marginHorizontal: -16, maxHeight: 44, marginBottom: 0 }}
-            contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
-          >
-            {['All', 'Interest'].map(item => (
-              <Pressable key={item} onPress={() => setCommunityFilter(item)} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: communityFilter === item ? c.primaryAction : c.surfaceAlt }}>
-                <Text style={{ color: communityFilter === item ? '#FFFFFF' : c.muted, fontWeight: '700', fontSize: 12 }}>{item}</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, maxHeight: 44 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+            {(['Discover','Joined','Requests'] as const).map(item => (
+              <Pressable key={item} onPress={() => setCommunityScope(item)} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: communityScope === item ? c.primaryAction : c.surfaceAlt }}>
+                <Text style={{ color: communityScope === item ? '#FFFFFF' : c.muted, fontWeight: '700', fontSize: 12 }}>{item}</Text>
               </Pressable>
             ))}
           </ScrollView>
-
-          <Text style={{ color: c.muted, fontSize: 11, fontWeight: '700', letterSpacing: 1, marginTop: 20, marginBottom: 8 }}>DISCOVER GROUPS</Text>
-          {filtered.map(item => (
-            <View key={item.id} style={{ paddingVertical: 14, paddingHorizontal: 16, marginHorizontal: -16, borderBottomWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 12, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
-                <Users size={21} color={c.primary} />
+          {communityLoading && <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />}
+          {communityError ? <Text style={{ color: '#D94848', fontSize: 12, marginTop: 12 }}>{communityError}</Text> : null}
+          {filtered.map(item => {
+            const memberLabel = item.memberCount + (item.memberCount === 1 ? ' member' : ' members');
+            const membershipLabel = item.membership === 'active' ? 'Joined' : item.membership === 'pending' ? 'Pending' : null;
+            return (
+              <View key={item.id} style={{ paddingVertical: 15, paddingHorizontal: 16, marginHorizontal: -16, borderBottomWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <View style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 12, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
+                  <Users size={21} color={c.primary} />
+                </View>
+                <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
+                  <Text style={{ color: c.text, fontSize: 14, fontWeight: '800', flexShrink: 1 }}>{item.name}</Text>
+                  <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>{item.category} · {memberLabel} · {item.privacy === 'open' ? 'Open' : 'Private'}</Text>
+                  {item.description ? <Text style={{ color: c.muted, fontSize: 12, marginTop: 5, lineHeight: 17 }}>{item.description}</Text> : null}
+                </View>
+                {membershipLabel ? (
+                  <View style={{ flexShrink: 0, borderWidth: 1, borderColor: c.border, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 }}>
+                    <Text style={{ color: c.muted, fontSize: 11, fontWeight: '700' }}>{membershipLabel}</Text>
+                  </View>
+                ) : (
+                  <Pressable onPress={() => void performMembershipAction(item)} disabled={!!communityBusyIds[item.id]} style={{ flexShrink: 0, borderWidth: 1, borderColor: c.primary, backgroundColor: item.privacy === 'open' ? c.primaryAction : 'transparent', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8, opacity: communityBusyIds[item.id] ? 0.55 : 1 }}>
+                    <Text style={{ color: item.privacy === 'open' ? '#FFFFFF' : c.primary, fontSize: 11, fontWeight: '800' }}>{communityBusyIds[item.id] ? '...' : item.privacy === 'open' ? 'Join' : 'Request'}</Text>
+                  </Pressable>
+                )}
               </View>
-              <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
-                <Text style={{ color: c.text, fontSize: 14, fontWeight: '800', flexShrink: 1 }}>{item.name}</Text>
-                <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>{item.type} · {item.members}</Text>
-                <Text style={{ color: c.muted, fontSize: 12, marginTop: 5, lineHeight: 17 }}>{item.description}</Text>
-              </View>
-              <Pressable
-                onPress={() => Alert.alert(item.access === 'open' ? 'Join community' : 'Request to join', 'Community membership is not available yet.')}
-                style={{ flexShrink: 0, borderWidth: 1, borderColor: c.border, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8 }}
-              >
-                <Text style={{ color: c.text, fontSize: 11, fontWeight: '700' }}>{item.access === 'open' ? 'Join' : 'Request'}</Text>
-              </Pressable>
-            </View>
-          ))}
-          {filtered.length === 0 && (
-            <View style={{ paddingVertical: 30, paddingHorizontal: 8, alignItems: 'center' }}>
+            );
+          })}
+          {!communityLoading && filtered.length === 0 && (
+            <View style={{ paddingVertical: 38, paddingHorizontal: 18, alignItems: 'center' }}>
               <Users size={28} color={c.muted} />
-              <Text style={{ color: c.text, fontSize: 15, fontWeight: '700', marginTop: 12 }}>No communities to show</Text>
-              <Text style={{ color: c.muted, fontSize: 12, textAlign: 'center', marginTop: 6, lineHeight: 18 }}>Communities will appear here when they are available.</Text>
+              <Text style={{ color: c.text, fontSize: 15, fontWeight: '700', marginTop: 12 }}>
+                {communityScope === 'Joined' ? 'No joined communities yet' : communityScope === 'Requests' ? 'No pending requests' : 'No communities found'}
+              </Text>
+              <Text style={{ color: c.muted, fontSize: 12, textAlign: 'center', marginTop: 6, lineHeight: 18 }}>
+                {communityScope === 'Discover' ? 'Create a community or try another search.' : 'Your community memberships will appear here.'}
+              </Text>
             </View>
           )}
         </View>
@@ -1451,69 +1469,103 @@ export default function HomeScreen() {
       if (selectedChat) {
         const chat = chatItems.find(item => item.id === selectedChat);
         const messages = chatMessages[selectedChat] || [];
+        const retryMessage = (message: ChatMessage) => { void sendChatMessage(message); };
         return (
-          <View style={{ paddingTop: 15, minHeight: 480 }}>
-            <Pressable onPress={() => setSelectedChat(null)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 }}>
+          <View style={{ paddingTop: 12, minHeight: 480 }}>
+            <Pressable onPress={() => { setSelectedChat(null); setChatReplyTo(null); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10 }}>
               <ArrowLeft size={19} color={c.text} />
               <Text style={{ color: c.text, fontWeight: '700' }}>All chats</Text>
             </Pressable>
-            <View style={{ paddingVertical: 14, borderBottomWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center', gap: 11 }}>
-              <Avatar name={chat?.name ?? 'LOOP member'} size={42} />
-              <View>
-                <Text style={{ color: c.text, fontSize: 15, fontWeight: '800' }}>{chat?.name || 'Conversation'}</Text>
-                <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>{chat?.detail || 'LOOP conversation'}</Text>
+            <View style={{ paddingVertical: 13, borderBottomWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+              <Avatar name={chat?.title ?? 'LOOP member'} imageUrl={chat?.avatarUrl} size={42} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: c.text, fontSize: 15, fontWeight: '800' }}>{chat?.title || 'Conversation'}</Text>
+                <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>{chat?.subtitle || 'LOOP conversation'}</Text>
               </View>
             </View>
-            <View style={{ flex: 1, paddingVertical: 18, gap: 10 }}>
-              {messages.length === 0 ? <Text style={{ color: c.muted, textAlign: 'center', marginTop: 30 }}>This conversation is empty. Send a message to begin.</Text> : messages.map(message => (
-                <View key={message.id} style={{ alignSelf: message.mine ? 'flex-end' : 'flex-start', maxWidth: '84%', backgroundColor: message.mine ? c.primaryAction : c.chatBubble, padding: 12, borderRadius: 13 }}>
-                  <Text style={{ color: message.mine ? '#FFFFFF' : c.text, fontSize: 14, lineHeight: 20 }}>{message.text}</Text>
-                  <Text style={{ color: message.mine ? '#FFFFFFBB' : c.muted, fontSize: 9, marginTop: 5, textAlign: 'right' }}>{message.time}</Text>
-                </View>
-              ))}
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, borderTopWidth: 1, borderColor: c.border, paddingTop: 12 }}>
+            {chatError ? <Text style={{ color: '#D94848', fontSize: 11, paddingTop: 8 }}>{chatError}</Text> : null}
+            {chatLoading && messages.length === 0 ? <ActivityIndicator color={c.primary} style={{ marginTop: 30 }} /> : null}
+            <ScrollView style={{ maxHeight: 390, minHeight: 210 }} contentContainerStyle={{ paddingVertical: 16, gap: 10 }}>
+              {messages.length === 0 && !chatLoading ? <Text style={{ color: c.muted, textAlign: 'center', marginTop: 30 }}>This conversation is empty. Send a message to begin.</Text> : messages.map(message => {
+                const mine = message.senderId === session?.user.id;
+                const reply = message.replyToId ? messages.find(item => item.id === message.replyToId) : null;
+                return (
+                  <Pressable key={message.clientMessageId} onLongPress={() => setChatReplyTo(message)} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: mine ? c.primaryAction : c.chatBubble, padding: 12, borderRadius: 13, borderWidth: message.status === 'failed' ? 1 : 0, borderColor: '#D94848' }}>
+                    {reply ? <View style={{ borderLeftWidth: 2, borderLeftColor: mine ? '#FFFFFF99' : c.primary, paddingLeft: 8, marginBottom: 7 }}><Text numberOfLines={1} style={{ color: mine ? '#FFFFFFBB' : c.muted, fontSize: 10 }}>{reply.senderName}: {reply.body}</Text></View> : null}
+                    {message.type === 'image' && message.media[0]?.url ? <Image source={{ uri: message.media[0].url }} style={{ width: 210, height: 170, borderRadius: 9, marginBottom: 7 }} resizeMode="cover" /> : null}
+                    {message.type === 'audio' ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 150 }}>
+                        <Mic size={17} color={mine ? '#FFFFFF' : c.primary} />
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                          {(message.media[0]?.waveform ?? [5,9,14,8,17,11,6,13,18,8,5,12]).map((height,index) => <View key={index} style={{ width: 3, height, borderRadius: 2, backgroundColor: mine ? '#FFFFFFCC' : c.primary }} />)}
+                        </View>
+                        <Text style={{ color: mine ? '#FFFFFF' : c.text, fontSize: 10 }}>Voice note</Text>
+                      </View>
+                    ) : null}
+                    {message.body ? <Text style={{ color: mine ? '#FFFFFF' : c.text, fontSize: 14, lineHeight: 20 }}>{message.body}</Text> : null}
+                    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 7, marginTop: 5 }}>
+                      <Text style={{ color: mine ? '#FFFFFFBB' : c.muted, fontSize: 9 }}>{new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+                      {mine && message.readAt ? <Text style={{ color: '#BCE6FF', fontSize: 9 }}>Seen</Text> : null}
+                      {message.status === 'sending' ? <Text style={{ color: mine ? '#FFFFFFBB' : c.muted, fontSize: 9 }}>Sending</Text> : null}
+                      {message.status === 'failed' ? <Pressable onPress={() => retryMessage(message)}><Text style={{ color: '#FFB7B7', fontSize: 10, fontWeight: '800' }}>Retry</Text></Pressable> : null}
+                    </View>
+                    <Pressable onPress={() => setChatReplyTo(message)} style={{ marginTop: 6, alignSelf: 'flex-end' }}><Text style={{ color: mine ? '#FFFFFFBB' : c.primary, fontSize: 9, fontWeight: '700' }}>Reply</Text></Pressable>
+                  </Pressable>
+                );
+              })}
+              {chatTypingIds.length > 0 ? <Text style={{ color: c.muted, fontSize: 11 }}>Someone is typing…</Text> : null}
+            </ScrollView>
+            {chatReplyTo ? <View style={{ flexDirection: 'row', alignItems: 'center', padding: 9, backgroundColor: c.surfaceAlt, borderRadius: 9, marginBottom: 8 }}>
+              <View style={{ flex: 1 }}><Text style={{ color: c.primary, fontSize: 10, fontWeight: '800' }}>Replying to {chatReplyTo.senderName}</Text><Text numberOfLines={1} style={{ color: c.muted, fontSize: 11 }}>{chatReplyTo.body || 'Attachment'}</Text></View>
+              <Pressable onPress={() => setChatReplyTo(null)}><X size={17} color={c.muted} /></Pressable>
+            </View> : null}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, borderTopWidth: 1, borderColor: c.border, paddingTop: 10 }}>
               <TextInput value={chatDraft} onChangeText={setChatDraft} placeholder="Write a message..." placeholderTextColor={c.muted} multiline style={{ flex: 1, minHeight: 44, maxHeight: 100, color: c.text, backgroundColor: c.surfaceAlt, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10 }} />
-              <Pressable onPress={sendChatMessage} disabled={!chatDraft.trim()} style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primaryAction, opacity: chatDraft.trim() ? 1 : 0.45 }}>
-                <Send size={18} color="#FFFFFF" />
+              <Pressable onPress={() => void sendChatMessage()} disabled={!chatDraft.trim() || chatSending} style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primaryAction, opacity: chatDraft.trim() && !chatSending ? 1 : 0.45 }}>
+                {chatSending ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Send size={18} color="#FFFFFF" />}
               </Pressable>
             </View>
           </View>
         );
       }
-
-      const visibleChats = chatItems.filter(item => `${item.name} ${item.detail} ${item.preview}`.toLowerCase().includes(chatQuery.toLowerCase()));
+      const visibleChats = chatItems.filter(item => (item.title + ' ' + item.subtitle + ' ' + item.lastMessage).toLowerCase().includes(chatQuery.toLowerCase()));
       return (
-        <View style={{ paddingTop: 22 }}>
+        <View style={{ paddingTop: 14 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <View>
               <Text style={[s.eyebrow, { color: c.primary }]}>YOUR INBOX</Text>
               <Text style={{ color: c.text, fontSize: 25, fontWeight: '800', marginTop: 5 }}>Chats</Text>
             </View>
-            <Pressable onPress={() => setSelectedChat('ada')} style={{ backgroundColor: c.primaryAction, width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable onPress={() => setNewChatOpen(true)} style={{ backgroundColor: c.primaryAction, width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}>
               <Plus size={20} color="#FFFFFF" />
             </Pressable>
           </View>
-          <View style={{ marginTop: 18, flexDirection: 'row', alignItems: 'center', backgroundColor: c.surfaceAlt, borderRadius: 10, paddingHorizontal: 12 }}>
+          <View style={{ marginTop: 13, flexDirection: 'row', alignItems: 'center', backgroundColor: c.surfaceAlt, borderRadius: 10, paddingHorizontal: 12 }}>
             <Search size={17} color={c.muted} />
             <TextInput value={chatQuery} onChangeText={setChatQuery} placeholder="Search conversations" placeholderTextColor={c.muted} style={{ flex: 1, padding: 13, color: c.text }} />
           </View>
-          {visibleChats.length === 0 && (
-            <View style={{ paddingVertical: 38, paddingHorizontal: 18, alignItems: 'center' }}>
+          {chatError ? <Text style={{ color: '#D94848', fontSize: 11, marginTop: 10 }}>{chatError}</Text> : null}
+          {chatLoading && chatItems.length === 0 ? <ActivityIndicator color={c.primary} style={{ marginTop: 28 }} /> : null}
+          {!chatLoading && visibleChats.length === 0 && (
+            <View style={{ paddingVertical: 34, paddingHorizontal: 18, alignItems: 'center' }}>
               <MessageCircle size={30} color={c.muted} />
-              <Text style={{ color: c.text, fontSize: 15, fontWeight: '700', marginTop: 12 }}>Your chats will appear here</Text>
-              <Text style={{ color: c.muted, fontSize: 12, textAlign: 'center', marginTop: 6, lineHeight: 18 }}>When messaging is connected, you can start private and group conversations from this inbox.</Text>
+              <Text style={{ color: c.text, fontSize: 15, fontWeight: '700', marginTop: 12 }}>No conversations yet</Text>
+              <Text style={{ color: c.muted, fontSize: 12, textAlign: 'center', marginTop: 6, lineHeight: 18 }}>Start a direct chat or create a group with people on LOOP.</Text>
+              <Pressable onPress={() => setNewChatOpen(true)} style={{ backgroundColor: c.primaryAction, paddingHorizontal: 17, paddingVertical: 11, borderRadius: 10, marginTop: 15 }}><Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>Start a chat</Text></Pressable>
             </View>
           )}
           {visibleChats.map(item => (
-            <Pressable key={item.id} onPress={() => setSelectedChat(item.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 17, borderBottomWidth: 1, borderColor: c.border }}>
-              <Avatar name={item.name} size={47} />
+            <Pressable key={item.id} onPress={() => { setChatError(''); setSelectedChat(item.id); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderColor: c.border }}>
+              <Avatar name={item.title} imageUrl={item.avatarUrl} size={47} />
               <View style={{ flex: 1 }}>
-                <Text style={{ color: c.text, fontWeight: '800', fontSize: 14 }}>{item.name}</Text>
-                <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>{item.detail}</Text>
-                <Text numberOfLines={1} style={{ color: c.muted, fontSize: 12, marginTop: 5 }}>{item.preview}</Text>
+                <Text style={{ color: c.text, fontWeight: '800', fontSize: 14 }}>{item.title}</Text>
+                <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>{item.subtitle}</Text>
+                <Text numberOfLines={1} style={{ color: c.muted, fontSize: 12, marginTop: 5 }}>{item.lastMessage}</Text>
               </View>
-              <Text style={{ color: c.muted, fontSize: 10 }}>{item.time}</Text>
+              <View style={{ alignItems: 'flex-end', gap: 7 }}>
+                <Text style={{ color: c.muted, fontSize: 10 }}>{new Date(item.lastMessageAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+                {item.unreadCount > 0 ? <View style={{ minWidth: 20, height: 20, borderRadius: 10, backgroundColor: c.primaryAction, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}><Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>{item.unreadCount > 99 ? '99+' : item.unreadCount}</Text></View> : null}
+              </View>
               <ChevronRight size={16} color={c.muted} />
             </Pressable>
           ))}
