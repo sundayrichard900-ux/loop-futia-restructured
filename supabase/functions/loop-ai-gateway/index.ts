@@ -24,6 +24,38 @@ function constantTimeEquals(left: string, right: string): boolean {
   return difference === 0;
 }
 
+class RequestTooLargeError extends Error {}
+
+async function readBodyWithinLimit(request: Request): Promise<string> {
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_BODY_BYTES) {
+        await reader.cancel();
+        throw new RequestTooLargeError();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const body = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(body);
+}
+
 Deno.serve(async (request) => {
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
 
@@ -35,7 +67,7 @@ Deno.serve(async (request) => {
   const expectedToken = Deno.env.get("LOOP_AI_INTERNAL_TOKEN") ?? "";
   const suppliedToken = request.headers.get("x-loop-ai-internal-token") ?? "";
   if (!expectedToken) return jsonResponse({ error: "The AI gateway is not configured." }, 503);
-  if (!constantTimeEquals(expectedToken, suppliedToken)) {
+  if (suppliedToken.length > 512 || !constantTimeEquals(expectedToken, suppliedToken)) {
     return jsonResponse({ error: "Unauthorized." }, 401);
   }
 
@@ -44,12 +76,12 @@ Deno.serve(async (request) => {
 
   let body: unknown;
   try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+    const raw = await readBodyWithinLimit(request);
+    body = JSON.parse(raw);
+  } catch (error) {
+    if (error instanceof RequestTooLargeError) {
       return jsonResponse({ error: "Request is too large." }, 413);
     }
-    body = JSON.parse(raw);
-  } catch {
     return jsonResponse({ error: "A valid JSON request is required." }, 400);
   }
 
