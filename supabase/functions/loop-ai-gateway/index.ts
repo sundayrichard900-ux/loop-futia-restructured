@@ -81,8 +81,10 @@ function createAdminClient() {
   });
 }
 
+type AdminClient = NonNullable<ReturnType<typeof createAdminClient>>;
+
 async function finishUsage(
-  admin: ReturnType<typeof createAdminClient> & {},
+  admin: AdminClient,
   usageEventId: string,
   outcome: UsageOutcome,
   startedAt: number,
