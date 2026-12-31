@@ -1672,7 +1672,7 @@ export default function HomeScreen() {
 
           <Modal visible={showSettings} transparent animationType="slide" onRequestClose={() => setShowSettings(false)}>
             <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}>
-              <View style={{ backgroundColor: c.surface, padding: 22, borderTopLeftRadius: 22, borderTopRightRadius: 22 }}>
+              <ScrollView showsVerticalScrollIndicator={false} style={{ backgroundColor: c.surface, maxHeight: '90%', borderTopLeftRadius: 22, borderTopRightRadius: 22 }} contentContainerStyle={{ padding: 22 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                   <Text style={{ color: c.text, fontSize: 18, fontWeight: '800' }}>Settings</Text>
                   <Pressable
@@ -1811,7 +1811,7 @@ export default function HomeScreen() {
                     {signingOut ? 'Signing out…' : 'Sign out'}
                   </Text>
                 </Pressable>
-              </View>
+              </ScrollView>
             </View>
           </Modal>
 
