@@ -10,7 +10,7 @@ revoke select,insert,update,delete on public.poll_votes from authenticated;
 create or replace function public.get_poll_results(p_post_ids uuid[])
 returns table(
   post_id uuid, question text, ends_at timestamptz,
-  option_id uuid, option_label text, position smallint,
+  option_id uuid, option_label text, option_position smallint,
   vote_count bigint, viewer_option_id uuid
 )
 language sql stable security definer
