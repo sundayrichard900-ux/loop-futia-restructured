@@ -27,11 +27,13 @@ import { Avatar } from '@/components/Avatar';
 import { NewChatModal } from '@/components/NewChatModal';
 import { CommunityCreateModal } from '@/components/CommunityCreateModal';
 import { CommunityRequestsModal } from '@/components/CommunityRequestsModal';
+import { InterestOnboardingModal } from '@/components/InterestOnboardingModal';
 import { createClientMessageId, loadConversations, loadMessages, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
 import { loadCommunities, joinCommunity, createCommunityInvite, redeemCommunityInvite, type Community } from '../../lib/communities';
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages } from '../../lib/offline-cache';
 import { loadNotifications, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification } from '../../lib/notifications';
 import { uploadProfileAvatar, uploadPostImage, uploadPostAudio, uploadVoiceNote } from '../../lib/media';
+import { loadUserInterests } from '../../lib/onboarding';
 import { VoiceMessagePlayer } from '@/components/VoiceMessagePlayer';
 import { loadPolls, voteOnPoll, type PostPoll } from '../../lib/polls';
 import { loadSavedPostIds, savePost, repostPost, reportContent, setBlocked, setMuted } from '../../lib/safety';
@@ -193,6 +195,7 @@ export default function HomeScreen() {
   const [notifications, setNotifications] = useState<LoopNotification[]>([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationsError, setNotificationsError] = useState('');
+  const [interestOnboardingOpen, setInterestOnboardingOpen] = useState(false);
   const typingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [profileTab, setProfileTab] = useState('Posts');
   const [showSettings, setShowSettings] = useState(false);
@@ -453,6 +456,16 @@ export default function HomeScreen() {
       Alert.alert('Vote not saved', error instanceof Error ? error.message : 'Please try again.');
     } finally { setPollVoting(current => ({ ...current, [postId]: false })); }
   };
+
+  useEffect(() => {
+    const userId = session?.user.id;
+    if (!userId || profileStatus !== 'populated') return;
+    let active = true;
+    loadUserInterests(userId).then(interests => {
+      if (active && interests.length === 0) setInterestOnboardingOpen(true);
+    }).catch(error => console.warn('Interest onboarding check failed:', error));
+    return () => { active = false; };
+  }, [session?.user.id, profileStatus]);
 
   const chooseAccentTheme = async (value: AccentTheme) => {
     try {
@@ -2276,6 +2289,12 @@ export default function HomeScreen() {
             </KeyboardAvoidingView>
           </Modal>}
 
+          <InterestOnboardingModal
+            visible={interestOnboardingOpen}
+            userId={session?.user.id ?? ''}
+            colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primaryAction: c.primaryAction, primaryTint: c.primaryTint }}
+            onComplete={() => setInterestOnboardingOpen(false)}
+          />
           <NewChatModal
             visible={newChatOpen}
             userId={session?.user.id ?? ''}
