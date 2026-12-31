@@ -47,8 +47,9 @@ export async function createVoicePlaybackUrl(path: string) {
   return data.signedUrl;
 }
 
-export async function uploadPostImage(uri: string) {
-  return uploadUri(uri, 'loop-post-media', 'image/jpeg');
+export async function uploadPostImage(uri: string, aspectRatio?: number) {
+  const uploaded = await uploadUri(uri, 'loop-post-media', 'image/jpeg');
+  return { ...uploaded, ...(aspectRatio && Number.isFinite(aspectRatio) ? { aspectRatio } : {}) };
 }
 export async function uploadPostAudio(uri: string, mimeType = 'audio/m4a') {
   return uploadUri(uri, 'loop-post-audio', mimeType);
