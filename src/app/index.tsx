@@ -146,6 +146,16 @@ export default function HomeScreen() {
   const [deleteAccountConfirmation, setDeleteAccountConfirmation] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteAccountError, setDeleteAccountError] = useState('');
+  const [privacyPreferencesOpen, setPrivacyPreferencesOpen] = useState(false);
+  const [privacyPreferencesLoading, setPrivacyPreferencesLoading] = useState(false);
+  const [privacyPreferencesSaving, setPrivacyPreferencesSaving] = useState(false);
+  const [privacyPreferencesError, setPrivacyPreferencesError] = useState('');
+  const [privacyPreferencesSaved, setPrivacyPreferencesSaved] = useState(false);
+  const [privacyPreferences, setPrivacyPreferences] = useState({
+    analytics_enabled: false,
+    personalization_enabled: false,
+    marketing_enabled: false,
+  });
 
   const { session, loading: authLoading, signOut } = useAuth();
   const [profile, setProfile] = useState<ProfileRecord | null>(null);
@@ -222,6 +232,55 @@ export default function HomeScreen() {
       setDeleteAccountError(error instanceof Error ? error.message : 'Account deletion failed. Please contact privacy support.');
     } finally {
       setDeletingAccount(false);
+    }
+  };
+
+  const openPrivacyPreferences = async () => {
+    setPrivacyPreferencesOpen(true);
+    setPrivacyPreferencesLoading(true);
+    setPrivacyPreferencesError('');
+    setPrivacyPreferencesSaved(false);
+
+    try {
+      if (!session?.user?.id) throw new Error('Sign in again to manage your privacy preferences.');
+      const { data, error } = await supabase
+        .from('user_privacy_preferences')
+        .select('analytics_enabled, personalization_enabled, marketing_enabled')
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+
+      if (error) throw error;
+      setPrivacyPreferences(data ?? {
+        analytics_enabled: false,
+        personalization_enabled: false,
+        marketing_enabled: false,
+      });
+    } catch (error) {
+      setPrivacyPreferencesError(error instanceof Error ? error.message : 'Privacy preferences could not be loaded.');
+    } finally {
+      setPrivacyPreferencesLoading(false);
+    }
+  };
+
+  const savePrivacyPreferences = async () => {
+    if (!session?.user?.id || privacyPreferencesSaving) return;
+    setPrivacyPreferencesSaving(true);
+    setPrivacyPreferencesError('');
+    setPrivacyPreferencesSaved(false);
+
+    try {
+      const { error } = await supabase.rpc('save_my_privacy_preferences', {
+        p_analytics_enabled: privacyPreferences.analytics_enabled,
+        p_personalization_enabled: privacyPreferences.personalization_enabled,
+        p_marketing_enabled: privacyPreferences.marketing_enabled,
+        p_policy_version: '2026-12-31',
+      });
+      if (error) throw error;
+      setPrivacyPreferencesSaved(true);
+    } catch (error) {
+      setPrivacyPreferencesError(error instanceof Error ? error.message : 'Privacy preferences could not be saved.');
+    } finally {
+      setPrivacyPreferencesSaving(false);
     }
   };
 
@@ -1622,8 +1681,19 @@ export default function HomeScreen() {
                   </Text>
                 </Pressable>
                 <Text style={{ color: c.muted, fontSize: 10, lineHeight: 16, marginTop: 8 }}>
-                  Privacy preferences, data access and account deletion require secure backend integration and will not be shown as active until those services are ready.
+                  Optional privacy preferences are saved to your account. Analytics and personalised recommendations are not active in this preview.
                 </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => { void openPrivacyPreferences(); }}
+                  style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: c.border, marginTop: 8 }}
+                >
+                  <View>
+                    <Text style={{ color: c.text, fontWeight: '700' }}>Privacy & consent preferences</Text>
+                    <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>Manage optional data use</Text>
+                  </View>
+                  <ChevronRight size={17} color={c.muted} />
+                </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {
@@ -1655,6 +1725,87 @@ export default function HomeScreen() {
                     {signingOut ? 'Signing out…' : 'Sign out'}
                   </Text>
                 </Pressable>
+              </View>
+            </View>
+          </Modal>
+
+          <Modal
+            visible={privacyPreferencesOpen}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setPrivacyPreferencesOpen(false)}
+          >
+            <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}>
+              <View style={{ backgroundColor: c.surface, maxHeight: '88%', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 22 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                  <Text style={{ color: c.text, fontSize: 19, fontWeight: '800' }}>Privacy preferences</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Close privacy preferences"
+                    onPress={() => setPrivacyPreferencesOpen(false)}
+                    style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <X size={20} color={c.text} />
+                  </Pressable>
+                </View>
+                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 16 }}>
+                  <Text style={{ color: c.muted, fontSize: 12, lineHeight: 19, marginBottom: 12 }}>
+                    Optional choices are off by default. You can change them at any time. Essential account, security and service processing is not controlled by these switches.
+                  </Text>
+                  {privacyPreferencesLoading ? (
+                    <View accessibilityRole="progressbar" style={{ paddingVertical: 28, alignItems: 'center' }}>
+                      <ActivityIndicator color={c.primary} />
+                      <Text style={{ color: c.muted, fontSize: 12, marginTop: 10 }}>Loading your preferences…</Text>
+                    </View>
+                  ) : (
+                    <>
+                      {([
+                        ['analytics_enabled', 'Product analytics', 'Allow optional usage analytics to help improve LOOP. Analytics collection is not active in this preview.'],
+                        ['personalization_enabled', 'Personalised recommendations', 'Allow your activity to be used to personalise feed recommendations when this feature is introduced.'],
+                        ['marketing_enabled', 'Product updates and offers', 'Allow LOOP to send optional product announcements and promotional messages.'],
+                      ] as const).map(([key, label, description]) => (
+                        <Pressable
+                          key={key}
+                          accessibilityRole="switch"
+                          accessibilityLabel={label}
+                          accessibilityState={{ checked: privacyPreferences[key] }}
+                          onPress={() => {
+                            setPrivacyPreferences(current => ({ ...current, [key]: !current[key] }));
+                            setPrivacyPreferencesSaved(false);
+                            setPrivacyPreferencesError('');
+                          }}
+                          style={{ minHeight: 76, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, borderBottomWidth: 1, borderColor: c.border, paddingVertical: 12 }}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ color: c.text, fontSize: 13, fontWeight: '700' }}>{label}</Text>
+                            <Text style={{ color: c.muted, fontSize: 11, lineHeight: 16, marginTop: 4 }}>{description}</Text>
+                          </View>
+                          <View style={{ width: 46, height: 27, borderRadius: 14, padding: 3, backgroundColor: privacyPreferences[key] ? '#F05A28' : c.border, justifyContent: 'center' }}>
+                            <View style={{ width: 21, height: 21, borderRadius: 11, backgroundColor: '#FFFFFF', alignSelf: privacyPreferences[key] ? 'flex-end' : 'flex-start' }} />
+                          </View>
+                        </Pressable>
+                      ))}
+                    </>
+                  )}
+                  {!!privacyPreferencesError && (
+                    <Text accessibilityRole="alert" style={{ color: '#B42318', fontSize: 12, lineHeight: 18, marginTop: 12 }}>
+                      {privacyPreferencesError}
+                    </Text>
+                  )}
+                  {privacyPreferencesSaved && (
+                    <Text accessibilityRole="alert" style={{ color: c.success, fontSize: 12, fontWeight: '700', marginTop: 12 }}>
+                      Your preferences have been saved.
+                    </Text>
+                  )}
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={privacyPreferencesLoading || privacyPreferencesSaving}
+                    onPress={savePrivacyPreferences}
+                    style={{ minHeight: 50, backgroundColor: '#F05A28', borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 18, opacity: privacyPreferencesLoading || privacyPreferencesSaving ? 0.6 : 1 }}
+                  >
+                    {privacyPreferencesSaving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Save preferences</Text>}
+                  </Pressable>
+                </ScrollView>
               </View>
             </View>
           </Modal>
