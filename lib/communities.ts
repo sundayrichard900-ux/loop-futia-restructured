@@ -99,3 +99,8 @@ export async function loadProfileCommunities(userId: string): Promise<ProfileCom
     return community ? { id: community.id, name: community.name, description: community.description, privacy: community.privacy, category: community.category } : null;
   }).filter((item): item is ProfileCommunity => !!item);
 }
+
+export async function leaveCommunity(communityId: string) {
+  const { error } = await supabase.rpc('leave_community', { p_community_id: communityId });
+  if (error) throw error;
+}
