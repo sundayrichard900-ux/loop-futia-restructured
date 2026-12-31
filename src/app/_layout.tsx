@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from '../../lib/auth';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useColorScheme } from 'react-native';
 import { Colors } from '@/constants/theme';
+import { AppearanceProvider } from '@/contexts/appearance-context';
 
 export default function RootLayout() {
   return (
@@ -28,6 +29,7 @@ function RootNavigator() {
   }
 
   return (
+    <AppearanceProvider userId={session?.user.id ?? null}>
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={!!session} redirectTo={{ name: '(auth)' }}>
         <Stack.Screen name="index" />
@@ -40,6 +42,7 @@ function RootNavigator() {
       <Stack.Screen name="privacy-policy" />
       <Stack.Screen name="terms-of-service" />
     </Stack>
+    </AppearanceProvider>
   );
 }
 
