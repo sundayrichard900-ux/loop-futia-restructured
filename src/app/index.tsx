@@ -21,6 +21,7 @@ import {
   Share2, House, LogOut,
 } from 'lucide-react-native';
 import { Colors } from '@/constants/theme';
+import { PRIVACY_POLICY_VERSION } from '@/constants/legalDocuments';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
@@ -282,7 +283,7 @@ export default function HomeScreen() {
         p_analytics_enabled: privacyPreferences.analytics_enabled,
         p_personalization_enabled: privacyPreferences.personalization_enabled,
         p_marketing_enabled: privacyPreferences.marketing_enabled,
-        p_policy_version: '2026-12-31',
+        p_policy_version: PRIVACY_POLICY_VERSION,
       });
       if (error) throw error;
       setPrivacyPreferencesSaved(true);
