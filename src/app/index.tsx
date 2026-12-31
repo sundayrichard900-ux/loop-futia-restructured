@@ -30,7 +30,7 @@ import { CommunityRequestsModal } from '@/components/CommunityRequestsModal';
 import { InterestOnboardingModal } from '@/components/InterestOnboardingModal';
 import { StoriesStrip } from '@/components/StoriesStrip';
 import { createClientMessageId, loadConversations, loadMessages, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
-import { loadCommunities, joinCommunity, createCommunityInvite, redeemCommunityInvite, type Community } from '../../lib/communities';
+import { loadCommunities, loadProfileCommunities, joinCommunity, createCommunityInvite, redeemCommunityInvite, type Community, type ProfileCommunity } from '../../lib/communities';
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages } from '../../lib/offline-cache';
 import { loadNotifications, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification } from '../../lib/notifications';
 import { uploadProfileAvatar, uploadPostImage, uploadPostAudio, uploadVoiceNote } from '../../lib/media';
@@ -48,6 +48,7 @@ import {
   loadComments,
   loadFeedPage,
   loadProfileStats,
+  loadProfilePosts,
   setFollowing,
   setPostLiked,
   type FeedCursor,
@@ -501,6 +502,10 @@ export default function HomeScreen() {
   const [viewProfile, setViewProfile] = useState<Profile | null>(null);
   const [profileStats, setProfileStats] = useState<ProfileStats | null>(null);
   const [profileStatsLoading, setProfileStatsLoading] = useState(false);
+  const [profilePosts, setProfilePosts] = useState<Post[]>([]);
+  const [profileCommunities, setProfileCommunities] = useState<ProfileCommunity[]>([]);
+  const [profileContentLoading, setProfileContentLoading] = useState(false);
+  const [profileContentError, setProfileContentError] = useState('');
   const [profileStatsError, setProfileStatsError] = useState('');
   const [profileStatsReloadKey, setProfileStatsReloadKey] = useState(0);
   const [followBusy, setFollowBusy] = useState(false);
@@ -734,6 +739,28 @@ export default function HomeScreen() {
       active = false;
     };
   }, [activeTab, displayedProfile?.id, session?.user.id, profileStatsReloadKey]);
+
+  useEffect(() => {
+    if (activeTab !== 'Profile' || !session?.user.id || !displayedProfile?.id) return;
+    let active = true;
+    setProfileContentLoading(true);
+    setProfileContentError('');
+    const load = async () => {
+      try {
+        if (profileTab === 'Communities') {
+          const items = await loadProfileCommunities(displayedProfile.id);
+          if (active) setProfileCommunities(items);
+        } else {
+          const items = await loadProfilePosts(displayedProfile.id, session.user.id, profileTab === 'Media');
+          if (active) setProfilePosts(items);
+        }
+      } catch (error) {
+        if (active) setProfileContentError(error instanceof Error ? error.message : 'Profile content could not be loaded.');
+      } finally { if (active) setProfileContentLoading(false); }
+    };
+    void load();
+    return () => { active = false; };
+  }, [activeTab, displayedProfile?.id, session?.user.id, profileTab]);
 
   useEffect(() => {
     if (selectedPostId === null) return;
@@ -2096,31 +2123,37 @@ export default function HomeScreen() {
                 ))}
               </View>
 
-              {profileTab === 'Posts' ? (
-                <View style={{ paddingVertical: 22 }}>
-                  <Text style={{ color: c.muted, textAlign: 'center', lineHeight: 20 }}>
-                    {profileStats?.posts === 0
-                      ? 'No posts yet.'
-                      : `${pluralizeCount(profileStats?.posts, 'post')} on LOOP.`}
-                  </Text>
-                  {viewingOwnProfile && <Pressable
-                    accessibilityRole="button"
-                    onPress={() => setActiveTab('Create')}
-                    style={{
-                      alignSelf: 'center', marginTop: 15, minHeight: 44,
-                      justifyContent: 'center', paddingHorizontal: 18,
-                      borderRadius: 9, backgroundColor: c.primaryAction,
-                    }}
-                  >
-                    <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Create a post</Text>
-                  </Pressable>}
+              {profileContentError ? <Text style={{ color: '#D94848', paddingVertical: 12 }}>{profileContentError}</Text> : null}
+              {profileContentLoading ? <ActivityIndicator color={c.primary} style={{ marginTop: 22 }} /> : null}
+              {profileTab === 'Posts' || profileTab === 'Media' ? (
+                <View style={{ paddingTop: 10 }}>
+                  {profilePosts.map(post => (
+                    <Pressable key={String(post.id)} onPress={() => setSelectedPostId(post.id)} style={{ paddingVertical: 15, borderBottomWidth: 1, borderColor: c.border }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+                        <Avatar name={post.author} imageUrl={post.profile?.avatar_url} size={34} />
+                        <View style={{ flex: 1 }}><Text style={{ color: c.text, fontSize: 12, fontWeight: '800' }}>{post.author}</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 2 }}>{post.time} · {post.tag}</Text></View>
+                      </View>
+                      <Text numberOfLines={5} style={{ color: c.text, fontSize: 13, lineHeight: 20, marginTop: 10 }}>{post.content}</Text>
+                      {post.media?.filter(item => item.kind === 'image' && item.url).length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 9 }}>
+                        {post.media.filter(item => item.kind === 'image' && item.url).map((item,index) => <Image key={item.path ?? index} source={{ uri: item.url }} style={{ width: 145, height: 110, borderRadius: 9, marginRight: 7 }} resizeMode="cover" />)}
+                      </ScrollView> : null}
+                      <Text style={{ color: c.muted, fontSize: 10, marginTop: 9 }}>{post.likes} likes · {post.commentCount} comments</Text>
+                    </Pressable>
+                  ))}
+                  {!profileContentLoading && profilePosts.length === 0 ? <View style={{ paddingVertical: 28 }}>
+                    <Text style={{ color: c.muted, textAlign: 'center' }}>{profileTab === 'Media' ? 'No media posts yet.' : 'No posts yet.'}</Text>
+                    {viewingOwnProfile ? <Pressable onPress={() => setActiveTab('Create')} style={{ alignSelf: 'center', marginTop: 14, padding: 12, backgroundColor: c.primaryAction, borderRadius: 9 }}><Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Create a post</Text></Pressable> : null}
+                  </View> : null}
                 </View>
               ) : (
-                <Text style={{ color: c.muted, paddingVertical: 22, textAlign: 'center' }}>
-                  {profileTab === 'Media'
-                    ? 'Media uploads and profile media are not connected yet.'
-                    : 'Community membership data is not connected yet.'}
-                </Text>
+                <View style={{ paddingTop: 8 }}>
+                  {profileCommunities.map(item => <View key={item.id} style={{ paddingVertical: 13, borderBottomWidth: 1, borderColor: c.border }}>
+                    <Text style={{ color: c.text, fontSize: 13, fontWeight: '800' }}>{item.name}</Text>
+                    <Text style={{ color: c.muted, fontSize: 11, marginTop: 4 }}>{item.category} · {item.privacy === 'open' ? 'Open community' : 'Private community'}</Text>
+                    {item.description ? <Text style={{ color: c.muted, fontSize: 12, marginTop: 5 }}>{item.description}</Text> : null}
+                  </View>)}
+                  {!profileContentLoading && profileCommunities.length === 0 ? <Text style={{ color: c.muted, paddingVertical: 26, textAlign: 'center' }}>No public community memberships to show.</Text> : null}
+                </View>
               )}
             </>
           )}
@@ -2187,7 +2220,7 @@ export default function HomeScreen() {
                   }}
                 />
                 <Text style={{ color: c.muted, fontSize: 11, marginTop: 8, lineHeight: 17 }}>
-                  Text posts are supported. Image, voice and poll attachments are drafts only and cannot be published yet.
+                  Your bio, role and profile photo are visible on your public profile. Keep personal contact details private.
                 </Text>
 
                 <Text style={{ color: c.muted, fontSize: 12, marginBottom: 7 }}>Username</Text>
