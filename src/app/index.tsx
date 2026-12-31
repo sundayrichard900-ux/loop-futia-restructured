@@ -28,8 +28,7 @@ type ProfileRecord = {
   id: string;
   username: string;
   display_name: string;
-  department: string | null;
-  avatar_url: string | null;
+    avatar_url: string | null;
 };
 
 type ProfileStatus = 'loading' | 'empty' | 'error' | 'offline' | 'populated';
@@ -48,7 +47,7 @@ type Post = {
   id: number;
   author: string;
   handle: string;
-  department: string;
+  subtitle: string;
   time: string;
   content: string;
   likes: number;
@@ -68,9 +67,9 @@ const initialPosts: Post[] = [
     id: 1,
     author: 'Adaeze Okafor',
     handle: '@ada_cs',
-    department: '200L CS',
+    subtitle: 'Technology & learning',
     time: '14m',
-    content: 'Abeg who has a working extension box around the main library right now? Life is hard 😭',
+    content: 'What is one small tool or habit that has made your workday easier lately?',
     likes: 42,
     liked: false,
     tag: 'HELP',
@@ -81,9 +80,9 @@ const initialPosts: Post[] = [
     id: 2,
     author: 'Tobi Adeyemi',
     handle: '@tobi_ee',
-    department: '300L Elect/Elect',
+    subtitle: 'Projects & events',
     time: '1h',
-    content: "Small tech meetup & pitch feedback behind engineering block by 4pm today. Pull up if you're free!",
+    content: "I am organising a small online tech meetup and would love feedback on early product ideas.",
     likes: 28,
     liked: false,
     tag: 'EVENT',
@@ -94,9 +93,9 @@ const initialPosts: Post[] = [
     id: 3,
     author: 'Chidi Nwosu',
     handle: '@chidi_j',
-    department: '200L',
+    subtitle: 'Sports & conversation',
     time: '3h',
-    content: "Chelsea vs Arsenal watch-along tonight — where's the best spot on campus?",
+    content: "Chelsea vs Arsenal tonight. Who are you backing, and why?",
     likes: 36,
     liked: false,
     tag: 'GIST',
@@ -159,7 +158,7 @@ export default function HomeScreen() {
   const [joinedCommunities, setJoinedCommunities] = useState<Record<string, boolean>>({});
 
   const [composerReturnTab, setComposerReturnTab] = useState('Home');
-  const [audience, setAudience] = useState('Campus');
+  const [audience, setAudience] = useState('Everyone');
   const [audienceOpen, setAudienceOpen] = useState(false);
   const [postCategory, setPostCategory] = useState('Gist');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -190,9 +189,6 @@ export default function HomeScreen() {
   const [editUsername, setEditUsername] = useState('');
   const [profileSaving, setProfileSaving] = useState(false);
 
-  // Verification is intentionally unavailable until a real server flow exists.
-  const isStudentVerified = false;
-
   useEffect(() => {
     let active = true;
 
@@ -214,7 +210,7 @@ export default function HomeScreen() {
         const [profileResult, postsResult] = await Promise.all([
           supabase
             .from('profiles')
-            .select('id, username, display_name, department, avatar_url')
+            .select('id, username, display_name, avatar_url')
             .eq('id', session.user.id)
             .maybeSingle(),
           supabase
@@ -287,7 +283,7 @@ export default function HomeScreen() {
 
       const refreshed = await supabase
         .from('profiles')
-        .select('id, username, display_name, department, avatar_url')
+        .select('id, username, display_name, avatar_url')
         .eq('id', session.user.id)
         .single();
 
@@ -304,19 +300,12 @@ export default function HomeScreen() {
     }
   };
 
-  const showVerificationUnavailable = () => {
-    Alert.alert(
-      'Verification unavailable',
-      'FUTIA student email and OTP verification have not been connected yet. Your account remains unverified.'
-    );
-  };
-
   const c = themes[mode];
 
   const shareAsText = async () => {
     if (!sharePost) return;
     await Share.share({
-      message: `${sharePost.content}\n\n— ${sharePost.author} · ${sharePost.department}\n\nLOOP — Stay in the loop.\nJoin the student community for FUTIA.`,
+      message: `${sharePost.content}\n\n— ${sharePost.author} · ${sharePost.subtitle}\n\nLOOP — Stay in the loop.`,
       title: 'Share from LOOP',
     });
     setSharePost(null);
@@ -412,7 +401,7 @@ export default function HomeScreen() {
 
   const openComposer = () => {
     setComposerReturnTab(activeTab);
-    setAudience('Campus');
+    setAudience('Everyone');
     setActiveTab('Create');
   };
 
@@ -470,14 +459,6 @@ export default function HomeScreen() {
   };
 
   const publishPost = () => {
-    if (!isStudentVerified) {
-      Alert.alert(
-        'Student verification required',
-        'You can browse and edit your profile, but publishing is restricted until FUTIA student verification is available and complete.'
-      );
-      return;
-    }
-
     const content = draft.trim();
     const validPoll = pollOpen && pollQuestion.trim() &&
       pollOptionOne.trim() && pollOptionTwo.trim();
@@ -489,7 +470,7 @@ export default function HomeScreen() {
       id: Date.now(),
       author: 'You',
       handle: '@you',
-      department: 'FUTIA student',
+      subtitle: 'LOOP member',
       time: 'Just now',
       content,
       likes: 0,
@@ -515,7 +496,7 @@ export default function HomeScreen() {
     setPollQuestion('');
     setPollOptionOne('');
     setPollOptionTwo('');
-    setAudience('Campus');
+    setAudience('Everyone');
     setActiveTab('Home');
     setToast('Posted!');
     setTimeout(() => setToast(''), 2200);
@@ -564,14 +545,14 @@ export default function HomeScreen() {
 
   const filteredPosts = activeFilter === 'For you'
     ? posts
-    : activeFilter === 'Campus'
-      ? posts.filter(post => post.tag !== 'GIST')
+    : activeFilter === 'Latest'
+      ? posts
       : activeFilter === 'Gist'
         ? posts.filter(post => post.tag === 'GIST')
         : [];
 
   const visiblePosts = filteredPosts.filter(post =>
-    !searchQuery.trim() || `${post.author} ${post.handle} ${post.department} ${post.content}`
+    !searchQuery.trim() || `${post.author} ${post.handle} ${post.subtitle} ${post.content}`
       .toLowerCase().includes(searchQuery.trim().toLowerCase())
   );
 
@@ -660,7 +641,7 @@ export default function HomeScreen() {
           <Plus size={17} color="#FFFFFF" />
         </View>
         <Text style={{ color: c.muted, fontSize: 13, flex: 1 }}>
-          What's happening at FUTIA?
+          What's happening?
         </Text>
         <ImagePlus size={19} color={c.muted} />
       </Pressable>
@@ -672,7 +653,7 @@ export default function HomeScreen() {
         borderColor: c.border,
         marginBottom: 2,
       }}>
-        {['For you', 'Campus', 'Gist', 'Following'].map(filter => (
+        {['For you', 'Latest', 'Gist', 'Following'].map(filter => (
           <Pressable
             key={filter}
             onPress={() => setActiveFilter(filter)}
@@ -732,11 +713,11 @@ export default function HomeScreen() {
                 {post.author}
               </Text>
               <Text style={[s.postMeta, { color: c.muted }]}>
-                {post.handle} · {post.department} · {post.time}
+                {post.handle} · {post.subtitle} · {post.time}
               </Text>
             </View>
 
-            {post.tag !== 'CAMPUS' && (
+            {true && (
               <View style={{
                 paddingHorizontal: 8,
                 paddingVertical: 4,
@@ -899,7 +880,7 @@ export default function HomeScreen() {
         paddingHorizontal: 20,
         paddingVertical: 18,
       }}>
-        Illustrative sample posts and engagement · Not actual student accounts or live activity.
+        Illustrative sample posts and engagement · Not actual user accounts or live activity.
       </Text>
     </>
   );
@@ -994,7 +975,7 @@ export default function HomeScreen() {
           </View>
           <View style={s.authorInfo}>
             <Text style={[s.author, { color: c.text }]}>{selectedPost.author}</Text>
-            <Text style={[s.postMeta, { color: c.muted }]}>{selectedPost.department} · {selectedPost.time}</Text>
+            <Text style={[s.postMeta, { color: c.muted }]}>{selectedPost.subtitle} · {selectedPost.time}</Text>
           </View>
           <View style={[s.tag, { backgroundColor: c.tag }]}>
             <Text style={[s.postTag, { color: c.tagText }]}>{selectedPost.tag}</Text>
@@ -1055,18 +1036,18 @@ export default function HomeScreen() {
 
 
   const communityItems = [
-    { id: 'cyber', name: 'Cyber Security', type: 'Department', members: '300L · FUTIA', description: 'Course discussions, lab updates and security projects.' },
-    { id: 'software', name: 'Software Engineering', type: 'Department', members: 'Department community', description: 'Build projects, share resources and find teammates.' },
-    { id: 'sug', name: 'FUTIA Student Union', type: 'Campus', members: 'Campus community', description: 'Student announcements, representation and campus issues.' },
-    { id: 'tech', name: 'FUTIA Developers', type: 'Interest', members: 'Student group', description: 'Programming, product ideas and peer learning.' },
-    { id: 'football', name: 'Campus Football', type: 'Interest', members: 'Student group', description: 'Fixtures, teams and campus sports conversations.' },
-    { id: 'business', name: 'Student Entrepreneurs', type: 'Interest', members: 'Student group', description: 'Ideas, opportunities and student-led businesses.' },
+    { id: 'cyber', name: 'Cyber Security', type: 'Interest', members: 'Open community', description: 'Security research, practical learning and industry discussions.' },
+    { id: 'software', name: 'Software Builders', type: 'Interest', members: 'Open community', description: 'Build projects, share resources and find collaborators.' },
+    { id: 'creative', name: 'Creative Circle', type: 'Interest', members: 'Open community', description: 'Design, photography, writing and creative projects.' },
+    { id: 'tech', name: 'Tech & Startups', type: 'Interest', members: 'Open community', description: 'Programming, product ideas and building businesses.' },
+    { id: 'football', name: 'Football', type: 'Interest', members: 'Open community', description: 'Fixtures, teams and football conversations from everywhere.' },
+    { id: 'business', name: 'Entrepreneurs & Founders', type: 'Interest', members: 'Open community', description: 'Ideas, opportunities and business-building conversations.' },
   ];
 
   const chatItems = [
-    { id: 'ada', name: 'Ada Eze', detail: 'Cyber Security · 300L', preview: 'Are you joining the study group?', time: '2m' },
-    { id: 'daniel', name: 'Daniel', detail: 'Software Engineering', preview: 'I shared the project notes.', time: '18m' },
-    { id: 'devs', name: 'FUTIA Devs Squad', detail: 'Group · 8 members', preview: 'Mira: Anyone free to review this?', time: '1h' },
+    { id: 'ada', name: 'Ada Eze', detail: 'Cyber Security', preview: 'Are you joining the study group?', time: '2m' },
+    { id: 'daniel', name: 'Daniel', detail: 'Software developer', preview: 'I shared the project notes.', time: '18m' },
+    { id: 'devs', name: 'Builders Circle', detail: 'Group · 8 members', preview: 'Mira: Anyone free to review this?', time: '1h' },
   ];
 
   const sendChatMessage = () => {
@@ -1093,7 +1074,7 @@ export default function HomeScreen() {
         <View style={{ paddingTop: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, gap: 10 }}>
             <View>
-              <Text style={[s.eyebrow, { color: '#F05A28' }]}>FUTIA NETWORK</Text>
+              <Text style={[s.eyebrow, { color: '#F05A28' }]}>GLOBAL COMMUNITY</Text>
               <Text style={{ color: c.text, fontSize: 25, fontWeight: '800', marginTop: 5 }}>Communities</Text>
             </View>
             <Pressable onPress={() => setCommunityFilter('Interest')} style={{ backgroundColor: '#F05A28', paddingHorizontal: 13, paddingVertical: 11, borderRadius: 9, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -1113,7 +1094,7 @@ export default function HomeScreen() {
             style={{ marginHorizontal: -16, maxHeight: 44, marginBottom: 0 }}
             contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
           >
-            {['All', 'Department', 'Campus', 'Interest'].map(item => (
+            {['All', 'Interest'].map(item => (
               <Pressable key={item} onPress={() => setCommunityFilter(item)} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: communityFilter === item ? '#F05A28' : c.surfaceAlt }}>
                 <Text style={{ color: communityFilter === item ? '#FFFFFF' : c.muted, fontWeight: '700', fontSize: 12 }}>{item}</Text>
               </Pressable>
@@ -1131,16 +1112,7 @@ export default function HomeScreen() {
                 <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>{item.type} · {item.members}</Text>
                 <Text style={{ color: c.muted, fontSize: 12, marginTop: 5, lineHeight: 17 }}>{item.description}</Text>
               </View>
-              <Pressable onPress={() => {
-                  if (!isStudentVerified) {
-                    Alert.alert(
-                      'Student verification required',
-                      'Joining communities is restricted until FUTIA student verification is complete.'
-                    );
-                    return;
-                  }
-                  setJoinedCommunities(current => ({ ...current, [item.id]: !current[item.id] }));
-                }} style={{ flexShrink: 0, borderWidth: 1, borderColor: joinedCommunities[item.id] ? '#F05A28' : c.border, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8 }}>
+              <Pressable onPress={() => setJoinedCommunities(current => ({ ...current, [item.id]: !current[item.id] }))} style={{ flexShrink: 0, borderWidth: 1, borderColor: joinedCommunities[item.id] ? '#F05A28' : c.border, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8 }}>
                 <Text style={{ color: joinedCommunities[item.id] ? '#F05A28' : c.text, fontSize: 11, fontWeight: '700' }}>{joinedCommunities[item.id] ? 'Joined' : 'Join'}</Text>
               </Pressable>
             </View>
@@ -1219,13 +1191,13 @@ export default function HomeScreen() {
               <ChevronRight size={16} color={c.muted} />
             </Pressable>
           ))}
-          <Text style={{ color: c.muted, fontSize: 10, marginTop: 20, lineHeight: 16 }}>Sample conversations are for interface testing. Messages are local only and are not delivered to other students.</Text>
+          <Text style={{ color: c.muted, fontSize: 10, marginTop: 20, lineHeight: 16 }}>Sample conversations are for interface testing. Messages are local only and are not delivered to other members.</Text>
         </View>
       );
     }
 
     if (activeTab === 'Profile') {
-      const unavailable = 'Unavailable until verified';
+      const unavailable = 'Not available in this preview';
 
       return (
         <View style={{ paddingTop: 22, paddingBottom: 24 }}>
@@ -1280,17 +1252,9 @@ export default function HomeScreen() {
                     @{profile.username}
                   </Text>
                 )}
-                {!!profile?.department && (
-                  <Text style={{ color: c.muted, fontSize: 12, marginTop: 4 }}>
-                    {profile.department}
-                  </Text>
-                )}
-
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
                   <ShieldCheck size={15} color="#F05A28" />
-                  <Text style={{ color: c.muted, fontSize: 11 }}>
-                    {isStudentVerified ? 'Verified FUTIA student' : 'Not yet student-verified'}
-                  </Text>
+                  <Text style={{ color: c.muted, fontSize: 11 }}>LOOP member</Text>
                 </View>
 
                 <Pressable
@@ -1307,19 +1271,6 @@ export default function HomeScreen() {
                   </Text>
                 </Pressable>
 
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={showVerificationUnavailable}
-                  style={{
-                    marginTop: 10, minHeight: 44, paddingHorizontal: 20,
-                    justifyContent: 'center', borderRadius: 9,
-                    backgroundColor: '#F05A28',
-                  }}
-                >
-                  <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
-                    Verify FUTIA student status
-                  </Text>
-                </Pressable>
               </View>
 
               <View style={{
@@ -1530,7 +1481,7 @@ export default function HomeScreen() {
                   </Text>
                 </Pressable>
                 <Text style={{ color: c.muted, fontSize: 10, lineHeight: 16, marginTop: 8 }}>
-                  Account verification, privacy and notification settings require backend integration.
+                  Privacy controls and account-management actions will be available here as their secure backend services are implemented.
                 </Text>
               </View>
             </View>
@@ -1547,7 +1498,7 @@ export default function HomeScreen() {
       );
 
       const audienceOptions = [
-        'Campus',
+        'Everyone',
         ...communityItems
           .filter(item => joinedCommunities[item.id])
           .map(item => item.name),
@@ -1646,7 +1597,7 @@ export default function HomeScreen() {
                     }}
                   >
                     <Text style={{ color: '#F8FAFC', fontSize: 13 }}>
-                      {option === 'Campus' ? 'General Campus' : option}
+                      {option === 'Everyone' ? 'Everyone' : option}
                       {audience === option ? '  ✓' : ''}
                     </Text>
                   </Pressable>
@@ -1662,7 +1613,7 @@ export default function HomeScreen() {
             <TextInput
               value={draft}
               onChangeText={setDraft}
-              placeholder="What's happening at FUTIA?"
+              placeholder="What's happening?"
               placeholderTextColor="#64748B"
               multiline
               autoFocus
@@ -1884,7 +1835,7 @@ export default function HomeScreen() {
             accessibilityLabel="Notifications"
             onPress={() => Alert.alert(
               'Notifications',
-              'Notifications are not connected yet. This area will show campus updates when the service is available.'
+              'Notifications are not connected yet. This area will show updates from people and communities you follow when available.'
             )}
             style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
           >
@@ -1924,7 +1875,7 @@ export default function HomeScreen() {
             autoFocus
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search campus conversations"
+            placeholder="Search LOOP conversations"
             placeholderTextColor={c.muted}
             style={[s.searchInput, { color: c.text }]}
             returnKeyType="search"
@@ -2013,7 +1964,7 @@ export default function HomeScreen() {
                       <Text style={s.shareCardLogo}>
                         loop<Text style={{ color: '#E05A2B' }}>.</Text>
                       </Text>
-                      <Text style={s.shareCardCampus}>FUTIA</Text>
+                      <Text style={s.shareCardAudience}>GLOBAL</Text>
                     </View>
 
                     <Text style={s.shareCardContent}>
@@ -2023,13 +1974,13 @@ export default function HomeScreen() {
                     <View style={s.shareCardDivider} />
 
                     <Text style={s.shareCardAuthor}>{sharePost.author}</Text>
-                    <Text style={s.shareCardDepartment}>
-                      {sharePost.department}
+                    <Text style={s.shareCardSubtitle}>
+                      {sharePost.subtitle}
                     </Text>
 
                     <View style={s.shareCardFooter}>
                       <Text style={s.shareCardTagline}>STAY IN THE LOOP.</Text>
-                      <Text style={s.shareCardBrand}>LOOP · FUTIA</Text>
+                      <Text style={s.shareCardBrand}>LOOP · GLOBAL COMMUNITY</Text>
                     </View>
                   </View>
                 </ViewShot>
@@ -2089,7 +2040,7 @@ const s = StyleSheet.create({
     color: '#1B2A4A', fontSize: 29, fontWeight: '900',
     letterSpacing: -1.5,
   },
-  shareCardCampus: {
+  shareCardAudience: {
     color: '#1B2A4A', fontSize: 10, fontWeight: '900',
     letterSpacing: 1.5, backgroundColor: '#ECE9E2',
     paddingHorizontal: 11, paddingVertical: 7, borderRadius: 20,
@@ -2105,7 +2056,7 @@ const s = StyleSheet.create({
   shareCardAuthor: {
     color: '#1B2A4A', fontSize: 13, fontWeight: '900',
   },
-  shareCardDepartment: {
+  shareCardSubtitle: {
     color: '#64748B', fontSize: 11, marginTop: 4,
   },
   shareCardFooter: {
@@ -2145,9 +2096,7 @@ const s = StyleSheet.create({
   searchBar: { marginHorizontal: 20, marginTop: 11, marginBottom: 3, minHeight: 45, borderWidth: 1, borderRadius: 12, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 },
   searchInput: { flex: 1, minHeight: 43, fontSize: 13 },
   searchClose: { width: 30, height: 36, alignItems: 'center', justifyContent: 'center' },
-  campusBadge: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 25 },
   onlineDot: { width: 7, height: 7, borderRadius: 5 },
-  campusText: { fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   themeButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   themeButtonText: { fontSize: 19 },
   scrollContent: { paddingHorizontal: 0, paddingBottom: 110 },
