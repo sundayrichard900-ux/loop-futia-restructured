@@ -409,318 +409,35 @@ create or replace function public.create_community(
 )
 returns uuid language plpgsql security definer
 set search_path = pg_catalog, public, auth
-as $
-declare v_user uuid := auth.uid(); v_id uuid;
+as $$
+declare v_user uuid := auth.uid(); v_id uuid; v_slug text;
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
   if char_length(btrim(coalesce(p_name,''))) not between 2 and 70 then raise exception 'Community name must be 2–70 characters'; end if;
   if p_privacy not in ('open','private') then raise exception 'Invalid privacy setting'; end if;
+  v_slug := trim(both '-' from regexp_replace(lower(btrim(p_name)),'[^a-z0-9]+','-','g')) || '-' || substr(gen_random_uuid()::text,1,8);
   insert into public.communities(slug,name,description,category,privacy,created_by)
-  values(
-    regexp_replace(trim(both '-' from regexp_replace(lower(btrim(p_name)),'[^a-z0-9]+','-','g')),'-
-returns text language plpgsql security definer
-set search_path = pg_catalog, public, auth
-as $$
-declare v_user uuid := auth.uid(); v_privacy text;
-begin
-  if v_user is null then raise exception 'Authentication required'; end if;
-  select privacy into v_privacy from public.communities where id=p_community_id;
-  if v_privacy is null then raise exception 'Community not found'; end if;
-  if v_privacy <> 'open' then raise exception 'This community requires a membership request'; end if;
-  insert into public.community_members(community_id,user_id,role,status,joined_at)
-  values(p_community_id,v_user,'member','active',now())
-  on conflict(community_id,user_id) do update set status='active',joined_at=coalesce(public.community_members.joined_at,now());
-  return 'joined';
-end;
-$$;
-revoke all on function public.join_open_community(uuid) from public, anon;
-grant execute on function public.join_open_community(uuid) to authenticated;
-
-create or replace function public.request_community_membership(p_community_id uuid)
-returns text language plpgsql security definer
-set search_path = pg_catalog, public, auth
-as $$
-declare v_user uuid := auth.uid(); v_privacy text;
-begin
-  if v_user is null then raise exception 'Authentication required'; end if;
-  select privacy into v_privacy from public.communities where id=p_community_id;
-  if v_privacy is null then raise exception 'Community not found'; end if;
-  if v_privacy <> 'private' then raise exception 'Open communities can be joined directly'; end if;
-  insert into public.community_members(community_id,user_id,role,status)
-  values(p_community_id,v_user,'member','pending')
-  on conflict(community_id,user_id) do update set status='pending'
-  where public.community_members.status in ('declined');
-  return 'pending';
-end;
-$$;
-revoke all on function public.request_community_membership(uuid) from public, anon;
-grant execute on function public.request_community_membership(uuid) to authenticated;
-
-create or replace function public.review_community_membership(
-  p_community_id uuid,p_user_id uuid,p_decision text
-)
-returns text language plpgsql security definer
-set search_path = pg_catalog, public, auth, private
-as $$
-begin
-  if auth.uid() is null then raise exception 'Authentication required'; end if;
-  if not private.is_community_moderator(p_community_id) then raise exception 'Moderator permission required'; end if;
-  if p_decision not in ('active','declined','banned') then raise exception 'Invalid membership decision'; end if;
-  update public.community_members
-  set status=p_decision,joined_at=case when p_decision='active' then now() else joined_at end
-  where community_id=p_community_id and user_id=p_user_id and status in ('pending','active');
-  if not found then raise exception 'Pending membership request not found'; end if;
-  return p_decision;
-end;
-$$;
-revoke all on function public.review_community_membership(uuid,uuid,text) from public, anon;
-grant execute on function public.review_community_membership(uuid,uuid,text) to authenticated;
-
--- RLS for all new user-facing tables.
-alter table public.communities enable row level security;
-alter table public.community_members enable row level security;
-alter table public.conversations enable row level security;
-alter table public.conversation_members enable row level security;
-alter table public.messages enable row level security;
-alter table public.message_receipts enable row level security;
-alter table public.typing_states enable row level security;
-alter table public.post_bookmarks enable row level security;
-alter table public.post_reposts enable row level security;
-alter table public.user_blocks enable row level security;
-alter table public.user_mutes enable row level security;
-alter table public.content_reports enable row level security;
-alter table public.notifications enable row level security;
-alter table public.push_tokens enable row level security;
-alter table public.user_interests enable row level security;
-alter table public.stories enable row level security;
-alter table public.story_views enable row level security;
-alter table public.post_polls enable row level security;
-alter table public.poll_options enable row level security;
-alter table public.poll_votes enable row level security;
-alter table public.community_invites enable row level security;
-
-create policy "Communities visible according to privacy" on public.communities
-for select to authenticated using (privacy='open' or private.is_community_member(id) or private.is_community_moderator(id));
-drop policy if exists "Authenticated users can create communities" on public.communities;
-create policy "Community moderators can update communities" on public.communities
-for update to authenticated using (private.is_community_moderator(id)) with check (private.is_community_moderator(id));
-
-create policy "Community membership visible to self or members" on public.community_members
-for select to authenticated using (
-  user_id=(select auth.uid()) or private.is_community_member(community_id) or private.is_community_moderator(community_id)
-);
-create policy "Community owners can update memberships" on public.community_members
-for update to authenticated using (private.is_community_moderator(community_id)) with check (private.is_community_moderator(community_id));
-
-create policy "Members can read conversations" on public.conversations
-for select to authenticated using (private.is_conversation_member(id));
-create policy "Members can read conversation membership" on public.conversation_members
-for select to authenticated using (private.is_conversation_member(conversation_id));
-create policy "Members can update own conversation settings" on public.conversation_members
-for update to authenticated using (user_id=(select auth.uid())) with check (user_id=(select auth.uid()));
-create policy "Members can read messages" on public.messages
-for select to authenticated using (private.is_conversation_member(conversation_id));
-create policy "Send own messages in joined conversations" on public.messages
-for insert to authenticated with check (
-  sender_id=(select auth.uid()) and private.is_conversation_member(conversation_id)
-);
-create policy "Authors can edit own messages" on public.messages
-for update to authenticated using (sender_id=(select auth.uid())) with check (sender_id=(select auth.uid()) and private.is_conversation_member(conversation_id));
-create policy "Conversation members can read receipts" on public.message_receipts
-for select to authenticated using (
-  user_id=(select auth.uid()) or exists (
-    select 1 from public.messages m where m.id=message_id and m.sender_id=(select auth.uid())
-  )
-);
-create policy "Recipients update their receipts" on public.message_receipts
-for update to authenticated using (user_id=(select auth.uid())) with check (user_id=(select auth.uid()));
-create policy "Users manage own typing state" on public.typing_states
-for all to authenticated using (user_id=(select auth.uid()) and private.is_conversation_member(conversation_id))
-with check (user_id=(select auth.uid()) and private.is_conversation_member(conversation_id));
-
-create policy "Users manage own bookmarks" on public.post_bookmarks
-for all to authenticated using (user_id=(select auth.uid())) with check (user_id=(select auth.uid()));
-create policy "Reposts visible to authenticated" on public.post_reposts
-for select to authenticated using (not private.is_blocked(user_id));
-create policy "Users create own reposts" on public.post_reposts
-for insert to authenticated with check (user_id=(select auth.uid()));
-create policy "Users delete own reposts" on public.post_reposts
-for delete to authenticated using (user_id=(select auth.uid()));
-
-create policy "Users manage own blocks" on public.user_blocks
-for all to authenticated using (blocker_id=(select auth.uid())) with check (blocker_id=(select auth.uid()));
-create policy "Users manage own mutes" on public.user_mutes
-for all to authenticated using (muter_id=(select auth.uid())) with check (muter_id=(select auth.uid()));
-create policy "Users submit reports" on public.content_reports
-for insert to authenticated with check (reporter_id=(select auth.uid()));
-create policy "Users read own reports" on public.content_reports
-for select to authenticated using (reporter_id=(select auth.uid()));
-
-create policy "Users read own notifications" on public.notifications
-for select to authenticated using (recipient_id=(select auth.uid()));
-create policy "Users update own notifications" on public.notifications
-for update to authenticated using (recipient_id=(select auth.uid())) with check (recipient_id=(select auth.uid()));
-create policy "Users manage own push tokens" on public.push_tokens
-for all to authenticated using (user_id=(select auth.uid())) with check (user_id=(select auth.uid()));
-create policy "Users manage own interests" on public.user_interests
-for all to authenticated using (user_id=(select auth.uid())) with check (user_id=(select auth.uid()));
-
-create policy "Stories visible to author or followed viewers" on public.stories
-for select to authenticated using (
-  expires_at > now() and (
-    user_id=(select auth.uid()) or exists (
-      select 1 from public.follows f where f.follower_id=(select auth.uid()) and f.following_id=user_id
-    )
-  ) and not private.is_blocked(user_id)
-);
-create policy "Users create own stories" on public.stories
-for insert to authenticated with check (user_id=(select auth.uid()));
-create policy "Users delete own stories" on public.stories
-for delete to authenticated using (user_id=(select auth.uid()));
-create policy "Story viewers can see own views" on public.story_views
-for select to authenticated using (viewer_id=(select auth.uid()) or exists (
-  select 1 from public.stories s where s.id=story_id and s.user_id=(select auth.uid())
-));
-create policy "Users record eligible story views" on public.story_views
-for insert to authenticated with check (viewer_id=(select auth.uid()) and exists (
-  select 1 from public.stories s where s.id=story_id and s.expires_at>now()
-    and not private.is_blocked(s.user_id)
-    and (s.user_id=(select auth.uid()) or exists(select 1 from public.follows f where f.follower_id=(select auth.uid()) and f.following_id=s.user_id))
-));
-
-create policy "Polls visible with parent post" on public.post_polls
-for select to authenticated using (exists(select 1 from public.posts p where p.id=post_id));
-create policy "Post owners create polls" on public.post_polls
-for insert to authenticated with check (exists(select 1 from public.posts p where p.id=post_id and p.user_id=(select auth.uid())));
-create policy "Poll options visible with poll" on public.poll_options
-for select to authenticated using (exists(select 1 from public.post_polls pp where pp.post_id=post_id));
-create policy "Post owners manage poll options" on public.poll_options
-for all to authenticated using (exists(select 1 from public.posts p where p.id=post_id and p.user_id=(select auth.uid())))
-with check (exists(select 1 from public.posts p where p.id=post_id and p.user_id=(select auth.uid())));
-create policy "Poll votes visible to authenticated" on public.poll_votes
-for select to authenticated using (true);
-create policy "Users vote once as themselves" on public.poll_votes
-for insert to authenticated with check (
-  user_id=(select auth.uid()) and exists (
-    select 1 from public.poll_options o join public.post_polls pp on pp.post_id=o.post_id
-    where o.id=option_id and pp.post_id=post_id and (pp.ends_at is null or pp.ends_at>now())
-  )
-);
-create policy "Users remove own poll vote" on public.poll_votes
-for delete to authenticated using (user_id=(select auth.uid()));
-
-create policy "Community moderators manage invites" on public.community_invites
-for all to authenticated using (private.is_community_moderator(community_id))
-with check (created_by=(select auth.uid()) and private.is_community_moderator(community_id));
-
--- Posts respect community privacy and block relationships.
-drop policy if exists "Authenticated users can view posts" on public.posts;
-create policy "Authenticated users can view allowed posts" on public.posts
-for select to authenticated using (
-  not private.is_blocked(user_id)
-  and (
-    community_id is null
-    or exists(select 1 from public.communities c where c.id=community_id and (
-      c.privacy='open' or private.is_community_member(c.id) or private.is_community_moderator(c.id)
-    ))
-  )
-  and (
-    audience='everyone'
-    or user_id=(select auth.uid())
-    or (audience='followers' and exists(
-      select 1 from public.follows f where f.follower_id=(select auth.uid()) and f.following_id=user_id
-    ))
-    or (audience='community' and community_id is not null and private.is_community_member(community_id))
-  )
-);
-
--- Explicit grants complement RLS and keep anonymous access disabled.
-grant select,insert,update,delete on
-  public.communities,public.community_members,public.conversations,public.conversation_members,
-  public.messages,public.message_receipts,public.typing_states,public.post_bookmarks,public.post_reposts,
-  public.user_blocks,public.user_mutes,public.content_reports,public.notifications,public.push_tokens,
-  public.user_interests,public.stories,public.story_views,public.post_polls,public.poll_options,
-  public.poll_votes,public.community_invites to authenticated;
-revoke insert on public.messages from authenticated;
-revoke all on
-  public.communities,public.community_members,public.conversations,public.conversation_members,
-  public.messages,public.message_receipts,public.typing_states,public.post_bookmarks,public.post_reposts,
-  public.user_blocks,public.user_mutes,public.content_reports,public.notifications,public.push_tokens,
-  public.user_interests,public.stories,public.story_views,public.post_polls,public.poll_options,
-  public.poll_votes,public.community_invites from anon;
-
--- Private audio and public post media have separate access models.
-insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
-values
-  ('loop-post-media','loop-post-media',true,15728640,array['image/jpeg','image/png','image/webp']),
-  ('loop-voice','loop-voice',false,26214400,array['audio/m4a','audio/mp4','audio/aac','audio/mpeg','audio/wav'])
-on conflict(id) do nothing;
-
-create policy "Users upload own post media" on storage.objects
-for insert to authenticated with check (
-  bucket_id='loop-post-media' and (storage.foldername(name))[1]=(select auth.uid())::text
-);
-create policy "Users update own post media" on storage.objects
-for update to authenticated using (
-  bucket_id='loop-post-media' and (storage.foldername(name))[1]=(select auth.uid())::text
-) with check (
-  bucket_id='loop-post-media' and (storage.foldername(name))[1]=(select auth.uid())::text
-);
-create policy "Users delete own post media" on storage.objects
-for delete to authenticated using (
-  bucket_id='loop-post-media' and (storage.foldername(name))[1]=(select auth.uid())::text
-);
-create policy "Users upload own voice messages" on storage.objects
-for insert to authenticated with check (
-  bucket_id='loop-voice' and (storage.foldername(name))[1]=(select auth.uid())::text
-  and private.is_conversation_member(((storage.foldername(name))[2])::uuid)
-);
-create policy "Conversation members read voice messages" on storage.objects
-for select to authenticated using (
-  bucket_id='loop-voice' and private.is_conversation_member(((storage.foldername(name))[2])::uuid)
-);
-create policy "Owners delete own voice messages" on storage.objects
-for delete to authenticated using (
-  bucket_id='loop-voice' and (storage.foldername(name))[1]=(select auth.uid())::text
-);
-
--- Enable Postgres Changes for inbox/message/notification subscriptions when publication exists.
-do $$
-begin
-  if exists(select 1 from pg_publication where pubname='supabase_realtime') then
-    if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='messages') then
-      alter publication supabase_realtime add table public.messages;
-    end if;
-    if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='notifications') then
-      alter publication supabase_realtime add table public.notifications;
-    end if;
-    if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='conversation_members') then
-      alter publication supabase_realtime add table public.conversation_members;
-    end if;
-  end if;
-end $$;
-,'','g') || '-' || substr(gen_random_uuid()::text,1,8),
-    btrim(p_name),left(coalesce(p_description,''),500),left(coalesce(nullif(btrim(p_category),''),'General'),40),p_privacy,v_user
-  ) returning id into v_id;
+  values(v_slug,btrim(p_name),left(coalesce(p_description,''),500),left(coalesce(nullif(btrim(p_category),''),'General'),40),p_privacy,v_user)
+  returning id into v_id;
   insert into public.community_members(community_id,user_id,role,status,joined_at)
   values(v_id,v_user,'owner','active',now());
   return v_id;
 end;
-$;
+$$;
 revoke all on function public.create_community(text,text,text,text) from public, anon;
 grant execute on function public.create_community(text,text,text,text) to authenticated;
 
 create or replace function public.leave_community(p_community_id uuid)
 returns void language plpgsql security definer
 set search_path = pg_catalog, public, auth
-as $
+as $$
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   delete from public.community_members
   where community_id=p_community_id and user_id=auth.uid() and role<>'owner';
   if not found then raise exception 'Membership not found or owner cannot leave before transferring ownership'; end if;
 end;
-$;
+$$;
 revoke all on function public.leave_community(uuid) from public, anon;
 grant execute on function public.leave_community(uuid) to authenticated;
 
