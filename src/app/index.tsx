@@ -59,6 +59,10 @@ type ProfileStatus = 'loading' | 'empty' | 'error' | 'offline' | 'populated';
 type Comment = SocialComment;
 type Post = SocialPost;
 
+function pluralizeCount(count: number | null | undefined, singular: string, plural = `${singular}s`) {
+  if (count === null || count === undefined) return '—';
+  return `${count} ${count === 1 ? singular : plural}`;
+}
 
 const themes = {
   light: {
@@ -1579,7 +1583,7 @@ export default function HomeScreen() {
                   <Text style={{ color: c.muted, textAlign: 'center', lineHeight: 20 }}>
                     {profileStats?.posts === 0
                       ? 'No posts yet.'
-                      : `${profileStats?.posts ?? '—'} posts on LOOP.`}
+                      : `${pluralizeCount(profileStats?.posts, 'post')} on LOOP.`}
                   </Text>
                   {viewingOwnProfile && <Pressable
                     accessibilityRole="button"
