@@ -40,15 +40,15 @@ When account registration and sign-in are enabled, the authentication provider m
 
 The current project uses Supabase Auth and persists authentication sessions through the app's configured local storage. The exact registration fields and authentication options must be confirmed before launch.
 
-### 3.2 Profile information
+### 3.2 Profile and account preferences
 
 The current profile integration reads or writes these profile fields:
 
 - Account identifier;
 - Username;
 - Display name;
-- Department, where supplied; and
-- Profile image/avatar URL, where supplied.
+- Profile image/avatar URL, where supplied; and
+- The user's selected appearance mode (light, dark or system), stored as an account preference.
 
 Additional profile fields will be described here before they are collected.
 
@@ -99,7 +99,7 @@ Depending on the feature and applicable law, we may use personal data to:
 
 We will identify an appropriate lawful basis for each processing purpose. Depending on the circumstances, this may include performing a contract with the user, complying with a legal obligation, pursuing a legitimate interest that does not override the person's rights, protecting vital interests, or obtaining consent. Consent will not be used as a blanket substitute for identifying the correct lawful basis.
 
-The current development signup flow separately records acceptance of the versioned Terms of Service, acknowledgement of the Privacy Policy and a minimum-age declaration. Optional analytics, personalisation and marketing choices are separate and default to off. The current Settings screen lets an authenticated user review and change those optional preferences; changes are recorded with the policy version and timestamp. Analytics and personalised recommendation processing are not active in this preview, and marketing delivery is not configured.
+The current development signup flow separately records acceptance of the versioned Terms of Service, acknowledgement of the Privacy Policy and a minimum-age declaration. Optional analytics, personalisation and marketing choices are separate and default to off. The current Settings screen lets an authenticated user review and change those optional preferences; changes are recorded with the policy version and timestamp. Users can also choose light, dark or system appearance; this preference is stored against their account and restored across sessions. Analytics and personalised recommendation processing are not active in this preview, and marketing delivery is not configured.
 
 ## 5. Recommendations, AI and automated systems
 
