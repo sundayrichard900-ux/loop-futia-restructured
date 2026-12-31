@@ -352,10 +352,10 @@ export default function HomeScreen() {
         });
         const merged = [...messages, ...pending.filter(item => !messages.some(message => message.clientMessageId === item.clientMessageId))];
         if (active) setChatMessages(current => ({ ...current, [selectedChat]: merged }));
-        void cacheValue('messages:' + selectedChat, merged).catch(() => undefined);
+        void cacheValue('messages:' + session.user.id + ':' + selectedChat, merged).catch(() => undefined);
       })
       .catch(async error => {
-        const cached = await readCachedValue<ChatMessage[]>('messages:' + selectedChat).catch(() => null);
+        const cached = await readCachedValue<ChatMessage[]>('messages:' + session.user.id + ':' + selectedChat).catch(() => null);
         if (active && cached) setChatMessages(current => ({ ...current, [selectedChat]: cached }));
         if (active) setChatError(cached ? 'Showing saved messages. Reconnect to sync.' : error instanceof Error ? error.message : 'Messages could not be loaded.');
       });
@@ -1753,7 +1753,7 @@ export default function HomeScreen() {
           const nextMessages = found
             ? existing.map(message => message.clientMessageId === item.client_message_id ? sent : message)
             : [...existing,sent];
-          void cacheValue('messages:' + item.conversation_id,nextMessages).catch(() => undefined);
+          void cacheValue('messages:' + session.user.id + ':' + item.conversation_id,nextMessages).catch(() => undefined);
           return { ...current, [item.conversation_id]: nextMessages };
         });
       } catch (error) {
@@ -1807,7 +1807,7 @@ export default function HomeScreen() {
       const sent = await sendChatMessageApi({ conversationId: selectedChat, body: '', type, media, clientMessageId });
       setChatMessages(current => {
         const next = { ...current, [selectedChat]: (current[selectedChat] ?? []).map(message => message.clientMessageId === clientMessageId ? sent : message) };
-        void cacheValue('messages:' + selectedChat, next[selectedChat]).catch(() => undefined);
+        void cacheValue('messages:' + session.user.id + ':' + selectedChat, next[selectedChat]).catch(() => undefined);
         return next;
       });
       setChatItems(await loadConversations(session.user.id));
@@ -1816,7 +1816,7 @@ export default function HomeScreen() {
       await updateQueuedMessageFailure(clientMessageId, error instanceof Error ? error.message : 'Attachment send failed');
       setChatMessages(current => {
         const next = { ...current, [selectedChat]: (current[selectedChat] ?? []).map(message => message.clientMessageId === clientMessageId ? { ...message, status: 'failed' as const } : message) };
-        void cacheValue('messages:' + selectedChat, next[selectedChat]).catch(() => undefined);
+        void cacheValue('messages:' + session.user.id + ':' + selectedChat, next[selectedChat]).catch(() => undefined);
         return next;
       });
       setChatError('Attachment not sent. It is saved on this device; tap Retry when online.');
@@ -1899,7 +1899,7 @@ export default function HomeScreen() {
       });
       setChatMessages(current => {
         const next = { ...current, [selectedChat]: (current[selectedChat] ?? []).map(message => message.clientMessageId === clientMessageId ? sent : message) };
-        void cacheValue('messages:' + selectedChat, next[selectedChat]).catch(() => undefined);
+        void cacheValue('messages:' + session.user.id + ':' + selectedChat, next[selectedChat]).catch(() => undefined);
         return next;
       });
       setChatError('');
@@ -1912,7 +1912,7 @@ export default function HomeScreen() {
       await updateQueuedMessageFailure(clientMessageId, error instanceof Error ? error.message : 'Send failed');
       setChatMessages(current => {
         const next = { ...current, [selectedChat]: (current[selectedChat] ?? []).map(message => message.clientMessageId === clientMessageId ? { ...message, status: 'failed' as const } : message) };
-        void cacheValue('messages:' + selectedChat, next[selectedChat]).catch(() => undefined);
+        void cacheValue('messages:' + session.user.id + ':' + selectedChat, next[selectedChat]).catch(() => undefined);
         return next;
       });
       setChatError('Message not sent. It is saved on this device; tap Retry when you are online.');
