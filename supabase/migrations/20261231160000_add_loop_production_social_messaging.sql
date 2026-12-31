@@ -626,7 +626,7 @@ create policy "Users vote once as themselves" on public.poll_votes
 for insert to authenticated with check (
   user_id=(select auth.uid()) and exists (
     select 1 from public.poll_options o join public.post_polls pp on pp.post_id=o.post_id
-    where o.id=option_id and pp.post_id=post_id and (pp.ends_at is null or pp.ends_at>now())
+    where o.id=poll_votes.option_id and pp.post_id=poll_votes.post_id and (pp.ends_at is null or pp.ends_at>now())
   )
 );
 create policy "Users remove own poll vote" on public.poll_votes
