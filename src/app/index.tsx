@@ -202,6 +202,7 @@ export default function HomeScreen() {
   const [notificationsError, setNotificationsError] = useState('');
   const [interestOnboardingOpen, setInterestOnboardingOpen] = useState(false);
   const typingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTypingUpdate = useRef(0);
   const [profileTab, setProfileTab] = useState('Posts');
   const [showSettings, setShowSettings] = useState(false);
   const [dataSaver, setDataSaver] = useState(false);
@@ -330,18 +331,7 @@ export default function HomeScreen() {
     setChatWaveform(current => [...current.slice(-35), normalized]);
   }, [recorderState.isRecording, recorderState.metering]);
 
-  useEffect(() => {
-    if (!selectedChat || !session?.user.id || activeTab !== 'Chats') return;
-    if (typingTimeout.current) clearTimeout(typingTimeout.current);
-    if (!chatDraft.trim()) {
-      void setTypingState(selectedChat, session.user.id, false).catch(() => undefined);
-      return;
-    }
-    typingTimeout.current = setTimeout(() => {
-      void setTypingState(selectedChat, session.user.id, true).catch(() => undefined);
-    }, 350);
-    return () => { if (typingTimeout.current) clearTimeout(typingTimeout.current); };
-  }, [chatDraft, selectedChat, session?.user.id, activeTab]);
+
 
   useEffect(() => {
     if (!session?.user.id) return;
@@ -1642,6 +1632,25 @@ export default function HomeScreen() {
   ) : null;
 
 
+  const handleChatDraftChange = (value: string) => {
+    setChatDraft(value);
+    if (!selectedChat || !session?.user.id) return;
+    if (typingTimeout.current) clearTimeout(typingTimeout.current);
+    if (!value.trim()) {
+      lastTypingUpdate.current = 0;
+      void setTypingState(selectedChat, session.user.id, false).catch(() => undefined);
+      return;
+    }
+    if (Date.now() - lastTypingUpdate.current > 2500) {
+      lastTypingUpdate.current = Date.now();
+      void setTypingState(selectedChat, session.user.id, true).catch(() => undefined);
+    }
+    typingTimeout.current = setTimeout(() => {
+      lastTypingUpdate.current = 0;
+      void setTypingState(selectedChat, session.user.id, false).catch(() => undefined);
+    }, 5000);
+  };
+
   const sendChatAttachment = async (type: 'image' | 'audio', media: ChatMessage['media']) => {
     if (!selectedChat || !session?.user.id) return;
     const clientMessageId = createClientMessageId();
@@ -1739,7 +1748,7 @@ export default function HomeScreen() {
       }
       return { ...current, [selectedChat]: [...existing, optimistic] };
     });
-    if (!retryMessage) { setChatDraft(''); setChatReplyTo(null); }
+    if (!retryMessage) { setChatDraft(''); setChatReplyTo(null); lastTypingUpdate.current = 0; if (typingTimeout.current) clearTimeout(typingTimeout.current); void setTypingState(selectedChat, session.user.id, false).catch(() => undefined); }
     setChatSending(true);
     try {
       const sent = await sendChatMessageApi({
@@ -1780,12 +1789,20 @@ export default function HomeScreen() {
         if (communityBusyIds[item.id] || !session?.user.id) return;
         setCommunityBusyIds(current => ({ ...current, [item.id]: true }));
         setCommunityError('');
+        const previous = item.membership;
+        const predicted = item.privacy === 'open' ? 'active' : 'pending';
+        setCommunityItems(current => current.map(community => community.id === item.id
+          ? { ...community, membership: predicted, memberCount: predicted === 'active' ? community.memberCount + 1 : community.memberCount }
+          : community));
         try {
           const result = await joinCommunity(item.id, item.privacy);
           setCommunityItems(current => current.map(community => community.id === item.id
-            ? { ...community, membership: result === 'joined' ? 'active' : 'pending', memberCount: result === 'joined' ? community.memberCount + 1 : community.memberCount }
+            ? { ...community, membership: result === 'joined' ? 'active' : 'pending' }
             : community));
         } catch (error) {
+          setCommunityItems(current => current.map(community => community.id === item.id
+            ? { ...community, membership: previous, memberCount: predicted === 'active' ? Math.max(0, community.memberCount - 1) : community.memberCount }
+            : community));
           setCommunityError(error instanceof Error ? error.message : 'Membership could not be updated.');
         } finally { setCommunityBusyIds(current => ({ ...current, [item.id]: false })); }
       };
@@ -1926,7 +1943,7 @@ export default function HomeScreen() {
                 disabled={chatSending} style={{ width: 38, height: 44, alignItems: 'center', justifyContent: 'center' }}>
                 {chatRecording ? <View style={{ width: 13, height: 13, borderRadius: 3, backgroundColor: '#D94848' }} /> : <Mic size={19} color={c.primary} />}
               </Pressable>
-              <TextInput value={chatDraft} onChangeText={setChatDraft} placeholder={chatRecording ? 'Recording voice note…' : 'Write a message...'} editable={!chatRecording} placeholderTextColor={c.muted} multiline style={{ flex: 1, minHeight: 44, maxHeight: 100, color: c.text, backgroundColor: c.surfaceAlt, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10 }} />
+              <TextInput value={chatDraft} onChangeText={handleChatDraftChange} placeholder={chatRecording ? 'Recording voice note…' : 'Write a message...'} editable={!chatRecording} placeholderTextColor={c.muted} multiline style={{ flex: 1, minHeight: 44, maxHeight: 100, color: c.text, backgroundColor: c.surfaceAlt, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10 }} />
               <Pressable onPress={() => void sendChatMessage()} disabled={!chatDraft.trim() || chatSending || chatRecording} style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primaryAction, opacity: chatDraft.trim() && !chatSending && !chatRecording ? 1 : 0.45 }}>
                 {chatSending ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Send size={18} color="#FFFFFF" />}
               </Pressable>
