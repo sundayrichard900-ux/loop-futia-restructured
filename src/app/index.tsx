@@ -740,7 +740,9 @@ export default function HomeScreen() {
         session.user.id,
         activeFilter === 'Following',
         feedCursor,
-        FEED_PAGE_SIZE
+        FEED_PAGE_SIZE,
+        activeFilter === 'Gist' ? 'Gist' : null,
+        activeFilter === 'For you'
       );
       if (requestId !== feedRequestId.current) return;
       setPosts(current => {
