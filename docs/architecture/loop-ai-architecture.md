@@ -32,6 +32,7 @@ Every automated action must be attributable to a policy, have an audit record, a
 
 - Prioritize a free hosted model/API tier for initial development and launch; do not introduce a paid API dependency as the default.
 - Compare candidates on free-tier quotas, rate limits, quality for moderation/classification, latency from Nigeria and other regions, availability, privacy/retention terms, and commercial-use conditions.
+- Initial evaluation shortlist: Groq (first pilot candidate), Cloudflare Workers AI (alternative), and OpenRouter free variants (development/testing option). This is not a final production-provider selection; verify account-specific quotas, provider terms and model availability before enabling traffic.
 - Keep the provider adapter modular and provider-neutral. Do not hard-wire a provider into the mobile app.
 - Keep provider credentials in server-side secrets only.
 - Design quota enforcement and graceful degradation. Do not assume free tiers are unlimited.
