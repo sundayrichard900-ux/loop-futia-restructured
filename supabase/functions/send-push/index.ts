@@ -73,7 +73,7 @@ Deno.serve(async request => {
 
     const { data: actor } = await admin.from('profiles').select('display_name').eq('id', userResult.user.id).maybeSingle();
     const copy = copyFor(notification.kind, actor?.display_name ?? 'Someone');
-    const data: Record<string, unknown> = { notificationId: notification.id };
+    const data: Record<string, unknown> = { notificationId: notification.id, kind: notification.kind };
     if (notification.entity_type === 'conversation') data.conversationId = notification.entity_id;
     if (notification.entity_type === 'post') data.postId = notification.entity_id;
     if (notification.entity_type === 'community') data.communityId = notification.entity_id;
