@@ -54,3 +54,22 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+
+## Supabase configuration
+
+The app reads its Supabase connection from a local `.env` file. Start with the checked-in template:
+
+```bash
+cp .env.example .env
+```
+
+In the LOOP Supabase project dashboard, open **Project Settings → API Keys** and copy the active **publishable** key into `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. The project URL in the template is the LOOP project URL. A legacy anon key can instead be supplied as `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
+
+Never put a secret or service-role key in this app, in GitHub, or in any `EXPO_PUBLIC_*` variable. The `.env` file is ignored by Git; only the placeholder template is committed.
+
+After changing `.env`, restart Metro so Expo reloads the environment:
+
+```bash
+npx expo start --clear
+```
