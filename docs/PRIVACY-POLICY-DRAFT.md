@@ -2,7 +2,7 @@
 
 > **DRAFT — NOT APPROVED FOR PUBLICATION**
 >
-> This working draft is tailored to the current LOOP FUTIA prototype and the product direction approved by the project owner. It deliberately identifies planned features separately from features visible in the current code. It is not a substitute for review by a qualified privacy lawyer. Do not publish it or collect production users' data under it until every bracketed field is completed, the actual backend and vendors are verified, retention periods are approved, and the described controls are implemented and tested.
+> This working draft is tailored to the current LOOP prototype and the product direction approved by the project owner. It deliberately identifies planned features separately from features visible in the current code. It is not a substitute for review by a qualified privacy lawyer. Do not publish it or collect production users' data under it until every bracketed field is completed, the actual backend and vendors are verified, retention periods are approved, and the described controls are implemented and tested.
 
 **Effective date:** [Insert date]  
 **Last updated:** [Insert date]  
@@ -16,7 +16,7 @@
 
 This Privacy Policy explains how the operator identified above collects, uses, stores, shares and protects personal data when people use LOOP, contact us, or interact with our services.
 
-LOOP is being developed as a global social platform. FUTIA (Federal University of Technology, Ikot Abasi) is an important early community, but access to LOOP generally is not intended to be limited to FUTIA students. FUTIA-specific verification and community permissions are separate from ordinary account access and from LOOP Premium subscriptions.
+LOOP is a global social platform open to everyone who meets the platform's minimum-age requirements. Access is not restricted by school, university, location, student status or membership in any particular institution. Communities are available as social spaces within the wider platform, subject to the applicable community rules. LOOP Premium is a separate optional subscription and does not determine a person's eligibility to use the platform.
 
 This policy applies to the LOOP mobile application, related websites and services that link to it. A separate notice may apply where a feature clearly explains that it has its own data practices.
 
@@ -26,7 +26,7 @@ We aim to collect only data that is reasonably needed, explain why it is used, p
 
 The version of the project reviewed for this draft is a development prototype. It contains Supabase authentication and profile integration, but its feed examples and much of its social interaction experience are still local preview functionality. The reviewed code also includes device photo-library selection, voice recording permission requests and user-initiated sharing.
 
-The following capabilities are product plans, not claims that they are already operating in production: fully server-backed posts and media, messaging, notifications, communities, student verification review, video uploads, AI-powered recommendations and algorithm oversight, Premium payments, data export, and in-app account deletion.
+The following capabilities are product plans, not claims that they are already operating in production: fully server-backed posts and media, messaging, notifications, communities, video uploads, AI-powered recommendations and algorithm oversight, Premium payments, data export, and in-app account deletion.
 
 When a planned feature is introduced, we must update this notice where necessary, configure the relevant privacy and security controls, and provide any required notice or consent before processing personal data through it. A feature must not be activated merely because it appears in a roadmap or interface.
 
@@ -65,32 +65,19 @@ When the corresponding server-backed features are launched, LOOP may process con
 
 Some of these interactions are currently represented by local prototype data and are not yet a live server-backed service. The production implementation must document which content is public, visible to followers, limited to a community, or private. Private messages must not be treated as public posts.
 
-### 3.4 FUTIA student verification information
-
-If a person chooses to request FUTIA student verification, the planned review process may request:
-
-- Full name;
-- Department;
-- Phone number; and
-- A document or image reasonably demonstrating admission or current student status, such as a student identity card, admission letter or fee-clearance evidence.
-
-Verification material is intended to be used only to assess the verification request, prevent impersonation and administer FUTIA-specific permissions. It must be restricted to specifically authorised reviewers, kept separate from public profile content, protected against unnecessary access, and deleted according to a documented verification-retention schedule.
-
-Student verification is not a condition for ordinary global LOOP access. Paying for LOOP Premium must never grant FUTIA verification or student-only permissions. The verification workflow is not yet implemented in the reviewed prototype.
-
-### 3.5 Device, app and diagnostic information
+### 3.4 Device, app and diagnostic information
 
 The app and its infrastructure providers may process limited technical information needed to operate and secure the service, such as app version, device/operating-system information, network identifiers including IP address, timestamps, crash reports, diagnostic events, and security logs. The actual fields depend on the production configuration and providers. We will not claim to collect precise location unless a feature requests it and the user is clearly informed.
 
-### 3.6 Photos, microphone and media
+### 3.5 Photos, microphone and media
 
 The current app code can request access to the device photo library when a user chooses to attach an image, and can request microphone permission when a user chooses to record a voice note. The operating system presents the relevant permission prompt.
 
 The app should access these capabilities only when the user invokes the related feature. Denying permission should not prevent use of unrelated features. The current prototype selects local media and records a local voice note; production upload, storage, processing and deletion practices must be explained before those features are enabled.
 
-### 3.7 Payments and Premium
+### 3.6 Payments and Premium
 
-LOOP Premium is planned as a globally available paid subscription, separate from FUTIA student verification. The reviewed project does not establish a live payment processor or production billing flow. If subscriptions are introduced, the payment provider will generally handle payment-card details. LOOP should receive only the transaction, subscription and entitlement information needed to provide the purchase, manage renewals, prevent fraud and handle support. The provider's identity, data handled, recurring-payment terms and cancellation process must be disclosed before payments launch.
+LOOP Premium is planned as a globally available optional paid subscription. It is separate from ordinary account access and does not provide special eligibility or platform permissions. The reviewed project does not establish a live payment processor or production billing flow. If subscriptions are introduced, the payment provider will generally handle payment-card details. LOOP should receive only the transaction, subscription and entitlement information needed to provide the purchase, manage renewals, prevent fraud and handle support. The provider's identity, data handled, recurring-payment terms and cancellation process must be disclosed before payments launch.
 
 ### 3.8 Support, reports and communications
 
@@ -103,7 +90,6 @@ Depending on the feature and applicable law, we may use personal data to:
 - Create and secure accounts, authenticate users and maintain sessions;
 - Create and display profiles and user-selected content;
 - Operate feeds, search, messaging, communities, notifications and other social features when enabled;
-- Review FUTIA student-verification requests and apply the correct access permissions;
 - Provide Premium subscriptions and customer support when billing is launched;
 - Detect spam, fraud, impersonation, harassment, security threats and violations of platform rules;
 - Investigate reports, enforce our Terms of Service and protect users;
@@ -160,7 +146,6 @@ Before launch, LOOP must approve and publish a retention schedule covering at le
 
 - Account and profile data;
 - Posts, comments, messages and media;
-- FUTIA verification documents and review records;
 - Reports, moderation decisions and appeals;
 - Security, diagnostic and audit logs;
 - Consent and policy-version records;
@@ -228,9 +213,9 @@ We will keep prior policy versions and the records needed to demonstrate which v
 For privacy questions, requests or complaints, contact:
 
 **LOOP Privacy Contact**  
-Controller: [Full legal name]  
-Email: [Monitored privacy email address]  
-Address: [Business/service address]  
+Controller: Richard Sunday (individual operator)  
+Email: sundayrichard686@gmail.com  
+Address: 8 Ntuen ibok lane, Ikot Abasi, Nigeria  
 Data Protection Officer or representative: [Details, if applicable]
 
 If you are in Nigeria, you may also lodge a complaint with the **Nigeria Data Protection Commission (NDPC)**: https://ndpc.gov.ng/. You may also contact the supervisory authority in your country where local law gives you that right.
@@ -253,7 +238,7 @@ This checklist is an internal drafting aid and should not be displayed as part o
 - [ ] Define exactly what is public, community-only, follower-only and private; test backend access policies.
 - [ ] Before launching AI features, document the model/provider, inputs, purposes, retention, training settings, profiling logic, user controls, human review and impact assessment.
 - [ ] Before launching Premium, identify the payment provider and publish its role and relevant data handling.
-- [ ] Complete a privacy/data-protection impact assessment where required, especially for student-document verification, profiling, large-scale monitoring or other high-risk processing.
+- [ ] Complete a privacy/data-protection impact assessment where required, especially for profiling, large-scale monitoring or other high-risk processing.
 - [ ] Review cross-border transfers and put required safeguards in place.
 - [ ] Prepare a separate Terms of Service and separate, granular consent screens. A privacy policy explains processing; it is not itself consent.
 - [ ] Have Nigerian privacy counsel review compliance with the Nigeria Data Protection Act 2023 and NDPC GAID 2025, and assess additional laws in launch markets.
