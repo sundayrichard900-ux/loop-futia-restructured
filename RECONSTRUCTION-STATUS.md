@@ -35,5 +35,5 @@ This branch preserves the existing authentication work and removes institution-s
 
 ## Validation
 - Supabase tables, RLS policies, signup trigger, preference RPC and active Edge Function were verified through read-only inspection.
-- A GitHub Actions workflow runs TypeScript and lint checks. Its first run exposed a TypeScript configuration issue because Deno Edge Functions were included in the Expo app check; the TypeScript configuration now excludes the Deno function directory. The rerun is pending.
+- GitHub Actions passed on commit `a375bb762927de79ed099e299c02da0df3293bca`: dependency installation, Expo TypeScript check and lint all succeeded. Deno Edge Functions are excluded from the Expo TypeScript check because they use the Deno runtime.
 - No production release or merge to `main` has been performed.
