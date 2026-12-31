@@ -18,7 +18,7 @@ import {
   Search, Bell, Users, MessageCircle, UserRound, Plus,
   Send, Settings, Sun, Moon, ArrowLeft,
   ChevronRight, ImagePlus, Mic, X, Heart,
-  Share2, House, LogOut, Bookmark, Repeat2, MoreHorizontal,
+  Share2, House, LogOut, Bookmark, Repeat2, MoreHorizontal, Pin,
 } from 'lucide-react-native';
 import { AccentThemes, Colors, FontFamilies, FontThemes, type AccentTheme, type FontTheme } from '@/constants/theme';
 import { PRIVACY_POLICY_VERSION } from '@/constants/legalDocuments';
@@ -29,7 +29,7 @@ import { CommunityCreateModal } from '@/components/CommunityCreateModal';
 import { CommunityRequestsModal } from '@/components/CommunityRequestsModal';
 import { InterestOnboardingModal } from '@/components/InterestOnboardingModal';
 import { StoriesStrip } from '@/components/StoriesStrip';
-import { createClientMessageId, loadConversations, loadMessages, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
+import { createClientMessageId, loadConversations, loadMessages, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, setConversationPinned, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
 import { loadCommunities, loadProfileCommunities, joinCommunity, createCommunityInvite, redeemCommunityInvite, type Community, type ProfileCommunity } from '../../lib/communities';
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages } from '../../lib/offline-cache';
 import { loadNotifications, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification } from '../../lib/notifications';
@@ -1648,6 +1648,16 @@ export default function HomeScreen() {
   ) : null;
 
 
+  const toggleConversationPin = async (item: ConversationSummary) => {
+    const nextPinned = !item.pinned;
+    setChatItems(current => current.map(chat => chat.id === item.id ? { ...chat, pinned: nextPinned } : chat));
+    try { await setConversationPinned(item.id,nextPinned); }
+    catch (error) {
+      setChatItems(current => current.map(chat => chat.id === item.id ? { ...chat, pinned: item.pinned } : chat));
+      Alert.alert('Could not update pin',error instanceof Error?error.message:'Please try again.');
+    }
+  };
+
   const handleChatDraftChange = (value: string) => {
     setChatDraft(value);
     if (!selectedChat || !session?.user.id) return;
@@ -2004,10 +2014,10 @@ export default function HomeScreen() {
             </View>
           )}
           {visibleChats.map(item => (
-            <Pressable key={item.id} onPress={() => { setChatError(''); setSelectedChat(item.id); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderColor: c.border }}>
+            <Pressable key={item.id} onPress={() => { setChatError(''); setSelectedChat(item.id); }} onLongPress={() => void toggleConversationPin(item)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderColor: c.border }}>
               <Avatar name={item.title} imageUrl={item.avatarUrl} size={47} />
               <View style={{ flex: 1 }}>
-                <Text style={{ color: c.text, fontWeight: '800', fontSize: 14 }}>{item.title}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={{ color: c.text, fontWeight: '800', fontSize: 14 }}>{item.title}</Text>{item.pinned ? <Pin size={11} color={c.primary} /> : null}</View>
                 <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>{item.subtitle}</Text>
                 <Text numberOfLines={1} style={{ color: c.muted, fontSize: 12, marginTop: 5 }}>{item.lastMessage}</Text>
               </View>
