@@ -31,7 +31,7 @@ alter table public.loop_moderator_audit enable row level security;
 revoke all on public.loop_moderators, public.loop_moderator_audit
   from public, anon, authenticated;
 
-grant select, insert, update, delete on public.loop_moderators to service_role;
+grant select, insert, update on public.loop_moderators to service_role;
 grant select, insert on public.loop_moderator_audit to service_role;
 grant usage, select on sequence public.loop_moderator_audit_id_seq to service_role;
 
