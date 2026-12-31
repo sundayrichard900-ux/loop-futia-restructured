@@ -30,7 +30,7 @@ import { CommunityRequestsModal } from '@/components/CommunityRequestsModal';
 import { InterestOnboardingModal } from '@/components/InterestOnboardingModal';
 import { StoriesStrip } from '@/components/StoriesStrip';
 import { createClientMessageId, loadConversations, loadMessages, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, setConversationPinned, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
-import { loadCommunities, loadProfileCommunities, joinCommunity, createCommunityInvite, redeemCommunityInvite, type Community, type ProfileCommunity } from '../../lib/communities';
+import { loadCommunities, loadProfileCommunities, joinCommunity, leaveCommunity, createCommunityInvite, redeemCommunityInvite, type Community, type ProfileCommunity } from '../../lib/communities';
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages } from '../../lib/offline-cache';
 import { loadNotifications, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification } from '../../lib/notifications';
 import { registerPushToken, subscribeToPushInteractions, getLastPushInteraction } from '../../lib/push-notifications';
@@ -1883,7 +1883,24 @@ export default function HomeScreen() {
         if (communityScope === 'Discover' && (item.membership === 'active' || item.membership === 'pending')) return false;
         return true;
       });
-      const performMembershipAction = async (item: Community) => {
+      const confirmLeaveCommunity = (item: Community) => {
+    Alert.alert('Leave community?', 'You will lose access to member-only posts and conversations.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Leave', style: 'destructive', onPress: async () => {
+        setCommunityBusyIds(current => ({ ...current, [item.id]: true }));
+        setCommunityItems(current => current.filter(community => community.id !== item.id));
+        try {
+          await leaveCommunity(item.id);
+          if (session?.user.id) setCommunityItems(await loadCommunities(session.user.id,communityQuery));
+        } catch (error) {
+          if (session?.user.id) setCommunityItems(await loadCommunities(session.user.id,communityQuery).catch(() => []));
+          Alert.alert('Could not leave community',error instanceof Error?error.message:'Please try again.');
+        } finally { setCommunityBusyIds(current => ({ ...current, [item.id]: false })); }
+      } },
+    ]);
+  };
+
+  const performMembershipAction = async (item: Community) => {
         if (communityBusyIds[item.id] || !session?.user.id) return;
         setCommunityBusyIds(current => ({ ...current, [item.id]: true }));
         setCommunityError('');
@@ -1959,6 +1976,8 @@ export default function HomeScreen() {
                           finally { setInviteBusyIds(current => ({ ...current, [item.id]: false })); }
                         }}><Text style={{ color: c.primary, fontSize: 9, fontWeight: '800' }}>{inviteBusyIds[item.id] ? '...' : 'Invite'}</Text></Pressable>
                       </View>
+                    ) : item.role !== 'owner' ? (
+                      <Pressable onPress={() => confirmLeaveCommunity(item)}><Text style={{ color: c.muted, fontSize: 9, fontWeight: '800' }}>Leave</Text></Pressable>
                     ) : null}
                   </View>
                 ) : (
