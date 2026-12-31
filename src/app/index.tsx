@@ -148,6 +148,7 @@ export default function HomeScreen() {
   const signOutInProgress = useRef(false);
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   const [deleteAccountConfirmation, setDeleteAccountConfirmation] = useState('');
+  const [deleteAccountPassword, setDeleteAccountPassword] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteAccountError, setDeleteAccountError] = useState('');
   const [privacyPreferencesOpen, setPrivacyPreferencesOpen] = useState(false);
@@ -216,20 +217,27 @@ export default function HomeScreen() {
       setDeleteAccountError('Type DELETE exactly to confirm account deletion.');
       return;
     }
-    if (!session?.user?.id || deletingAccount) {
-      setDeleteAccountError('Sign in again before deleting your account.');
+    if (!session?.user?.id || !session.user.email || !deleteAccountPassword || deletingAccount) {
+      setDeleteAccountError('Enter your current password to verify your identity.');
       return;
     }
 
     setDeletingAccount(true);
     setDeleteAccountError('');
     try {
+      const { error: reauthenticationError } = await supabase.auth.signInWithPassword({
+        email: session.user.email,
+        password: deleteAccountPassword,
+      });
+      if (reauthenticationError) throw new Error('Password confirmation failed. Check your password and try again.');
+
       const { error } = await supabase.functions.invoke('delete-account', {
         body: { confirmation: 'DELETE' },
       });
       if (error) throw error;
 
       setDeleteAccountOpen(false);
+      setDeleteAccountPassword('');
       await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
       router.replace('/(auth)/sign-in');
     } catch (error) {
@@ -1838,6 +1846,7 @@ export default function HomeScreen() {
               if (!deletingAccount) {
                 setDeleteAccountOpen(false);
                 setDeleteAccountConfirmation('');
+                setDeleteAccountPassword('');
                 setDeleteAccountError('');
               }
             }}
@@ -1846,9 +1855,24 @@ export default function HomeScreen() {
               <View style={{ backgroundColor: c.surface, borderRadius: 18, padding: 22 }}>
                 <Text style={{ color: c.text, fontSize: 19, fontWeight: '800' }}>Delete your account?</Text>
                 <Text style={{ color: c.muted, fontSize: 13, lineHeight: 20, marginTop: 10 }}>
-                  This permanently deletes your LOOP account and its current account-linked records, including your profile, posts, comments, likes, follows, privacy preferences and consent history. This cannot be undone.
+                  This permanently deletes your LOOP account and its current account-linked records, including your profile, posts, comments, likes, follows, age declaration, privacy preferences and consent history. For security, you must confirm your current password as well as type DELETE. This cannot be undone.
                 </Text>
                 <Text style={{ color: c.text, fontSize: 12, fontWeight: '700', marginTop: 18, marginBottom: 7 }}>
+                  Current password
+                </Text>
+                <TextInput
+                  value={deleteAccountPassword}
+                  onChangeText={setDeleteAccountPassword}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  editable={!deletingAccount}
+                  placeholder="Current password"
+                  placeholderTextColor={c.muted}
+                  accessibilityLabel="Current password for account deletion"
+                  style={{ minHeight: 48, borderWidth: 1, borderColor: c.border, borderRadius: 9, paddingHorizontal: 13, color: c.text, marginBottom: 14 }}
+                />
+                <Text style={{ color: c.text, fontSize: 12, fontWeight: '700', marginTop: 4, marginBottom: 7 }}>
                   Type DELETE to confirm
                 </Text>
                 <TextInput
@@ -1877,6 +1901,7 @@ export default function HomeScreen() {
                     onPress={() => {
                       setDeleteAccountOpen(false);
                       setDeleteAccountConfirmation('');
+                      setDeleteAccountPassword('');
                       setDeleteAccountError('');
                     }}
                     style={{ flex: 1, minHeight: 48, borderWidth: 1, borderColor: c.border, borderRadius: 9, alignItems: 'center', justifyContent: 'center' }}
@@ -1885,9 +1910,9 @@ export default function HomeScreen() {
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
-                    disabled={deletingAccount || deleteAccountConfirmation.trim() !== 'DELETE'}
+                    disabled={deletingAccount || deleteAccountConfirmation.trim() !== 'DELETE' || !deleteAccountPassword}
                     onPress={deleteAccount}
-                    style={{ flex: 1, minHeight: 48, backgroundColor: '#B42318', borderRadius: 9, alignItems: 'center', justifyContent: 'center', opacity: deletingAccount || deleteAccountConfirmation.trim() !== 'DELETE' ? 0.55 : 1 }}
+                    style={{ flex: 1, minHeight: 48, backgroundColor: '#B42318', borderRadius: 9, alignItems: 'center', justifyContent: 'center', opacity: deletingAccount || deleteAccountConfirmation.trim() !== 'DELETE' || !deleteAccountPassword ? 0.55 : 1 }}
                   >
                     {deletingAccount ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Delete account</Text>}
                   </Pressable>
