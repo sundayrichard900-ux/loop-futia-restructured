@@ -263,7 +263,12 @@ export async function loadFeedPage(
 
   const hasMore = rows.length > pageSize;
   const pageRows = rows.slice(0, pageSize);
-  const posts = await enrichPosts(pageRows, viewerId);
+  const { data: mutedRows, error: mutedError } = await supabase.from('user_mutes')
+    .select('muted_id').eq('muter_id', viewerId);
+  if (mutedError) throw mutedError;
+  const mutedIds = new Set((mutedRows ?? []).map(row => row.muted_id));
+  const visibleRows = pageRows.filter(post => !mutedIds.has(post.user_id));
+  const posts = await enrichPosts(visibleRows, viewerId);
   const last = pageRows.at(-1);
 
   return {
