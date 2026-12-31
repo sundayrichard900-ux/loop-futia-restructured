@@ -1,7 +1,7 @@
 # LOOP AI — Architecture and Stage 1 Audit
 
 **Status:** Architecture baseline drafted for review  
-**Product decisions:** Controlled autonomy; hybrid model strategy  
+**Product decisions:** Internal platform intelligence only; controlled autonomy; free-model-first provider strategy  
 **Audit date:** 2026-12-31  
 **Repository baseline:** feature/production-frontend-refactor
 
@@ -9,12 +9,9 @@
 
 ## 1. Product definition
 
-LOOP AI is a platform intelligence subsystem with two connected but separately permissioned surfaces:
+LOOP AI is an internal platform-intelligence subsystem. It operates inside existing LOOP features and trusted administration workflows; it is not a conversational assistant and will not introduce a standalone AI chat interface in the current scope.
 
-1. **LOOP AI Assistant** — a user-facing assistant for questions, writing, learning, discovery, summaries and explicitly requested actions inside LOOP.
-2. **LOOP Intelligence** — background services for platform health monitoring, abuse and spam signals, recommendation ranking, analytics and administrator assistance.
-
-The assistant must not automatically gain platform-operator privileges. The intelligence services must not treat private user content as generally available training or monitoring data.
+Its responsibilities are content and safety analysis, spam and abuse detection, recommendation support, operational monitoring, and administrator decision support. It must not treat private user content as generally available training or monitoring data.
 
 LOOP is a global platform. AI access, usage limits and Premium entitlements must be independent of FUTIA/student verification. Student verification must never be inferred from payment or AI usage.
 
@@ -31,22 +28,22 @@ LOOP is a global platform. AI access, usage limits and Premium entitlements must
 
 Every automated action must be attributable to a policy, have an audit record, and support rollback where technically possible. AI output alone is never authorization.
 
-### Hybrid model strategy
+### Free-model-first provider strategy
 
-- Begin with established hosted model providers through a provider-neutral server adapter.
-- Do not select or hard-wire a provider in the mobile app.
+- Prioritize a free hosted model/API tier for initial development and launch; do not introduce a paid API dependency as the default.
+- Compare candidates on free-tier quotas, rate limits, quality for moderation/classification, latency from Nigeria and other regions, availability, privacy/retention terms, and commercial-use conditions.
+- Keep the provider adapter modular and provider-neutral. Do not hard-wire a provider into the mobile app.
 - Keep provider credentials in server-side secrets only.
-- Benchmark quality, latency, regional availability, data handling, reliability and cost before selecting the initial production model.
-- Preserve an adapter contract so a future self-hosted, fine-tuned or otherwise LOOP-controlled model can replace or supplement hosted models.
-- A proprietary model is a future capability; training a foundation model from scratch is not a prerequisite for launch.
+- Design quota enforcement and graceful degradation. Do not assume free tiers are unlimited.
+- Preserve the option to switch providers or add a self-hosted/open-weight model later.
+- Free model access does not make hosting, database, logging or other infrastructure costs free.
 
 ## 3. Architecture overview
 
 ```text
 LOOP mobile app
-  ├── LOOP AI Assistant UI
   ├── Existing social, messaging and community screens
-  └── AI controls, consent and user feedback
+  └── Admin intelligence, review and policy controls
              |
              v
 Authenticated AI API / Edge Functions
@@ -94,20 +91,7 @@ A server-side entry point for all model requests. It must:
 
 No provider key, service-role key or privileged credential may be embedded in the Expo application or an EXPO_PUBLIC variable.
 
-### 4.2 Assistant service
-
-Initial capabilities:
-
-- General questions and explanations.
-- Writing help for posts, captions, comments and messages.
-- Summaries of content explicitly supplied or opened by the user.
-- Learning assistance.
-- Search and discovery assistance using existing authorized search/data services.
-- Guided use of LOOP features.
-
-Assistant memory must be explicit and user-controllable. Conversation history is private to its owner. The assistant may not search private messages, private communities or another user's account data unless the current user is independently authorized and the request specifically requires that context.
-
-### 4.3 Platform monitoring
+### 4.2 Platform monitoring
 
 Use conventional telemetry and deterministic rules first. AI is applied to ambiguous patterns and triage, not every event.
 
@@ -120,7 +104,7 @@ Monitor:
 
 Operational reliability/security telemetry must be separated from optional behavioral analytics. Do not copy private message bodies into routine monitoring logs.
 
-### 4.4 Recommendation engine
+### 4.3 Recommendation intelligence
 
 The current For You implementation performs interest/tag/content keyword scoring on a fetched page when personalization_enabled is true. This is a useful prototype, not a production recommendation system.
 
@@ -136,7 +120,7 @@ Target design:
 
 Do not call a large language model for every feed item or every feed refresh. Use deterministic ranking for the online path; use AI for offline analysis, semantic features and bounded parameter recommendations. Ranking changes must be versioned, tested and rolled out gradually.
 
-### 4.5 Safety and moderation
+### 4.4 Safety and moderation
 
 Existing foundations include content_reports, user_blocks, user_mutes and account-level controls.
 
@@ -148,7 +132,7 @@ AI may classify reported or policy-eligible content, identify likely spam, prior
 - Users need an appeal/report path and moderators need evidence, model version and audit history.
 - Moderation decisions must not be based on protected traits or inferred sensitive characteristics.
 
-### 4.6 Administrator intelligence
+### 4.5 Administrator intelligence
 
 A future admin-only console will show:
 - Platform health and operational alerts.
@@ -166,12 +150,6 @@ No AI-specific tables or AI Edge Functions were found in the audited application
 
 Proposed logical data groups (final names and columns are to be designed during implementation):
 
-### User-owned assistant data
-- ai_conversations: owner, title, timestamps and retention state.
-- ai_messages: conversation, role, content, safe metadata and timestamps.
-
-These may live in the exposed public schema only with strict owner-based RLS and narrowly scoped grants. All client reads must be limited to the authenticated owner. Writes that need validation should go through the AI gateway.
-
 ### Private operational data
 Keep non-user-facing data in a non-exposed schema or behind service-only Edge Functions:
 - AI usage and cost events.
@@ -184,29 +162,28 @@ Keep non-user-facing data in a non-exposed schema or behind service-only Edge Fu
 Do not grant anon or ordinary authenticated users direct access to internal operational tables. Any admin access must pass server-side authorization.
 
 ### Retention and training
-- Assistant history has a documented retention and deletion policy and user controls.
-- Do not use conversations, private messages, posts or uploaded content to train provider models or LOOP models by default.
-- Model-training or evaluation reuse requires a separate, informed, revocable opt-in and a defined data lifecycle.
-- Minimize content sent to external providers; redact identifiers and sensitive fields where possible.
-- Never store hidden chain-of-thought. Store user-visible answers, tool inputs/outputs needed for audit, and concise decision metadata only.
+- Do not use private messages, private community content, posts or uploaded content for model training by default.
+- Any future training or evaluation reuse requires separate, informed, revocable opt-in and a defined data lifecycle.
+- Minimize content sent to external providers; use policy-eligible content and approved operational signals only, and redact identifiers/sensitive fields where possible.
+- Never store hidden chain-of-thought. Store classification results, evidence references, model/version metadata and concise decision records only.
 
 ## 6. Privacy and consent
 
 The live database already has user_privacy_preferences with analytics, personalization and marketing choices defaulting to false, plus consent-event history.
 
 Rules for LOOP AI:
-- A user-initiated assistant request may be processed to provide that requested feature, with a clear AI/provider disclosure.
-- AI training consent is separate from using AI features and must default to off.
+- AI processing must be limited to clearly disclosed platform purposes and approved data sources.
+- AI training consent is separate from platform AI operation and must default to off.
 - Personalized ranking must respect personalization_enabled; when disabled, do not use behavioral or interest-based personalization.
 - Optional product analytics must respect analytics_enabled.
 - Do not treat analytics consent as permission to inspect private chats.
-- Add a clear AI data-use notice, controls for assistant history, and deletion/retention behavior before public rollout.
+- Publish clear AI data-use, retention and review/appeal rules before public rollout.
 - Technical security and service-health telemetry must be purpose-limited and must not silently become behavioral profiling.
 
 ## 7. Security, reliability and cost controls
 
 Required before production AI traffic:
-- JWT verification on every user-facing AI endpoint.
+- JWT verification and trusted server-side authorization on every AI/admin endpoint.
 - Provider secrets stored only in Supabase Edge Function secrets.
 - RLS and least-privilege grants for every new exposed table.
 - Internal operations in a non-exposed schema or server-only API.
@@ -224,12 +201,11 @@ Required before production AI traffic:
 |---|---|---|
 | 1. Audit and architecture | Repository, branch, Supabase, privacy, security and feature audit; approve boundaries | This document reviewed; baseline and blockers recorded |
 | 2. AI foundation | Gateway, provider adapter, quotas, telemetry, secrets and private data model | Authenticated test call works; no client secrets; RLS and cost limits tested |
-| 3. Assistant | Chat UI, conversation persistence, writing and safe tools | User-isolated history, deletion controls and end-to-end tests pass |
-| 4. Monitoring and safety | Operational events, abuse triage and moderation review | Alert quality and human escalation tested |
-| 5. Recommendations | Server-side ranking, explicit feedback and experiments | Offline evaluation, opt-out behavior and gradual rollout verified |
-| 6. Admin intelligence | Restricted dashboards, reports and approval workflow | Server-side role checks and auditability verified |
-| 7. Controlled automation | Reversible low-risk actions within policy | Dry-run, approval, rollback and audit tests pass |
-| 8. Production hardening | Security, privacy, load, cost, recovery and accessibility | Release checklist signed off; no unreviewed high-severity issues |
+| 3. Monitoring and safety | Operational events, abuse triage, spam detection and moderation review | Alert quality, data boundaries and human escalation tested |
+| 4. Recommendations | Server-side ranking support, explicit feedback and experiments | Offline evaluation, opt-out behavior and gradual rollout verified |
+| 5. Admin intelligence | Restricted dashboards, reports and approval workflow | Server-side role checks and auditability verified |
+| 6. Controlled automation | Reversible low-risk actions within policy | Dry-run, approval, rollback and audit tests pass |
+| 7. Production hardening | Security, privacy, load, quota, recovery and accessibility | Release checklist signed off; no unreviewed high-severity issues |
 
 ---
 
@@ -272,8 +248,8 @@ The existing production contract document describes fewer storage buckets than c
 
 1. Use feature/production-frontend-refactor as the AI implementation base for now; reconcile open PRs before any broader merge to main.
 2. Add authorization and edge-case tests for the 18 flagged database functions; enable leaked-password protection after checking the signup/password flow.
-3. Confirm the exact privacy notice and retention rules for user-initiated AI processing and model-training opt-in.
-4. Select the first hosted model only after a cost, privacy, latency and quality comparison.
-5. Extend CI to cover the AI feature branch and its pull-request base, then implement the AI foundation. No production schema, Edge Function, model-provider secret or live algorithm change is part of this architecture-only stage.
+3. Define the privacy notice, data retention, permitted moderation inputs and review/appeal rules for internal AI processing.
+4. Compare free hosted model/API candidates on quotas, privacy, latency, reliability, quality and commercial-use terms; decide fallback behavior before implementation.
+5. Extend CI to cover the AI feature branch and its pull-request base, then implement the internal AI foundation. No production schema, Edge Function, model-provider secret or live algorithm change is part of this architecture-only stage.
 
 **Stage 1 status:** Initial audit complete and architecture documented for review. The AI work base is feature/production-frontend-refactor; broader branch consolidation, security testing, privacy wording and provider selection remain pre-implementation gates.
