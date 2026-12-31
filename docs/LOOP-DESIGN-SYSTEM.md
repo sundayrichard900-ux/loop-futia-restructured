@@ -35,14 +35,25 @@ Users can choose one of ten accent presets in Settings → Appearance → Colour
 
 The accent selection changes primary actions, active navigation, links, selected states and highlights. It does not recolour structural text, neutral surfaces, incoming chat bubbles or semantic success/warning/error states. Each preset has separate light and dark values.
 
-The selected accent is stored per account in `user_appearance_preferences.accent_theme`. Existing accounts default to Blue. Light, Dark and System appearance remain independent of the accent selection. The SQL migration `20261231135547_add_accent_theme_preferences.sql` must be applied to the Supabase project before this version is deployed.
+The selected accent is stored per account in `user_appearance_preferences.accent_theme`. Existing accounts default to Blue. Light, Dark and System appearance remain independent of the accent selection. The SQL migration `20261231135547_add_accent_theme_preferences.sql` adds the accent column.
 
 ## Appearance preferences
 
 - Light, dark and system modes are supported.
 - System mode follows the operating system.
-- A signed-in user's appearance mode and accent selection are saved to their account and restored across sessions.
-- Accent and appearance preferences are independent.
+- A signed-in user's appearance mode, accent selection and font selection are saved to their account and restored across sessions.
+- Accent, font and appearance preferences are independent.
+
+## User-selectable fonts
+
+Users can choose a font style in Settings → Font style. The curated presets are:
+
+- **System** — the platform's standard interface font; the default.
+- **Serif** — a traditional serif family for users who prefer that reading style.
+- **Rounded** — a softer sans-serif family while preserving readable letterforms.
+- **Monospace** — a fixed-width family for users who prefer its distinct character spacing.
+
+The app uses platform-native font families rather than downloading remote font files. The selected font is applied to interface text and text inputs throughout the authenticated app, and is stored per account in `user_appearance_preferences.font_theme`. Existing accounts default to System. The migration `20261231140844_add_font_theme_preferences.sql` adds the column with a four-value constraint. Font selection is a personalisation option; it does not change text size, reduce accessibility support, or gate any core functionality.
 - All themed screens should consume semantic tokens from the appearance context; avoid hard-coded brand colours.
 
 ## Contrast and accessibility
