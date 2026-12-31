@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  useColorScheme,
 } from 'react-native';
 import { Link, router } from 'expo-router';
 import * as Linking from 'expo-linking';
@@ -16,9 +17,13 @@ import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../../../lib/auth';
 import { PRIVACY_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '@/constants/legalDocuments';
 
-const ORANGE = '#F05A28';
+import { Colors } from '@/constants/theme';
+
+type Palette = typeof Colors.light | typeof Colors.dark;
 
 export default function SignUpScreen() {
+  const palette = useColorScheme() === 'dark' ? Colors.dark : Colors.light;
+  const s = createStyles(palette);
   const { signUp } = useAuth();
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
@@ -104,7 +109,7 @@ export default function SignUpScreen() {
 
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <StatusBar style="dark" />
+      <StatusBar style={palette === Colors.dark ? "light" : "dark"} />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <View style={s.mark}><Text style={s.markText}>L</Text></View>
         <Text style={s.brand}>loop.</Text>
@@ -187,34 +192,36 @@ export default function SignUpScreen() {
   );
 }
 
-const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F7F5F0' },
-  content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 26, paddingVertical: 34 },
-  mark: { width: 42, height: 42, borderRadius: 12, backgroundColor: ORANGE, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  markText: { color: '#fff', fontSize: 25, fontWeight: '900' },
-  brand: { color: '#172033', fontSize: 21, fontWeight: '900' },
-  heading: { color: '#172033', fontSize: 27, fontWeight: '800', marginTop: 30 },
-  copy: { color: '#647084', fontSize: 13, lineHeight: 20, marginTop: 7, marginBottom: 18 },
-  label: { color: '#273244', fontSize: 13, fontWeight: '700', marginBottom: 7, marginTop: 13 },
-  input: { minHeight: 50, borderWidth: 1, borderColor: '#DCE1E7', borderRadius: 10, backgroundColor: '#fff', paddingHorizontal: 14, color: '#172033', fontSize: 14 },
-  hint: { color: '#89919D', fontSize: 11, marginTop: 6 },
-  legalSection: { marginTop: 24, paddingTop: 18, borderTopWidth: 1, borderColor: '#DCE1E7' },
-  sectionHeading: { color: '#172033', fontSize: 16, fontWeight: '800' },
-  draftNotice: { color: '#8A4B10', backgroundColor: '#FFF3DF', borderRadius: 9, padding: 11, fontSize: 11, lineHeight: 17, marginTop: 10 },
-  documentLink: { minHeight: 42, justifyContent: 'center', borderBottomWidth: 1, borderColor: '#E5E7EB' },
-  documentLinkText: { color: ORANGE, fontSize: 12, fontWeight: '800' },
-  checkRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 10 },
-  checkbox: { width: 20, height: 20, borderWidth: 1.5, borderColor: '#9AA3AF', borderRadius: 5, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  checkboxChecked: { backgroundColor: ORANGE, borderColor: ORANGE },
-  checkMark: { color: '#fff', fontSize: 13, fontWeight: '900', lineHeight: 16 },
-  checkText: { flex: 1, color: '#344054', fontSize: 12, lineHeight: 18 },
-  optionalHeading: { color: '#172033', fontSize: 12, fontWeight: '800', marginTop: 15, marginBottom: 2 },
-  error: { color: '#B42318', fontSize: 13, lineHeight: 19, marginTop: 13 },
-  notice: { color: '#176B54', backgroundColor: '#E8F4EF', borderRadius: 9, padding: 12, fontSize: 13, lineHeight: 19, marginTop: 13 },
-  button: { height: 52, backgroundColor: ORANGE, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 23 },
-  disabled: { opacity: .65 },
-  buttonText: { color: '#fff', fontSize: 15, fontWeight: '800' },
-  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 24 },
-  muted: { color: '#647084', fontSize: 13 },
-  link: { color: ORANGE, fontSize: 13, fontWeight: '800' },
-});
+function createStyles(palette: Palette) {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: palette.background },
+    content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 26, paddingVertical: 34 },
+    mark: { width: 42, height: 42, borderRadius: 12, backgroundColor: palette.primary, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+    markText: { color: '#fff', fontSize: 25, fontWeight: '900' },
+    brand: { color: palette.text, fontSize: 21, fontWeight: '900' },
+    heading: { color: palette.text, fontSize: 27, fontWeight: '800', marginTop: 30 },
+    copy: { color: palette.textSecondary, fontSize: 13, lineHeight: 20, marginTop: 7, marginBottom: 18 },
+    label: { color: palette.text, fontSize: 13, fontWeight: '700', marginBottom: 7, marginTop: 13 },
+    input: { minHeight: 50, borderWidth: 1, borderColor: palette.border, borderRadius: 10, backgroundColor: palette.backgroundElement, paddingHorizontal: 14, color: palette.text, fontSize: 14 },
+    hint: { color: palette.textSecondary, fontSize: 11, marginTop: 6 },
+    legalSection: { marginTop: 24, paddingTop: 18, borderTopWidth: 1, borderColor: palette.border },
+    sectionHeading: { color: palette.text, fontSize: 16, fontWeight: '800' },
+    draftNotice: { color: palette.warning, backgroundColor: palette.skyTint, borderRadius: 9, padding: 11, fontSize: 11, lineHeight: 17, marginTop: 10 },
+    documentLink: { minHeight: 42, justifyContent: 'center', borderBottomWidth: 1, borderColor: palette.border },
+    documentLinkText: { color: palette.primary, fontSize: 12, fontWeight: '800' },
+    checkRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 10 },
+    checkbox: { width: 20, height: 20, borderWidth: 1.5, borderColor: palette.textSecondary, borderRadius: 5, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+    checkboxChecked: { backgroundColor: palette.primary, borderColor: palette.primary },
+    checkMark: { color: '#fff', fontSize: 13, fontWeight: '900', lineHeight: 16 },
+    checkText: { flex: 1, color: palette.text, fontSize: 12, lineHeight: 18 },
+    optionalHeading: { color: palette.text, fontSize: 12, fontWeight: '800', marginTop: 15, marginBottom: 2 },
+    error: { color: palette.danger, fontSize: 13, lineHeight: 19, marginTop: 13 },
+    notice: { color: palette.success, backgroundColor: palette.surfaceAlt, borderRadius: 9, padding: 12, fontSize: 13, lineHeight: 19, marginTop: 13 },
+    button: { height: 52, backgroundColor: palette.primary, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 23 },
+    disabled: { opacity: .65 },
+    buttonText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+    footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 24 },
+    muted: { color: palette.textSecondary, fontSize: 13 },
+    link: { color: palette.primary, fontSize: 13, fontWeight: '800' },
+  });
+}
