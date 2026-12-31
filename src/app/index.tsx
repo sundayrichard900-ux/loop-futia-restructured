@@ -322,7 +322,12 @@ export default function HomeScreen() {
       });
       void markConversationRead(selectedChat, userId).catch(() => undefined);
     }, ids => { if (active) setChatTypingIds(ids.filter(id => id !== userId)); });
-    return () => { active = false; unsubscribe(); };
+    return () => {
+      active = false; unsubscribe();
+      if (typingTimeout.current) clearTimeout(typingTimeout.current);
+      lastTypingUpdate.current = 0;
+      void setTypingState(selectedChat, userId, false).catch(() => undefined);
+    };
   }, [session?.user.id, selectedChat, activeTab]);
 
   useEffect(() => {
