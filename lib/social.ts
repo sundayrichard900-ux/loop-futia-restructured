@@ -51,7 +51,7 @@ export type SocialPost = {
   liked: boolean;
   commentCount: number;
   profile: Profile | null;
-  media: Array<{ path?: string; url?: string; mimeType?: string; kind?: string }>;
+  media: Array<{ path?: string; url?: string; mimeType?: string; kind?: string; aspectRatio?: number }>;
 };
 
 export type SocialComment = {
@@ -287,7 +287,7 @@ export async function createTextPost(
   tag: string,
   authorProfile: Profile | null,
   options?: {
-    media?: Array<{ path?: string; url?: string; mimeType?: string; kind?: string }>;
+    media?: Array<{ path?: string; url?: string; mimeType?: string; kind?: string; aspectRatio?: number }>;
     audience?: 'everyone' | 'followers';
     poll?: { question: string; options: string[] } | null;
   }
