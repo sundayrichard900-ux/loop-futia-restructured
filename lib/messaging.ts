@@ -13,11 +13,11 @@ export type ChatMessage = {
 export type ConversationSummary = {
   id: string; kind: 'direct' | 'group'; title: string; subtitle: string;
   avatarUrl: string | null; lastMessage: string; lastMessageAt: string;
-  unreadCount: number; members: Array<{ id: string; name: string; avatarUrl: string | null }>;
+  unreadCount: number; pinned: boolean; members: Array<{ id: string; name: string; avatarUrl: string | null }>;
 };
 export type PersonResult = { id: string; username: string; displayName: string; avatarUrl: string | null };
 type MemberRow = {
-  conversation_id: string; role: string; last_read_at: string | null;
+  conversation_id: string; role: string; last_read_at: string | null; pinned_at: string | null;
   conversations: { id: string; kind: 'direct' | 'group'; title: string | null; last_message_at: string; updated_at: string } | null;
 };
 
@@ -51,7 +51,7 @@ export async function createConversation(kind: 'direct' | 'group', participantId
 
 export async function loadConversations(userId: string): Promise<ConversationSummary[]> {
   const { data, error } = await supabase.from('conversation_members')
-    .select('conversation_id,role,last_read_at,conversations!inner(id,kind,title,last_message_at,updated_at)')
+    .select('conversation_id,role,last_read_at,pinned_at,conversations!inner(id,kind,title,last_message_at,updated_at)')
     .eq('user_id', userId).is('archived_at', null).limit(100);
   if (error) throw error;
   const memberships = (data ?? []) as unknown as MemberRow[];
@@ -116,9 +116,9 @@ export async function loadConversations(userId: string): Promise<ConversationSum
       subtitle: conversation.kind === 'group' ? (members.length + 1) + ' members' : 'Direct message',
       avatarUrl: conversation.kind === 'direct' ? directPerson?.avatarUrl ?? null : null,
       lastMessage: preview, lastMessageAt: latest?.created_at ?? conversation.last_message_at,
-      unreadCount: unreadCounts[index] ?? 0, members,
+      unreadCount: unreadCounts[index] ?? 0, pinned: !!membership.pinned_at, members,
     };
-  }).filter((item): item is ConversationSummary => item !== null).sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
+  }).filter((item): item is ConversationSummary => item !== null).sort((a, b) => Number(b.pinned) - Number(a.pinned) || new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
 }
 
 export async function loadMessages(conversationId: string, before?: string, pageSize = 50): Promise<ChatMessage[]> {
@@ -240,4 +240,13 @@ export function subscribeToInbox(onChange: () => void) {
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, onChange)
     .subscribe();
   return () => { void supabase.removeChannel(channel); };
+}
+
+export async function setConversationPinned(conversationId: string, pinned: boolean) {
+  const { data: user } = await supabase.auth.getUser();
+  if (!user.user) throw new Error('Sign in to pin conversations.');
+  const { error } = await supabase.from('conversation_members').update({
+    pinned_at: pinned ? new Date().toISOString() : null,
+  }).eq('conversation_id',conversationId).eq('user_id',user.user.id);
+  if (error) throw error;
 }
