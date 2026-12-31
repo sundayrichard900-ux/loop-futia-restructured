@@ -27,7 +27,7 @@ LOOP provides social features that may include profiles, posts, comments, reacti
 
 Features may be introduced, changed or discontinued. A feature is not available merely because it appears in a roadmap, design or draft policy. We will identify unavailable or preview-only features in the product and will not represent local prototype data as live activity.
 
-Communities are spaces for people to connect around shared interests, activities, professions, locations and other topics. Community rules may supplement these Terms. No school or student verification is required for ordinary LOOP access or community participation.
+Communities are spaces for people to connect around shared interests, activities, professions, locations and other topics. Community rules may supplement these Terms. Community participation is open to all LOOP users and is based on the same platform rules, not institutional affiliation.
 
 ## 3. Your content and permissions
 
