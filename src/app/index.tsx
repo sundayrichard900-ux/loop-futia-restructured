@@ -2024,7 +2024,7 @@ export default function HomeScreen() {
                       </View>
                     ) : (
                       <Pressable onPress={() => confirmLeaveCommunity(item)}><Text style={{ color: c.muted, fontSize: 9, fontWeight: '800' }}>Leave</Text></Pressable>
-                    ) : null}
+                    )}
                   </View>
                 ) : (
                   <Pressable onPress={() => void performMembershipAction(item)} disabled={!!communityBusyIds[item.id]} style={{ flexShrink: 0, borderWidth: 1, borderColor: c.primary, backgroundColor: item.privacy === 'open' ? c.primaryAction : 'transparent', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8, opacity: communityBusyIds[item.id] ? 0.55 : 1 }}>
