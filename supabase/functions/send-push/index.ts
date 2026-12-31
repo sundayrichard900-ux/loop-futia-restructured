@@ -21,6 +21,7 @@ const copyFor = (kind: string, actor: string) => {
     case 'comment': return { title: actor + ' commented on your post', body: 'Open LOOP to join the conversation.' };
     case 'reply': return { title: actor + ' replied to your comment', body: 'Open LOOP to see the reply.' };
     case 'follow': return { title: actor + ' followed you', body: 'Open LOOP to view their profile.' };
+    case 'repost': return { title: actor + ' reposted your post', body: 'Open LOOP to see their repost.' };
     case 'message': return { title: actor + ' sent you a message', body: 'Open LOOP to reply.' };
     case 'community_request': return { title: actor + ' requested to join', body: 'Review the community request on LOOP.' };
     case 'community_join': return { title: 'Your community request was approved', body: 'Open LOOP to join the conversation.' };
