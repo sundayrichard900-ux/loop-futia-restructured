@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, View, Alert } from 'react-native';
 import { ThemedText as Text } from './ThemedText';
 import * as ImagePicker from 'expo-image-picker';
@@ -18,11 +18,13 @@ export function StoriesStrip({ userId, colors }: Props) {
   const [index,setIndex] = useState(0);
   const [creating,setCreating] = useState(false);
   const [communities,setCommunities] = useState<ProfileCommunity[]>([]);
-  const refresh = async () => { setLoading(true); try { setGroups(await loadStories(userId)); } catch (error) { console.warn('Stories unavailable:',error); } finally { setLoading(false); } };
+  const refresh = useCallback(async () => { setLoading(true); try { setGroups(await loadStories(userId)); } catch (error) { console.warn('Stories unavailable:',error); } finally { setLoading(false); } },[userId]);
   useEffect(() => {
-    void refresh();
-    loadProfileCommunities(userId).then(setCommunities).catch(error => console.warn('Community status destinations unavailable:',error));
-  },[userId]);
+    let active = true;
+    const timer = setTimeout(() => { void refresh(); },0);
+    loadProfileCommunities(userId).then(values => { if (active) setCommunities(values); }).catch(error => console.warn('Community status destinations unavailable:',error));
+    return () => { active = false; clearTimeout(timer); };
+  },[refresh,userId]);
   const addStory = async () => {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
