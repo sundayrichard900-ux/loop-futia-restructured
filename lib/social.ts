@@ -204,7 +204,8 @@ async function loadFollowingIds(userId: string) {
 async function queryPostPage(
   followedIds: string[] | null,
   cursor: FeedCursor | null,
-  pageSize: number
+  pageSize: number,
+  category?: string | null
 ) {
   let query = supabase
     .from('posts')
@@ -213,6 +214,7 @@ async function queryPostPage(
     .order('id', { ascending: false });
 
   if (followedIds) query = query.in('user_id', followedIds);
+  if (category) query = query.eq('tag', category);
   if (cursor) {
     query = query.or(
       `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`
@@ -228,7 +230,8 @@ export async function loadFeedPage(
   viewerId: string,
   followingOnly: boolean,
   cursor: FeedCursor | null,
-  pageSize = FEED_PAGE_SIZE
+  pageSize = FEED_PAGE_SIZE,
+  category?: string | null
 ): Promise<FeedPage> {
   const followedIds = followingOnly ? await loadFollowingIds(viewerId) : null;
   if (followedIds && followedIds.length === 0) {
@@ -237,7 +240,7 @@ export async function loadFeedPage(
 
   let rows: PostRow[];
   if (!followedIds) {
-    rows = await queryPostPage(null, cursor, pageSize);
+    rows = await queryPostPage(null, cursor, pageSize, category);
   } else {
     const authorBatches: string[][] = [];
     for (let offset = 0; offset < followedIds.length; offset += 100) {
@@ -249,7 +252,7 @@ export async function loadFeedPage(
       const batchRows = await Promise.all(
         authorBatches
           .slice(offset, offset + 8)
-          .map(ids => queryPostPage(ids, cursor, pageSize))
+          .map(ids => queryPostPage(ids, cursor, pageSize, category))
       );
       rows.push(...batchRows.flat());
     }
