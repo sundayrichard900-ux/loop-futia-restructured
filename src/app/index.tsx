@@ -552,15 +552,6 @@ export default function HomeScreen() {
     } finally { setPollVoting(current => ({ ...current, [postId]: false })); }
   };
 
-  useEffect(() => {
-    if (!session?.user.id) return;
-    void syncQueuedMessages().catch(error => console.warn('Queued message sync paused:',error));
-    const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') void syncQueuedMessages().catch(error => console.warn('Queued message sync paused:',error));
-    });
-    return () => subscription.remove();
-  }, [session?.user.id]);
-
   const chooseAccentTheme = async (value: AccentTheme) => {
     try {
       await setAccentTheme(value);
@@ -1772,6 +1763,15 @@ export default function HomeScreen() {
     }
     setChatItems(await loadConversations(session.user.id));
   };
+
+  useEffect(() => {
+    if (!session?.user.id) return;
+    void syncQueuedMessages().catch(error => console.warn('Queued message sync paused:',error));
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void syncQueuedMessages().catch(error => console.warn('Queued message sync paused:',error));
+    });
+    return () => subscription.remove();
+  }, [session?.user.id]);
 
   const handleChatDraftChange = (value: string) => {
     setChatDraft(value);
