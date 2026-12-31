@@ -294,7 +294,7 @@ export default function HomeScreen() {
 
   useEffect(() => {
     const userId = session?.user.id;
-    if (!userId || activeTab !== 'Chats') return;
+    if (!userId || (activeTab !== 'Chats' && activeTab !== 'Home')) return;
     let active = true;
     setChatLoading(true);
     setChatError('');
@@ -357,7 +357,7 @@ export default function HomeScreen() {
         if (active && cached) setChatMessages(current => ({ ...current, [selectedChat]: cached }));
         if (active) setChatError(cached ? 'Showing saved messages. Reconnect to sync.' : error instanceof Error ? error.message : 'Messages could not be loaded.');
       });
-    void markConversationRead(selectedChat, userId).catch(error => console.warn('Read receipt update failed:', error));
+    void markConversationRead(selectedChat, userId).then(() => loadConversations(userId).then(setChatItems)).catch(error => console.warn('Read receipt update failed:', error));
     const unsubscribe = subscribeToConversation(selectedChat, message => {
       if (!active || message.senderId === userId) return;
       setChatMessages(current => {
@@ -3247,7 +3247,12 @@ export default function HomeScreen() {
               ) : tab === 'Communities' ? (
                 <Users size={21} color={iconColor} />
               ) : tab === 'Chats' ? (
-                <MessageCircle size={21} color={iconColor} />
+                <View>
+                  <MessageCircle size={21} color={iconColor} />
+                  {chatItems.reduce((total,item) => total + item.unreadCount,0) > 0 ? <View style={{ position:'absolute',right:-8,top:-7,minWidth:15,height:15,borderRadius:8,backgroundColor:c.primaryAction,alignItems:'center',justifyContent:'center',paddingHorizontal:3 }}>
+                    <Text style={{ color:'#FFFFFF',fontSize:8,fontWeight:'800' }}>{chatItems.reduce((total,item) => total + item.unreadCount,0)>9?'9+':chatItems.reduce((total,item) => total + item.unreadCount,0)}</Text>
+                  </View> : null}
+                </View>
               ) : (
                 <UserRound size={21} color={iconColor} />
               )}
