@@ -28,7 +28,8 @@ import { NewChatModal } from '@/components/NewChatModal';
 import { CommunityCreateModal } from '@/components/CommunityCreateModal';
 import { createClientMessageId, loadConversations, loadMessages, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
 import { loadCommunities, joinCommunity, type Community } from '../../lib/communities';
-import { queueMessage, removeQueuedMessage, updateQueuedMessageFailure } from '../../lib/offline-cache';
+import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages } from '../../lib/offline-cache';
+import { loadNotifications, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification } from '../../lib/notifications';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
@@ -42,6 +43,7 @@ import {
   setFollowing,
   setPostLiked,
   type FeedCursor,
+  type FeedPage,
   type Profile,
   type ProfileStats,
   type SocialComment,
@@ -145,7 +147,6 @@ export default function HomeScreen() {
   const [sharePost, setSharePost] = useState<Post | null>(null);
   const shareCardRef = useRef<any>(null);
   const [communityQuery, setCommunityQuery] = useState('');
-  const [communityFilter, setCommunityFilter] = useState('All');
   const [communityScope, setCommunityScope] = useState<'Discover' | 'Joined' | 'Requests'>('Discover');
   const [communityItems, setCommunityItems] = useState<Community[]>([]);
   const [communityLoading, setCommunityLoading] = useState(false);
@@ -178,6 +179,9 @@ export default function HomeScreen() {
   const [chatReplyTo, setChatReplyTo] = useState<ChatMessage | null>(null);
   const [chatTypingIds, setChatTypingIds] = useState<string[]>([]);
   const [newChatOpen, setNewChatOpen] = useState(false);
+  const [notifications, setNotifications] = useState<LoopNotification[]>([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsError, setNotificationsError] = useState('');
   const typingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [profileTab, setProfileTab] = useState('Posts');
   const [showSettings, setShowSettings] = useState(false);
@@ -213,8 +217,11 @@ export default function HomeScreen() {
       try {
         const items = await loadConversations(userId);
         if (active) setChatItems(items);
+        void cacheValue('inbox:' + userId, items).catch(() => undefined);
       } catch (error) {
-        if (active) setChatError(error instanceof Error ? error.message : 'Chats could not be loaded.');
+        const cached = await readCachedValue<ConversationSummary[]>('inbox:' + userId).catch(() => null);
+        if (active && cached) setChatItems(cached);
+        if (active) setChatError(cached ? 'Showing saved conversations. Reconnect to sync.' : error instanceof Error ? error.message : 'Chats could not be loaded.');
       } finally {
         if (active) setChatLoading(false);
       }
@@ -243,8 +250,28 @@ export default function HomeScreen() {
     let active = true;
     setChatTypingIds([]);
     loadMessages(selectedChat)
-      .then(messages => { if (active) setChatMessages(current => ({ ...current, [selectedChat]: messages })); })
-      .catch(error => { if (active) setChatError(error instanceof Error ? error.message : 'Messages could not be loaded.'); });
+      .then(async messages => {
+        const queued = await listQueuedMessages(selectedChat);
+        const pending: ChatMessage[] = queued.map(item => {
+          const payload = JSON.parse(item.payload) as { body?: string; type?: ChatMessage['type']; media?: ChatMessage['media']; replyToId?: string | null };
+          return {
+            id: 'local-' + item.client_message_id, conversationId: selectedChat,
+            clientMessageId: item.client_message_id, senderId: userId, senderName: 'You',
+            senderAvatar: null, body: payload.body ?? '', type: payload.type ?? 'text',
+            media: payload.media ?? [], replyToId: payload.replyToId ?? null,
+            createdAt: new Date().toISOString(), editedAt: null, deletedAt: null,
+            status: 'failed', readAt: null,
+          };
+        });
+        const merged = [...messages, ...pending.filter(item => !messages.some(message => message.clientMessageId === item.clientMessageId))];
+        if (active) setChatMessages(current => ({ ...current, [selectedChat]: merged }));
+        void cacheValue('messages:' + selectedChat, merged).catch(() => undefined);
+      })
+      .catch(async error => {
+        const cached = await readCachedValue<ChatMessage[]>('messages:' + selectedChat).catch(() => null);
+        if (active && cached) setChatMessages(current => ({ ...current, [selectedChat]: cached }));
+        if (active) setChatError(cached ? 'Showing saved messages. Reconnect to sync.' : error instanceof Error ? error.message : 'Messages could not be loaded.');
+      });
     void markConversationRead(selectedChat, userId).catch(error => console.warn('Read receipt update failed:', error));
     const unsubscribe = subscribeToConversation(selectedChat, message => {
       if (!active || message.senderId === userId) return;
@@ -270,6 +297,27 @@ export default function HomeScreen() {
     }, 350);
     return () => { if (typingTimeout.current) clearTimeout(typingTimeout.current); };
   }, [chatDraft, selectedChat, session?.user.id, activeTab]);
+
+  useEffect(() => {
+    const userId = session?.user.id;
+    if (!userId) return;
+    let active = true;
+    const refresh = async () => {
+      try {
+        const items = await loadNotifications();
+        if (active) setNotifications(items);
+        if (active) setNotificationsError('');
+      } catch (error) {
+        if (active) setNotificationsError(error instanceof Error ? error.message : 'Notifications could not be loaded.');
+      }
+    };
+    if (activeTab === 'Home' || activeTab === 'Notifications') {
+      setNotificationsLoading(true);
+      void refresh().finally(() => { if (active) setNotificationsLoading(false); });
+    }
+    const unsubscribe = subscribeToNotifications(userId, () => { void refresh(); });
+    return () => { active = false; unsubscribe(); };
+  }, [session?.user.id, activeTab]);
 
   const chooseAccentTheme = async (value: AccentTheme) => {
     try {
@@ -1360,10 +1408,12 @@ export default function HomeScreen() {
         conversationId: selectedChat, body: content, type: optimistic.type === 'system' ? 'text' : optimistic.type,
         media: optimistic.media, replyToId: optimistic.replyToId, clientMessageId,
       });
-      setChatMessages(current => ({
-        ...current,
-        [selectedChat]: (current[selectedChat] ?? []).map(message => message.clientMessageId === clientMessageId ? sent : message),
-      }));
+      setChatMessages(current => {
+        const next = { ...current, [selectedChat]: (current[selectedChat] ?? []).map(message => message.clientMessageId === clientMessageId ? sent : message) };
+        void cacheValue('messages:' + selectedChat, next[selectedChat]).catch(() => undefined);
+        return next;
+      });
+      setChatError('');
       await removeQueuedMessage(clientMessageId);
       const refreshed = await loadConversations(session.user.id);
       setChatItems(refreshed);
@@ -1371,10 +1421,11 @@ export default function HomeScreen() {
     } catch (error) {
       await queueMessage({ clientMessageId, conversationId: selectedChat, payload: { body: content, type: optimistic.type, media: optimistic.media, replyToId: optimistic.replyToId } });
       await updateQueuedMessageFailure(clientMessageId, error instanceof Error ? error.message : 'Send failed');
-      setChatMessages(current => ({
-        ...current,
-        [selectedChat]: (current[selectedChat] ?? []).map(message => message.clientMessageId === clientMessageId ? { ...message, status: 'failed' } : message),
-      }));
+      setChatMessages(current => {
+        const next = { ...current, [selectedChat]: (current[selectedChat] ?? []).map(message => message.clientMessageId === clientMessageId ? { ...message, status: 'failed' as const } : message) };
+        void cacheValue('messages:' + selectedChat, next[selectedChat]).catch(() => undefined);
+        return next;
+      });
       setChatError('Message not sent. It is saved on this device; tap Retry when you are online.');
     } finally { setChatSending(false); }
   };
@@ -1385,7 +1436,7 @@ export default function HomeScreen() {
         if (communityScope === 'Joined' && item.membership !== 'active') return false;
         if (communityScope === 'Requests' && item.membership !== 'pending') return false;
         if (communityScope === 'Discover' && item.membership === 'active') return false;
-        return communityFilter === 'All' || item.category === communityFilter;
+        return true;
       });
       const performMembershipAction = async (item: Community) => {
         if (communityBusyIds[item.id] || !session?.user.id) return;
