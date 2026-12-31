@@ -975,7 +975,7 @@ export default function HomeScreen() {
             paddingTop: 17,
             paddingBottom: 12,
             borderBottomWidth: 1,
-            borderColor: '#1E293B',
+            borderColor: c.border,
             backgroundColor: 'transparent',
           }}
         >
@@ -985,7 +985,7 @@ export default function HomeScreen() {
               backgroundColor: c.surfaceAlt,
               alignItems: 'center', justifyContent: 'center',
             }}>
-              <Text style={{ color: '#F4B49C', fontSize: 16, fontWeight: '800' }}>
+              <Text style={{ color: c.primary, fontSize: 16, fontWeight: '800' }}>
                 {post.author.charAt(0)}
               </Text>
             </View>
@@ -1006,7 +1006,7 @@ export default function HomeScreen() {
                 paddingHorizontal: 8,
                 paddingVertical: 4,
                 borderRadius: 5,
-                backgroundColor: '#263348',
+                backgroundColor: c.surfaceAlt,
               }}>
                 <Text style={{
                   color: '#D5A28D',
@@ -1854,7 +1854,7 @@ export default function HomeScreen() {
                   <Text style={{ color: c.danger, fontWeight: '700' }}>Delete account</Text>
                 </Pressable>
                 {signOutError ? (
-                  <Text accessibilityRole="alert" style={{ color: '#B42318', fontSize: 12, lineHeight: 18, marginTop: 12 }}>
+                  <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 12, lineHeight: 18, marginTop: 12 }}>
                     Could not sign out: {signOutError}
                   </Text>
                 ) : null}
@@ -1867,9 +1867,9 @@ export default function HomeScreen() {
                   {signingOut ? (
                     <ActivityIndicator color={c.danger} />
                   ) : (
-                    <LogOut size={18} color="#B42318" />
+                    <LogOut size={18} color={c.danger} />
                   )}
-                  <Text style={{ color: '#B42318', fontWeight: '700' }}>
+                  <Text style={{ color: c.danger, fontWeight: '700' }}>
                     {signingOut ? 'Signing out…' : 'Sign out'}
                   </Text>
                 </Pressable>
@@ -1936,7 +1936,7 @@ export default function HomeScreen() {
                     </>
                   )}
                   {!!privacyPreferencesError && (
-                    <Text accessibilityRole="alert" style={{ color: '#B42318', fontSize: 12, lineHeight: 18, marginTop: 12 }}>
+                    <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 12, lineHeight: 18, marginTop: 12 }}>
                       {privacyPreferencesError}
                     </Text>
                   )}
@@ -2010,7 +2010,7 @@ export default function HomeScreen() {
                   style={{ minHeight: 48, borderWidth: 1, borderColor: c.border, borderRadius: 9, paddingHorizontal: 13, color: c.text }}
                 />
                 {!!deleteAccountError && (
-                  <Text accessibilityRole="alert" style={{ color: '#B42318', fontSize: 12, lineHeight: 18, marginTop: 10 }}>
+                  <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 12, lineHeight: 18, marginTop: 10 }}>
                     {deleteAccountError}
                   </Text>
                 )}
@@ -2032,7 +2032,7 @@ export default function HomeScreen() {
                     accessibilityRole="button"
                     disabled={deletingAccount || deleteAccountConfirmation.trim() !== 'DELETE' || !deleteAccountPassword}
                     onPress={deleteAccount}
-                    style={{ flex: 1, minHeight: 48, backgroundColor: '#B42318', borderRadius: 9, alignItems: 'center', justifyContent: 'center', opacity: deletingAccount || deleteAccountConfirmation.trim() !== 'DELETE' || !deleteAccountPassword ? 0.55 : 1 }}
+                    style={{ flex: 1, minHeight: 48, backgroundColor: c.danger, borderRadius: 9, alignItems: 'center', justifyContent: 'center', opacity: deletingAccount || deleteAccountConfirmation.trim() !== 'DELETE' || !deleteAccountPassword ? 0.55 : 1 }}
                   >
                     {deletingAccount ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Delete account</Text>}
                   </Pressable>
@@ -2084,14 +2084,14 @@ export default function HomeScreen() {
               onPress={publishPost}
               disabled={!canPost || postBusy}
               style={{
-                backgroundColor: canPost && !postBusy ? c.primaryAction : '#263247',
+                backgroundColor: canPost && !postBusy ? c.primaryAction : c.border,
                 paddingHorizontal: 17,
                 paddingVertical: 9,
                 borderRadius: 22,
                 opacity: canPost && !postBusy ? 1 : 0.65,
               }}
             >
-              <Text style={{ color: canPost && !postBusy ? '#FFFFFF' : '#94A3B8', fontWeight: '700', fontSize: 13 }}>
+              <Text style={{ color: canPost && !postBusy ? '#FFFFFF' : c.muted, fontWeight: '700', fontSize: 13 }}>
                 {postBusy ? 'Posting…' : 'Post'}
               </Text>
             </Pressable>
@@ -2153,7 +2153,7 @@ export default function HomeScreen() {
                     </Text>
                   </Pressable>
                 ))}
-                <Text style={{ color: '#94A3B8', fontSize: 11, padding: 9 }}>
+                <Text style={{ color: c.muted, fontSize: 11, padding: 9 }}>
                   Community-specific posting will be enabled when community membership sync is connected.
                 </Text>
               </View>
@@ -2255,7 +2255,7 @@ export default function HomeScreen() {
                     value={value}
                     onChangeText={[setPollQuestion, setPollOptionOne, setPollOptionTwo][index]}
                     placeholder={['Ask a question...', 'Option 1', 'Option 2'][index]}
-                    placeholderTextColor="#64748B"
+                    placeholderTextColor={c.muted}
                     style={{
                       color: c.text, backgroundColor: c.surfaceAlt,
                       borderRadius: 8, paddingHorizontal: 11,
@@ -2279,11 +2279,11 @@ export default function HomeScreen() {
                     borderRadius: 18,
                     backgroundColor: postCategory === category ? c.primaryTint : c.surfaceAlt,
                     borderWidth: 1,
-                    borderColor: postCategory === category ? '#A94A2C' : '#263449',
+                    borderColor: postCategory === category ? c.primary : c.border,
                   }}
                 >
                   <Text style={{
-                    color: postCategory === category ? '#FF9A75' : '#CBD5E1',
+                    color: postCategory === category ? c.primary : c.muted,
                     fontSize: 12, fontWeight: '600',
                   }}>
                     {category}
@@ -2293,7 +2293,7 @@ export default function HomeScreen() {
             </View>
 
             <View style={{
-              height: 1, backgroundColor: '#263449',
+              height: 1, backgroundColor: c.border,
               marginTop: 22, marginBottom: 13,
             }} />
 
@@ -2307,14 +2307,14 @@ export default function HomeScreen() {
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}
               >
                 <Mic size={19} color={c.primary} />
-                <Text style={{ color: '#CBD5E1', fontSize: 12 }}>Voice</Text>
+                <Text style={{ color: c.muted, fontSize: 12 }}>Voice</Text>
               </Pressable>
               <Pressable
                 onPress={() => setPollOpen(value => !value)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}
               >
                 <Users size={19} color={c.primary} />
-                <Text style={{ color: '#CBD5E1', fontSize: 12 }}>Poll</Text>
+                <Text style={{ color: c.muted, fontSize: 12 }}>Poll</Text>
               </Pressable>
               <View style={{ flex: 1 }} />
               <Text style={{ color: draft.length >= 3000 ? c.primary : c.muted, fontSize: 11 }}>
@@ -2343,7 +2343,7 @@ export default function HomeScreen() {
           top: Math.max(insets.top, 12) + 62,
           alignSelf: 'center',
           zIndex: 20,
-          backgroundColor: '#1E293B',
+          backgroundColor: c.surfaceAlt,
           borderRadius: 22,
           paddingHorizontal: 20,
           paddingVertical: 11,
@@ -2407,12 +2407,12 @@ export default function HomeScreen() {
               width: 34,
               height: 34,
               borderRadius: 17,
-              backgroundColor: '#263348',
+              backgroundColor: c.surfaceAlt,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <UserRound size={18} color="#F4B49C" />
+            <UserRound size={18} color={c.primary} />
           </Pressable>
         </View>
       </View>
