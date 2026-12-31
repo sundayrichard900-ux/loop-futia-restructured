@@ -68,6 +68,16 @@ export async function loadConversations(userId: string): Promise<ConversationSum
     ? await supabase.from('profiles').select('id,display_name,username,avatar_url').in('id', profileIds)
     : { data: [], error: null };
   if (profilesResult.error) throw profilesResult.error;
+  const [blocksResult, mutesResult] = await Promise.all([
+    supabase.from('user_blocks').select('blocked_id').eq('blocker_id', userId),
+    supabase.from('user_mutes').select('muted_id').eq('muter_id', userId),
+  ]);
+  if (blocksResult.error) throw blocksResult.error;
+  if (mutesResult.error) throw mutesResult.error;
+  const excludedUsers = new Set([
+    ...(blocksResult.data ?? []).map(row => row.blocked_id),
+    ...(mutesResult.data ?? []).map(row => row.muted_id),
+  ]);
   const profileMap = new Map((profilesResult.data ?? []).map(profile => [profile.id, profile]));
   const membersByConversation = new Map<string, Array<{ id: string; name: string; avatarUrl: string | null }>>();
   for (const row of membersResult.data ?? []) {
@@ -93,7 +103,9 @@ export async function loadConversations(userId: string): Promise<ConversationSum
   }));
   return memberships.filter(row => row.conversations).map((membership, index) => {
     const conversation = membership.conversations!;
-    const members = membersByConversation.get(conversation.id) ?? [];
+    const allMembers = membersByConversation.get(conversation.id) ?? [];
+    const members = allMembers.filter(member => !excludedUsers.has(member.id));
+    if (conversation.kind === 'direct' && allMembers.some(member => excludedUsers.has(member.id))) return null;
     const latest = latestByConversation.get(conversation.id);
     const directPerson = members[0];
     const title = conversation.kind === 'group' ? conversation.title ?? 'Group conversation' : directPerson?.name ?? 'LOOP member';
@@ -105,7 +117,7 @@ export async function loadConversations(userId: string): Promise<ConversationSum
       lastMessage: preview, lastMessageAt: latest?.created_at ?? conversation.last_message_at,
       unreadCount: unreadCounts[index] ?? 0, members,
     };
-  }).sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
+  }).filter((item): item is ConversationSummary => item !== null).sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
 }
 
 export async function loadMessages(conversationId: string, before?: string, pageSize = 50): Promise<ChatMessage[]> {
