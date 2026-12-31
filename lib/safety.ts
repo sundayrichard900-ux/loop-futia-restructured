@@ -1,3 +1,4 @@
+import { dispatchPushForEvent } from './notifications';
 import { supabase } from './supabase';
 export type ReportTarget = 'post' | 'comment' | 'profile' | 'message' | 'community';
 export type ReportReason = 'spam' | 'harassment' | 'hate' | 'violence' | 'sexual_content' | 'misinformation' | 'impersonation' | 'other';
@@ -20,8 +21,9 @@ export async function loadSavedPostIds() {
 export async function repostPost(postId: string, quote = '') {
   const user = (await supabase.auth.getUser()).data.user;
   if (!user) throw new Error('Sign in to repost.');
-  const { error } = await supabase.from('post_reposts').upsert({ post_id: postId, user_id: user.id, quote: quote.trim().slice(0, 1000) }, { onConflict: 'post_id,user_id' });
+  const { error } = await supabase.rpc('repost_post', { p_post_id: postId, p_quote: quote.trim().slice(0, 1000) });
   if (error) throw error;
+  void dispatchPushForEvent('repost','post',postId);
 }
 export async function reportContent(input: { targetType: ReportTarget; targetId: string; reason: ReportReason; details?: string }) {
   const user = (await supabase.auth.getUser()).data.user;
