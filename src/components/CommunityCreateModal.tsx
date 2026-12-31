@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, View } from 'react-native';
 import { ThemedText as Text, ThemedTextInput as TextInput } from './ThemedText';
-import { X } from 'lucide-react-native';
+import { Plus, X } from 'lucide-react-native';
 import { createCommunity, type CommunityPrivacy } from '../../lib/communities';
 
 type Props = {
@@ -50,4 +50,35 @@ export function CommunityCreateModal({ visible, colors, onClose, onCreated }: Pr
       </View>
     </View>
   </Modal>;
+}
+
+type TriggerProps = {
+  colors: Props['colors'];
+  onCreated: () => void | Promise<void>;
+};
+
+export function CommunityCreateTrigger({ colors, onCreated }: TriggerProps) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Create a community"
+        onPress={() => setVisible(true)}
+        style={{ backgroundColor: colors.primaryAction, paddingHorizontal: 13, paddingVertical: 11, borderRadius: 9, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+      >
+        <Plus size={16} color="#FFFFFF" />
+        <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Create</Text>
+      </Pressable>
+      <CommunityCreateModal
+        visible={visible}
+        colors={colors}
+        onClose={() => setVisible(false)}
+        onCreated={() => {
+          setVisible(false);
+          void onCreated();
+        }}
+      />
+    </>
+  );
 }
