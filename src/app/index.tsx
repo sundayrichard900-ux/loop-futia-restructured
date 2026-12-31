@@ -24,6 +24,11 @@ import { AccentThemes, Colors, FontFamilies, FontThemes, type AccentTheme, type 
 import { PRIVACY_POLICY_VERSION } from '@/constants/legalDocuments';
 import { useAppearance } from '@/contexts/appearance-context';
 import { Avatar } from '@/components/Avatar';
+import { NewChatModal } from '@/components/NewChatModal';
+import { CommunityCreateModal } from '@/components/CommunityCreateModal';
+import { loadConversations, loadMessages, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
+import { loadCommunities, joinCommunity, type Community } from '../../lib/communities';
+import { queueMessage, removeQueuedMessage, listQueuedMessages, updateQueuedMessageFailure, cacheValue, readCachedValue } from '../../lib/offline-cache';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
@@ -141,6 +146,12 @@ export default function HomeScreen() {
   const shareCardRef = useRef<any>(null);
   const [communityQuery, setCommunityQuery] = useState('');
   const [communityFilter, setCommunityFilter] = useState('All');
+  const [communityScope, setCommunityScope] = useState<'Discover' | 'Joined' | 'Requests'>('Discover');
+  const [communityItems, setCommunityItems] = useState<Community[]>([]);
+  const [communityLoading, setCommunityLoading] = useState(false);
+  const [communityError, setCommunityError] = useState('');
+  const [communityBusyIds, setCommunityBusyIds] = useState<Record<string, boolean>>({});
+  const [communityCreateOpen, setCommunityCreateOpen] = useState(false);
 
   const [composerReturnTab, setComposerReturnTab] = useState('Home');
   const [audience, setAudience] = useState('Everyone');
@@ -159,7 +170,15 @@ export default function HomeScreen() {
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
   const [chatQuery, setChatQuery] = useState('');
   const [chatDraft, setChatDraft] = useState('');
-  const [chatMessages, setChatMessages] = useState<Record<string, { id: number; text: string; mine: boolean; time: string }[]>>({});
+  const [chatMessages, setChatMessages] = useState<Record<string, ChatMessage[]>>({});
+  const [chatItems, setChatItems] = useState<ConversationSummary[]>([]);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState('');
+  const [chatSending, setChatSending] = useState(false);
+  const [chatReplyTo, setChatReplyTo] = useState<ChatMessage | null>(null);
+  const [chatTypingIds, setChatTypingIds] = useState<string[]>([]);
+  const [newChatOpen, setNewChatOpen] = useState(false);
+  const typingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [profileTab, setProfileTab] = useState('Posts');
   const [showSettings, setShowSettings] = useState(false);
   const [dataSaver, setDataSaver] = useState(false);
@@ -183,6 +202,74 @@ export default function HomeScreen() {
   });
 
   const { session, loading: authLoading, signOut } = useAuth();
+
+  useEffect(() => {
+    const userId = session?.user.id;
+    if (!userId || activeTab !== 'Chats') return;
+    let active = true;
+    setChatLoading(true);
+    setChatError('');
+    const refresh = async () => {
+      try {
+        const items = await loadConversations(userId);
+        if (active) setChatItems(items);
+      } catch (error) {
+        if (active) setChatError(error instanceof Error ? error.message : 'Chats could not be loaded.');
+      } finally {
+        if (active) setChatLoading(false);
+      }
+    };
+    void refresh();
+    const unsubscribe = subscribeToInbox(() => { void refresh(); });
+    return () => { active = false; unsubscribe(); };
+  }, [session?.user.id, activeTab]);
+
+  useEffect(() => {
+    const userId = session?.user.id;
+    if (!userId || activeTab !== 'Communities') return;
+    let active = true;
+    setCommunityLoading(true);
+    setCommunityError('');
+    loadCommunities(userId, communityQuery)
+      .then(items => { if (active) setCommunityItems(items); })
+      .catch(error => { if (active) setCommunityError(error instanceof Error ? error.message : 'Communities could not be loaded.'); })
+      .finally(() => { if (active) setCommunityLoading(false); });
+    return () => { active = false; };
+  }, [session?.user.id, activeTab, communityQuery]);
+
+  useEffect(() => {
+    const userId = session?.user.id;
+    if (!userId || !selectedChat || activeTab !== 'Chats') return;
+    let active = true;
+    setChatTypingIds([]);
+    loadMessages(selectedChat)
+      .then(messages => { if (active) setChatMessages(current => ({ ...current, [selectedChat]: messages })); })
+      .catch(error => { if (active) setChatError(error instanceof Error ? error.message : 'Messages could not be loaded.'); });
+    void markConversationRead(selectedChat, userId).catch(error => console.warn('Read receipt update failed:', error));
+    const unsubscribe = subscribeToConversation(selectedChat, message => {
+      if (!active || message.senderId === userId) return;
+      setChatMessages(current => {
+        const existing = current[selectedChat] ?? [];
+        if (existing.some(item => item.id === message.id || item.clientMessageId === message.clientMessageId)) return current;
+        return { ...current, [selectedChat]: [...existing, message] };
+      });
+      void markConversationRead(selectedChat, userId).catch(() => undefined);
+    }, ids => { if (active) setChatTypingIds(ids.filter(id => id !== userId)); });
+    return () => { active = false; unsubscribe(); };
+  }, [session?.user.id, selectedChat, activeTab]);
+
+  useEffect(() => {
+    if (!selectedChat || !session?.user.id || activeTab !== 'Chats') return;
+    if (typingTimeout.current) clearTimeout(typingTimeout.current);
+    if (!chatDraft.trim()) {
+      void setTypingState(selectedChat, session.user.id, false).catch(() => undefined);
+      return;
+    }
+    typingTimeout.current = setTimeout(() => {
+      void setTypingState(selectedChat, session.user.id, true).catch(() => undefined);
+    }, 350);
+    return () => { if (typingTimeout.current) clearTimeout(typingTimeout.current); };
+  }, [chatDraft, selectedChat, session?.user.id, activeTab]);
 
   const chooseAccentTheme = async (value: AccentTheme) => {
     try {
@@ -1248,22 +1335,48 @@ export default function HomeScreen() {
   ) : null;
 
 
-  // Until the conversations and community APIs are connected, keep these
-  // collections empty rather than rendering fabricated people or groups.
-  const communityItems: Array<{ id: string; name: string; type: string; members: string; description: string; access: 'open' | 'private' }> = [];
-  const chatItems: Array<{ id: string; name: string; detail: string; preview: string; time: string; unreadCount?: number }> = [];
-
-  const sendChatMessage = () => {
-    const content = chatDraft.trim();
-    if (!content || !selectedChat) return;
-    setChatMessages(current => ({
-      ...current,
-      [selectedChat]: [
-        ...(current[selectedChat] || []),
-        { id: Date.now(), text: content, mine: true, time: 'Now' },
-      ],
-    }));
-    setChatDraft('');
+  const sendChatMessage = async (retryMessage?: ChatMessage) => {
+    const content = retryMessage?.body ?? chatDraft.trim();
+    if (!content || !selectedChat || !session?.user.id || chatSending) return;
+    const clientMessageId = retryMessage?.clientMessageId ?? (await import('../../lib/messaging')).createClientMessageId();
+    const optimistic: ChatMessage = retryMessage ?? {
+      id: 'local-' + clientMessageId, conversationId: selectedChat, clientMessageId,
+      senderId: session.user.id, senderName: profile?.display_name ?? 'You',
+      senderAvatar: profile?.avatar_url ?? null, body: content, type: 'text', media: [],
+      replyToId: chatReplyTo?.id ?? null, createdAt: new Date().toISOString(),
+      editedAt: null, deletedAt: null, status: 'sending', readAt: null,
+    };
+    setChatMessages(current => {
+      const existing = current[selectedChat] ?? [];
+      if (existing.some(message => message.clientMessageId === clientMessageId)) {
+        return { ...current, [selectedChat]: existing.map(message => message.clientMessageId === clientMessageId ? { ...optimistic, status: 'sending' } : message) };
+      }
+      return { ...current, [selectedChat]: [...existing, optimistic] };
+    });
+    if (!retryMessage) { setChatDraft(''); setChatReplyTo(null); }
+    setChatSending(true);
+    try {
+      const sent = await sendChatMessageApi({
+        conversationId: selectedChat, body: content, type: optimistic.type === 'system' ? 'text' : optimistic.type,
+        media: optimistic.media, replyToId: optimistic.replyToId, clientMessageId,
+      });
+      setChatMessages(current => ({
+        ...current,
+        [selectedChat]: (current[selectedChat] ?? []).map(message => message.clientMessageId === clientMessageId ? sent : message),
+      }));
+      await removeQueuedMessage(clientMessageId);
+      const refreshed = await loadConversations(session.user.id);
+      setChatItems(refreshed);
+      void setTypingState(selectedChat, session.user.id, false).catch(() => undefined);
+    } catch (error) {
+      await queueMessage({ clientMessageId, conversationId: selectedChat, payload: { body: content, type: optimistic.type, media: optimistic.media, replyToId: optimistic.replyToId } });
+      await updateQueuedMessageFailure(clientMessageId, error instanceof Error ? error.message : 'Send failed');
+      setChatMessages(current => ({
+        ...current,
+        [selectedChat]: (current[selectedChat] ?? []).map(message => message.clientMessageId === clientMessageId ? { ...message, status: 'failed' } : message),
+      }));
+      setChatError('Message not sent. It is saved on this device; tap Retry when you are online.');
+    } finally { setChatSending(false); }
   };
 
   const otherTab = () => {
