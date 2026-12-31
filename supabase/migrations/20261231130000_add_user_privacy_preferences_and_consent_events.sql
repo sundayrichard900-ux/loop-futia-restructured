@@ -82,9 +82,9 @@ begin
   )
   values (
     new.id,
-    metadata ->> 'analytics_enabled' = 'true',
-    metadata ->> 'personalization_enabled' = 'true',
-    metadata ->> 'marketing_enabled' = 'true'
+    coalesce(metadata ->> 'analytics_enabled' = 'true', false),
+    coalesce(metadata ->> 'personalization_enabled' = 'true', false),
+    coalesce(metadata ->> 'marketing_enabled' = 'true', false)
   )
   on conflict (user_id) do nothing;
 
