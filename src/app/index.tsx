@@ -1977,7 +1977,7 @@ export default function HomeScreen() {
                         }}><Text style={{ color: c.primary, fontSize: 9, fontWeight: '800' }}>{inviteBusyIds[item.id] ? '...' : 'Invite'}</Text></Pressable>
                         {item.role === 'moderator' ? <Pressable onPress={() => confirmLeaveCommunity(item)}><Text style={{ color: c.muted, fontSize: 9, fontWeight: '800' }}>Leave</Text></Pressable> : null}
                       </View>
-                    ) : item.role !== 'owner' ? (
+                    ) : (
                       <Pressable onPress={() => confirmLeaveCommunity(item)}><Text style={{ color: c.muted, fontSize: 9, fontWeight: '800' }}>Leave</Text></Pressable>
                     ) : null}
                   </View>
