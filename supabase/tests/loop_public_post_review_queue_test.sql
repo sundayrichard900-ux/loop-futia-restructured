@@ -149,10 +149,10 @@ set local role service_role;
 
 select results_eq(
   $$select report_id from public.list_loop_public_post_reports(50, null, null) order by reported_at, report_id$$,
-  $values
+  $$values
     ('40000000-0000-4000-8000-000000000001'::uuid),
     ('40000000-0000-4000-8000-000000000006'::uuid)
-  $,
+  $$,
   'queue returns only reports for public global posts and excludes follower, community, and message reports'
 );
 
