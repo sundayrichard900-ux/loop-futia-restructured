@@ -55,3 +55,32 @@ export async function reviewCommunityRequest(communityId: string, userId: string
   const { error } = await supabase.rpc('review_community_membership', { p_community_id: communityId, p_user_id: userId, p_decision: decision });
   if (error) throw error;
 }
+
+export type CommunityJoinRequest = {
+  userId: string; displayName: string; username: string; avatarUrl: string | null; createdAt: string;
+};
+export async function loadCommunityRequests(communityId: string): Promise<CommunityJoinRequest[]> {
+  const { data, error } = await supabase.from('community_members')
+    .select('user_id,created_at,profile:profiles!community_members_user_id_fkey(display_name,username,avatar_url)')
+    .eq('community_id', communityId).eq('status', 'pending').order('created_at', { ascending: true });
+  if (error) throw error;
+  return (data ?? []).map(row => {
+    const profile = Array.isArray(row.profile) ? row.profile[0] : row.profile;
+    return {
+      userId: row.user_id, displayName: profile?.display_name ?? 'LOOP member',
+      username: profile?.username ?? '', avatarUrl: profile?.avatar_url ?? null, createdAt: row.created_at,
+    };
+  });
+}
+export async function createCommunityInvite(communityId: string, maxUses: number | null = null) {
+  const { data, error } = await supabase.rpc('create_community_invite', {
+    p_community_id: communityId, p_max_uses: maxUses, p_expires_at: null,
+  });
+  if (error) throw error;
+  return data as string;
+}
+export async function redeemCommunityInvite(token: string) {
+  const { data, error } = await supabase.rpc('redeem_community_invite', { p_token: token });
+  if (error) throw error;
+  return data as string;
+}
