@@ -178,6 +178,7 @@ export default function HomeScreen() {
   const [audienceOpen, setAudienceOpen] = useState(false);
   const [postCategory, setPostCategory] = useState('Gist');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [photoAspectRatio, setPhotoAspectRatio] = useState(1.5);
   const [voiceUri, setVoiceUri] = useState<string | null>(null);
   const [pollOpen, setPollOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
@@ -1109,6 +1110,7 @@ export default function HomeScreen() {
       });
       if (!result.canceled && result.assets?.[0]?.uri) {
         setPhotoUri(result.assets[0].uri);
+        if (result.assets[0].width && result.assets[0].height) setPhotoAspectRatio(result.assets[0].width / result.assets[0].height);
       }
     } catch {
       Alert.alert('Photo unavailable', 'The photo picker could not be opened.');
@@ -1165,7 +1167,7 @@ export default function HomeScreen() {
     try {
       const media: Array<{ path: string; url: string; mimeType: string; kind: string }> = [];
       if (photoUri) {
-        const uploaded = await uploadPostImage(photoUri);
+        const uploaded = await uploadPostImage(photoUri, photoAspectRatio);
         media.push({ ...uploaded, kind: 'image' });
       }
       if (voiceUri) {
@@ -1187,6 +1189,7 @@ export default function HomeScreen() {
       setDraftSaved(false);
       void cacheValue('post-draft:' + session.user.id, null).catch(() => undefined);
       setPhotoUri(null);
+      setPhotoAspectRatio(1.5);
       setVoiceUri(null);
       setPollOpen(false);
       setPollQuestion('');
@@ -1438,7 +1441,7 @@ export default function HomeScreen() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 9 }}>
               {post.media.filter(item => item.kind === 'image' && item.url).map((item,index) => (
                 <Image key={item.path ?? index} source={{ uri: item.url }} resizeMode="cover"
-                  style={{ width: post.media.filter(value => value.kind === 'image' && value.url).length === 1 ? '100%' : '48%', aspectRatio: post.media.filter(value => value.kind === 'image' && value.url).length === 1 ? 1.55 : 1, borderRadius: 11 }} />
+                  style={{ width: post.media.filter(value => value.kind === 'image' && value.url).length === 1 ? '100%' : '48%', aspectRatio: item.aspectRatio ?? (post.media.filter(value => value.kind === 'image' && value.url).length === 1 ? 1.55 : 1), borderRadius: 11 }} />
               ))}
             </View>
           ) : null}
@@ -1809,8 +1812,9 @@ export default function HomeScreen() {
       if (!permission.granted) throw new Error('Photo library permission is required.');
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.78 });
       if (result.canceled || !result.assets[0]) return;
-      const uploaded = await uploadPostImage(result.assets[0].uri);
-      await sendChatAttachment('image', [{ path: uploaded.path, url: uploaded.url, mimeType: uploaded.mimeType }]);
+      const ratio = result.assets[0].width && result.assets[0].height ? result.assets[0].width / result.assets[0].height : undefined;
+      const uploaded = await uploadPostImage(result.assets[0].uri, ratio);
+      await sendChatAttachment('image', [{ path: uploaded.path, url: uploaded.url, mimeType: uploaded.mimeType, aspectRatio: uploaded.aspectRatio }]);
     } catch (error) {
       Alert.alert('Photo not sent', error instanceof Error ? error.message : 'Please try again.');
     } finally { setChatSending(false); }
@@ -1999,7 +2003,7 @@ export default function HomeScreen() {
                 return (
                   <Pressable key={message.clientMessageId} onLongPress={() => setChatReplyTo(message)} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: mine ? c.primaryAction : c.chatBubble, padding: 12, borderRadius: 13, borderWidth: message.status === 'failed' ? 1 : 0, borderColor: '#D94848' }}>
                     {reply ? <View style={{ borderLeftWidth: 2, borderLeftColor: mine ? '#FFFFFF99' : c.primary, paddingLeft: 8, marginBottom: 7 }}><Text numberOfLines={1} style={{ color: mine ? '#FFFFFFBB' : c.muted, fontSize: 10 }}>{reply.senderName}: {reply.body}</Text></View> : null}
-                    {message.type === 'image' && message.media[0]?.url ? <Image source={{ uri: message.media[0].url }} style={{ width: 210, height: 170, borderRadius: 9, marginBottom: 7 }} resizeMode="cover" /> : null}
+                    {message.type === 'image' && message.media[0]?.url ? <Image source={{ uri: message.media[0].url }} style={{ width: 210, height: Math.max(100, Math.min(230, 210 / (message.media[0]?.aspectRatio ?? 1.25))), borderRadius: 9, marginBottom: 7 }} resizeMode="contain" /> : null}
                     {message.type === 'audio' && message.media[0]?.path ? (
                       <VoiceMessagePlayer path={message.media[0].path} waveform={message.media[0].waveform} mine={mine} />
                     ) : null}
@@ -2308,7 +2312,7 @@ export default function HomeScreen() {
                       </View>
                       <Text numberOfLines={5} style={{ color: c.text, fontSize: 13, lineHeight: 20, marginTop: 10 }}>{post.content}</Text>
                       {post.media?.filter(item => item.kind === 'image' && item.url).length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 9 }}>
-                        {post.media.filter(item => item.kind === 'image' && item.url).map((item,index) => <Image key={item.path ?? index} source={{ uri: item.url }} style={{ width: 145, height: 110, borderRadius: 9, marginRight: 7 }} resizeMode="cover" />)}
+                        {post.media.filter(item => item.kind === 'image' && item.url).map((item,index) => <Image key={item.path ?? index} source={{ uri: item.url }} style={{ width: 145, height: Math.max(90, Math.min(190, 145 / (item.aspectRatio ?? 1.3))), borderRadius: 9, marginRight: 7 }} resizeMode="contain" />)}
                       </ScrollView> : null}
                       <Text style={{ color: c.muted, fontSize: 10, marginTop: 9 }}>{post.likes} likes · {post.commentCount} comments</Text>
                     </Pressable>
@@ -2980,7 +2984,7 @@ export default function HomeScreen() {
               <View style={{ marginTop: 12, alignSelf: 'flex-start' }}>
                 <Image
                   source={{ uri: photoUri }}
-                  style={{ width: 150, height: 150, borderRadius: 12 }}
+                  style={{ width: 220, height: Math.max(110, Math.min(260, 220 / photoAspectRatio)), borderRadius: 12 }} resizeMode="contain"
                 />
                 <Pressable
                   onPress={() => setPhotoUri(null)}
