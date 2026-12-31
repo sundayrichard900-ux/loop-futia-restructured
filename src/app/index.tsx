@@ -682,7 +682,7 @@ export default function HomeScreen() {
       setFeedLoading(false);
     }).catch(() => undefined);
 
-    loadFeedPage(session.user.id, followingFeed, null, FEED_PAGE_SIZE)
+    loadFeedPage(session.user.id, followingFeed, null, FEED_PAGE_SIZE, activeFilter === 'Gist' ? 'Gist' : null)
       .then(page => {
         if (requestId !== feedRequestId.current) return;
         setPosts(page.posts);
