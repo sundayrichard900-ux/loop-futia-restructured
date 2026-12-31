@@ -693,7 +693,7 @@ export default function HomeScreen() {
     feedMoreBusy.current = false;
     setPosts([]);
 
-    const cacheKey = 'feed:' + session.user.id + ':' + activeFilter.toLowerCase().replace(/\\s+/g, '-');
+    const cacheKey = 'feed:' + session.user.id + ':' + activeFilter.toLowerCase().replace(/\s+/g, '-');
     void readCachedValue<FeedPage>(cacheKey).then(cached => {
       if (requestId !== feedRequestId.current || !cached) return;
       setPosts(cached.posts);
