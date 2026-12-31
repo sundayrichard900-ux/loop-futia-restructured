@@ -723,6 +723,7 @@ export default function HomeScreen() {
       });
       if (error) throw error;
       setPrivacyPreferencesSaved(true);
+      setFeedReloadKey(current => current + 1);
     } catch (error) {
       setPrivacyPreferencesError(error instanceof Error ? error.message : 'Privacy preferences could not be saved.');
     } finally {
