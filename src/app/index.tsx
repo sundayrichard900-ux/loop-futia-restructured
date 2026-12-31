@@ -2449,7 +2449,7 @@ export default function HomeScreen() {
                   <View style={s.shareCard}>
                     <View style={s.shareCardTop}>
                       <Text style={s.shareCardLogo}>
-                        loop<Text style={{ color: '#E05A2B' }}>.</Text>
+                        loop<Text style={{ color: 'c.primary' }}>.</Text>
                       </Text>
                       <Text style={s.shareCardAudience}>LOOP</Text>
                     </View>
@@ -2472,7 +2472,7 @@ export default function HomeScreen() {
                 <View style={s.shareButtons}>
                   <Pressable
                     onPress={shareAsImage}
-                    style={[s.shareOption, { backgroundColor: '#E05A2B' }]}
+                    style={[s.shareOption, { backgroundColor: 'c.primary' }]}
                   >
                     <Text style={s.shareOptionPrimary}>Share as image</Text>
                   </Pressable>
@@ -2534,7 +2534,7 @@ const s = StyleSheet.create({
     fontWeight: '700', marginTop: 27, marginBottom: 25,
   },
   shareCardDivider: {
-    height: 2, width: 38, backgroundColor: '#E05A2B',
+    height: 2, width: 38, backgroundColor: 'c.primary',
     marginBottom: 14,
   },
   shareCardAuthor: {
