@@ -28,6 +28,7 @@ import { NewChatModal } from '@/components/NewChatModal';
 import { CommunityCreateModal } from '@/components/CommunityCreateModal';
 import { CommunityRequestsModal } from '@/components/CommunityRequestsModal';
 import { InterestOnboardingModal } from '@/components/InterestOnboardingModal';
+import { StoriesStrip } from '@/components/StoriesStrip';
 import { createClientMessageId, loadConversations, loadMessages, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
 import { loadCommunities, joinCommunity, createCommunityInvite, redeemCommunityInvite, type Community } from '../../lib/communities';
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages } from '../../lib/offline-cache';
@@ -1161,64 +1162,15 @@ export default function HomeScreen() {
 
   const home = (
     <>
-      <View style={{ paddingTop: 13, paddingHorizontal: 18 }}>
-        <View style={s.statusHeading}>
-          <Text style={{ color: c.text, fontSize: 17, fontWeight: '800' }}>
-            Your circle
-          </Text>
-          <Text style={{ color: c.muted, fontSize: 11 }}>24h</Text>
+      <View style={{ paddingTop: 13 }}>
+        <View style={{ paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={{ color: c.text, fontSize: 17, fontWeight: '800' }}>Your circle</Text>
+          <Text style={{ color: c.muted, fontSize: 11 }}>24h status</Text>
         </View>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 15, paddingBottom: 15 }}
-        >
-          {[
-            { name: 'Your Story', initials: '+', own: true },
-            { name: 'Ada', initials: 'A' },
-            { name: 'Daniel', initials: 'D' },
-            { name: 'Mira', initials: 'M' },
-            { name: 'Tobi', initials: 'T' },
-            { name: 'Chidi', initials: 'C' },
-            { name: 'SUG Live', initials: 'S' },
-          ].map((item, index) => (
-            <Pressable
-              key={item.name}
-              style={{ width: 61, alignItems: 'center', gap: 6 }}
-              onPress={() => item.own ? openComposer() : undefined}
-            >
-              <View style={{
-                width: 57,
-                height: 57,
-                borderRadius: 29,
-                borderWidth: 2,
-                borderColor: item.own ? c.border : [c.primary, c.sky, c.border][index % 3],
-                padding: 3,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-                <View style={{
-                  width: 47,
-                  height: 47,
-                  borderRadius: 24,
-                  backgroundColor: item.own ? c.surfaceAlt : '#263348',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                  <Text style={{
-                    color: item.own ? c.muted : '#F4B49C',
-                    fontSize: 17,
-                    fontWeight: '800',
-                  }}>{item.initials}</Text>
-                </View>
-              </View>
-              <Text numberOfLines={1} style={{ color: c.muted, fontSize: 10 }}>
-                {item.name}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+        {session?.user.id ? <StoriesStrip
+          userId={session.user.id}
+          colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primaryAction: c.primaryAction, primaryTint: c.primaryTint }}
+        /> : null}
       </View>
 
       <Pressable
