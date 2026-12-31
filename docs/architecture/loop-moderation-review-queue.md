@@ -34,6 +34,21 @@
 
 The client cannot submit post text as the source of truth. It can submit only a report UUID and a bounded decision/rationale. The server retrieves the actual post text from the database.
 
+## Database integration tests
+
+The pgTAP suite at `supabase/tests/loop_public_post_review_queue_test.sql` creates disposable fixture users, posts, community content and reports inside a transaction, then rolls everything back. It checks:
+
+- Service-role-only access to both RPCs and the queue response's omission of reporter identity.
+- Inclusion of a public global post and exclusion of follower-only, community-scoped, private-community and message reports.
+- Rejection of non-moderators and revoked moderators.
+- Atomic report status and audit-row recording, including moderator identity and rationale.
+- Rejection of duplicate decisions and decisions against follower-only posts.
+
+Run it only after applying the migration to an isolated local or Supabase development database with the repository migrations:
+`supabase test db`
+
+Concurrent transaction/lock behavior still requires a two-session integration test; the pgTAP suite verifies the single-transaction authorization and decision invariants.
+
 ## Live project status
 
 - The sole existing LOOP account has an active, audited platform \`admin\` assignment in \`public.loop_moderators\`.
