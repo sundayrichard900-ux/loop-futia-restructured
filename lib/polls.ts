@@ -3,33 +3,21 @@ export type PollOption = { id: string; label: string; votes: number; selected: b
 export type PostPoll = { postId: string; question: string; endsAt: string | null; totalVotes: number; votedOptionId: string | null; options: PollOption[]; closed: boolean };
 export async function loadPolls(postIds: string[]): Promise<Record<string, PostPoll>> {
   if (!postIds.length) return {};
-  const { data: polls, error: pollError } = await supabase.from('post_polls').select('post_id,question,ends_at').in('post_id', postIds);
-  if (pollError) throw pollError;
-  if (!polls?.length) return {};
-  const ids = polls.map(poll => poll.post_id);
-  const [optionsResult, votesResult, userResult] = await Promise.all([
-    supabase.from('poll_options').select('id,post_id,label,position').in('post_id', ids).order('position'),
-    supabase.from('poll_votes').select('post_id,option_id,user_id').in('post_id', ids),
-    supabase.auth.getUser(),
-  ]);
-  if (optionsResult.error) throw optionsResult.error;
-  if (votesResult.error) throw votesResult.error;
-  const userId = userResult.data.user?.id;
+  const { data, error } = await supabase.rpc('get_poll_results', { p_post_ids: postIds });
+  if (error) throw error;
   const result: Record<string, PostPoll> = {};
-  for (const poll of polls) {
-    const options = (optionsResult.data ?? []).filter(option => option.post_id === poll.post_id);
-    const votes = (votesResult.data ?? []).filter(vote => vote.post_id === poll.post_id);
-    const selected = votes.find(vote => vote.user_id === userId)?.option_id ?? null;
-    result[poll.post_id] = {
-      postId: poll.post_id, question: poll.question, endsAt: poll.ends_at,
-      totalVotes: votes.length, votedOptionId: selected,
-      closed: !!poll.ends_at && new Date(poll.ends_at).getTime() <= Date.now(),
-      options: options.map(option => ({
-        id: option.id, label: option.label,
-        votes: votes.filter(vote => vote.option_id === option.id).length,
-        selected: selected === option.id,
-      })),
+  for (const row of data ?? []) {
+    const poll = result[row.post_id] ?? {
+      postId: row.post_id, question: row.question, endsAt: row.ends_at,
+      totalVotes: 0, votedOptionId: row.viewer_option_id ?? null,
+      options: [], closed: !!row.ends_at && new Date(row.ends_at).getTime() <= Date.now(),
     };
+    poll.totalVotes += Number(row.vote_count);
+    poll.options.push({
+      id: row.option_id, label: row.option_label,
+      votes: Number(row.vote_count), selected: row.viewer_option_id === row.option_id,
+    });
+    result[row.post_id] = poll;
   }
   return result;
 }
