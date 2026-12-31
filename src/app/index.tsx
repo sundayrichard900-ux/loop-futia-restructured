@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {
   useAudioRecorder,
@@ -1729,7 +1729,7 @@ export default function HomeScreen() {
     }
   };
 
-  const syncQueuedMessages = async () => {
+  const syncQueuedMessages = useCallback(async () => {
     if (!session?.user.id) return;
     const queued = await listQueuedMessages();
     for (const item of queued) {
@@ -1762,7 +1762,7 @@ export default function HomeScreen() {
       }
     }
     setChatItems(await loadConversations(session.user.id));
-  };
+  }, [session?.user.id]);
 
   useEffect(() => {
     if (!session?.user.id) return;
@@ -1771,7 +1771,7 @@ export default function HomeScreen() {
       if (state === 'active') void syncQueuedMessages().catch(error => console.warn('Queued message sync paused:',error));
     });
     return () => subscription.remove();
-  }, [session?.user.id]);
+  }, [syncQueuedMessages]);
 
   const handleChatDraftChange = (value: string) => {
     setChatDraft(value);
