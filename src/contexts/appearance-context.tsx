@@ -16,12 +16,23 @@ type AppearanceContextValue = {
   setAccentTheme: (value: AccentTheme) => Promise<void>;
 };
 
+type StoredPreferences = {
+  userId: string | null;
+  appearanceMode: AppearanceMode;
+  accentTheme: AccentTheme;
+};
+
 const AppearanceContext = createContext<AppearanceContextValue | null>(null);
 
 export function AppearanceProvider({ userId, children }: { userId: string | null; children: ReactNode }) {
   const systemColorScheme = useColorScheme();
-  const [appearanceMode, setAppearanceModeState] = useState<AppearanceMode>('system');
-  const [accentTheme, setAccentThemeState] = useState<AccentTheme>('blue');
+  const [storedPreferences, setStoredPreferences] = useState<StoredPreferences>({
+    userId: null,
+    appearanceMode: 'system',
+    accentTheme: 'blue',
+  });
+  const appearanceMode = storedPreferences.userId === userId ? storedPreferences.appearanceMode : 'system';
+  const accentTheme = storedPreferences.userId === userId ? storedPreferences.accentTheme : 'blue';
   const preferenceLoadVersion = useRef(0);
   const appearanceWriteVersion = useRef(0);
   const accentWriteVersion = useRef(0);
@@ -35,8 +46,6 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
 
     confirmedAppearanceMode.current = 'system';
     confirmedAccentTheme.current = 'blue';
-    setAppearanceModeState('system');
-    setAccentThemeState('blue');
 
     const loadPreference = async () => {
       if (!userId) return;
@@ -56,8 +65,7 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
       const nextAccent = accent && accent in AccentThemes ? accent as AccentTheme : 'blue';
       confirmedAppearanceMode.current = nextMode;
       confirmedAccentTheme.current = nextAccent;
-      setAppearanceModeState(nextMode);
-      setAccentThemeState(nextAccent);
+      setStoredPreferences({ userId, appearanceMode: nextMode, accentTheme: nextAccent });
     };
     void loadPreference();
     return () => { active = false; };
@@ -84,16 +92,26 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
     const requestVersion = ++appearanceWriteVersion.current;
     if (!userId) {
       confirmedAppearanceMode.current = value;
-      setAppearanceModeState(value);
+      setStoredPreferences(current => ({
+        userId: null,
+        appearanceMode: value,
+        accentTheme: current.userId === null ? current.accentTheme : 'blue',
+      }));
       return;
     }
-    setAppearanceModeState(value);
+    setStoredPreferences(current => ({
+      userId,
+      appearanceMode: value,
+      accentTheme: current.userId === userId ? current.accentTheme : 'blue',
+    }));
     try {
       await persistPreference({ appearance_mode: value });
       confirmedAppearanceMode.current = value;
     } catch (error) {
       if (requestVersion === appearanceWriteVersion.current) {
-        setAppearanceModeState(confirmedAppearanceMode.current);
+        setStoredPreferences(current => current.userId === userId
+          ? { ...current, appearanceMode: confirmedAppearanceMode.current }
+          : current);
       }
       throw error;
     }
@@ -105,16 +123,26 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
     const requestVersion = ++accentWriteVersion.current;
     if (!userId) {
       confirmedAccentTheme.current = value;
-      setAccentThemeState(value);
+      setStoredPreferences(current => ({
+        userId: null,
+        appearanceMode: current.userId === null ? current.appearanceMode : 'system',
+        accentTheme: value,
+      }));
       return;
     }
-    setAccentThemeState(value);
+    setStoredPreferences(current => ({
+      userId,
+      appearanceMode: current.userId === userId ? current.appearanceMode : 'system',
+      accentTheme: value,
+    }));
     try {
       await persistPreference({ accent_theme: value });
       confirmedAccentTheme.current = value;
     } catch (error) {
       if (requestVersion === accentWriteVersion.current) {
-        setAccentThemeState(confirmedAccentTheme.current);
+        setStoredPreferences(current => current.userId === userId
+          ? { ...current, accentTheme: confirmedAccentTheme.current }
+          : current);
       }
       throw error;
     }
