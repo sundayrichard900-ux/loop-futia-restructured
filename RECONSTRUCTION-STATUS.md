@@ -1,25 +1,35 @@
 # LOOP — Global social platform reconstruction
 
-This pass adapts the selected visual direction to the existing Expo Router / React Native application.
+This branch preserves the existing authentication work and removes institution-specific product assumptions. LOOP is being built as a global social platform open to everyone who meets the minimum-age requirements.
 
-## Applied
-- Warm alabaster canvas, deep indigo text, terracotta primary actions, teal/gold secondary accents.
-- Lighter, full-width feed rows with hairline separators instead of heavy post cards.
-- Feed header with search, messages and profile shortcuts.
-- Search field filters the local feed preview.
-- 24-hour status/story strip in the feed layout.
-- Updated community directory presentation and more deliberate Chats/Profile empty states.
-- Profile appearance control for light/dark mode.
-- App display name and splash/adaptive-icon background updated for LOOP.
-- Existing post, like, comment, nested reply and share interactions retained.
+## Applied in this branch
+- Global product identity and registration copy; no school, university or student-status gate.
+- Generic interest-based community examples and removal of institution verification prompts.
+- App display name changed to LOOP.
+- Profile/social data model no longer requests or displays the legacy department field.
+- Signup requires a minimum-age declaration, versioned Terms acceptance and Privacy Policy acknowledgement.
+- Optional analytics, personalisation and marketing choices are separate and default to off.
+- Supabase stores versioned consent events, minimum-age declarations and per-user privacy preferences with row-level security.
+- Settings includes privacy-preference controls, policy links and a confirmed account-deletion flow.
+- Authenticated account deletion runs through a server-side Edge Function, requires recent password reauthentication and a typed DELETE confirmation.
+- Privacy Policy and Terms of Service drafts are included in the repository and clearly marked as drafts.
 
-## Still prototype/local-only
-- Feed posts, status items, likes, comments and replies remain local in-memory preview data.
-- Communities are presentation categories, not yet loaded from a database.
-- Chats and profile are structured preview states, not connected features.
-- Privacy controls, account deletion and several server-backed social features are not implemented in this visual pass.
+## Still prototype or not ready for public release
+- Analytics, personalised recommendation processing and marketing delivery are not active; the current settings only store the user's choices.
+- Communities and group creation are still preview states and are not yet backed by the database.
+- Messaging and notifications are not yet connected end to end.
+- Data export is not implemented.
+- Independent age assurance and any required parent/guardian consent for 16–17-year-olds remain legal and implementation blockers.
+- The legal drafts need qualified review, completion of outstanding placeholders, and publication on an official LOOP-controlled policy page.
+- Account deletion and signup consent have not yet been end-to-end tested with a disposable test account. If media storage or additional processors are added, deletion must be extended to cover them.
+
+## Backend changes applied to the connected LOOP Supabase project
+- Added `user_privacy_preferences`, `user_consent_events` and `user_age_attestations` with row-level security.
+- Added a signup trigger that records the required acknowledgements and age declaration and defaults optional choices to off.
+- Added the transactional `save_my_privacy_preferences` RPC, restricted to authenticated users.
+- Deployed the authenticated `delete-account` Edge Function (version 3). It verifies the caller, requires recent sign-in and deletes only the caller's account. Current user-owned records cascade from the Auth user; the project currently has no Storage buckets.
 
 ## Validation
-- TypeScript/TSX syntax transpilation passed for the edited screen and theme files.
-- A full `tsc --noEmit` / Expo build could not be completed in this environment because dependency installation did not finish; the uploaded archive did not include `node_modules`.
-- No `.env` file or credentials are included. Restore the local Supabase environment variables on the device before running the app.
+- Supabase tables, RLS policies, signup trigger, preference RPC and active Edge Function were verified through read-only inspection.
+- A GitHub Actions workflow now runs TypeScript and lint checks, but no workflow run was returned for the latest commit; code checks are therefore not yet confirmed passing.
+- No production release or merge to `main` has been performed.
