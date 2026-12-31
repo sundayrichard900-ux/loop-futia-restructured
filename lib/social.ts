@@ -9,6 +9,8 @@ export type Profile = {
   username: string;
   display_name: string;
   avatar_url: string | null;
+  bio?: string;
+  role_label?: string;
 };
 
 type PostRow = {
@@ -92,7 +94,7 @@ async function loadProfiles(userIds: string[]) {
 
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, username, display_name, avatar_url')
+    .select('id, username, display_name, avatar_url, bio, role_label')
     .in('id', ids);
 
   if (error) throw error;
