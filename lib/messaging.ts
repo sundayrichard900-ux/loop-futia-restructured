@@ -6,7 +6,7 @@ export type ChatMessage = {
   id: string; conversationId: string; clientMessageId: string; senderId: string;
   senderName: string; senderAvatar: string | null; body: string;
   type: MessageType | 'system';
-  media: Array<{ path?: string; url?: string; mimeType?: string; durationMs?: number; waveform?: number[] }>;
+  media: Array<{ path?: string; url?: string; mimeType?: string; durationMs?: number; waveform?: number[]; aspectRatio?: number }>;
   replyToId: string | null; createdAt: string; editedAt: string | null;
   deletedAt: string | null; status: 'sending' | 'sent' | 'failed'; readAt: string | null;
 };
