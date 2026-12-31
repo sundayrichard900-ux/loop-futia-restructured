@@ -52,6 +52,7 @@ export type SocialPost = {
   commentCount: number;
   profile: Profile | null;
   media: Array<{ path?: string; url?: string; mimeType?: string; kind?: string; aspectRatio?: number }>;
+  feedId?: string; isRepost?: boolean; repostQuote?: string; repostedAt?: string;
 };
 
 export type SocialComment = {
@@ -500,7 +501,28 @@ export async function loadProfilePosts(profileId: string, viewerId: string, medi
   if (mediaOnly) query = query.not('media','eq','[]');
   const { data, error } = await query;
   if (error) throw error;
-  return enrichPosts((data ?? []) as PostRow[], viewerId);
+  const ownPosts = await enrichPosts((data ?? []) as PostRow[], viewerId);
+  if (mediaOnly) return ownPosts;
+  const { data: repostRows, error: repostError } = await supabase.from('post_reposts')
+    .select('post_id,quote,created_at').eq('user_id',profileId).order('created_at',{ascending:false}).limit(60);
+  if (repostError) throw repostError;
+  const repostIds = (repostRows ?? []).map(row => row.post_id);
+  if (!repostIds.length) return ownPosts;
+  const { data: repostedPosts, error: postError } = await supabase.from('posts')
+    .select('id,user_id,content,tag,created_at,media,audience').in('id',repostIds);
+  if (postError) throw postError;
+  const enrichedReposts = await enrichPosts((repostedPosts ?? []) as PostRow[],viewerId);
+  const byId = new Map(enrichedReposts.map(post => [String(post.id),post]));
+  const reposts = (repostRows ?? []).map(row => {
+    const original = byId.get(String(row.post_id));
+    if (!original) return null;
+    return {
+      ...original, feedId: 'repost:' + profileId + ':' + row.post_id,
+      isRepost: true, repostQuote: row.quote ?? '', repostedAt: row.created_at,
+      createdAt: row.created_at, time: relativeTime(row.created_at),
+    };
+  }).filter((post): post is SocialPost => !!post);
+  return [...ownPosts,...reposts].sort((a,b) => new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime()).slice(0,60);
 }
 
 export async function loadSavedPosts(viewerId: string): Promise<SocialPost[]> {
