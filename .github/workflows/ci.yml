@@ -8,11 +8,13 @@ on:
       - feature/production-frontend-refactor
       - feature/loop-ai-foundation
       - feature/loop-moderation-review-queue
+      - feature/loop-moderation-admin-ui
   pull_request:
     branches:
       - main
       - feature/customizable-accent-themes
       - feature/production-frontend-refactor
+      - feature/loop-moderation-review-queue
 
 jobs:
   quality:
