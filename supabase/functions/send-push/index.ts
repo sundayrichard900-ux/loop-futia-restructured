@@ -54,6 +54,17 @@ Deno.serve(async request => {
     if (!notification || notification.actor_id !== userResult.user.id || notification.recipient_id === userResult.user.id) {
       return new Response(JSON.stringify({ error: 'Notification dispatch is not permitted.' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
+    const [blockResult, muteResult] = await Promise.all([
+      admin.from('user_blocks').select('blocker_id').or(
+        'and(blocker_id.eq.' + notification.recipient_id + ',blocked_id.eq.' + notification.actor_id + '),and(blocker_id.eq.' + notification.actor_id + ',blocked_id.eq.' + notification.recipient_id + ')'
+      ).limit(1),
+      admin.from('user_mutes').select('muter_id').eq('muter_id', notification.recipient_id).eq('muted_id', notification.actor_id).limit(1),
+    ]);
+    if (blockResult.error) throw blockResult.error;
+    if (muteResult.error) throw muteResult.error;
+    if ((blockResult.data ?? []).length || (muteResult.data ?? []).length) {
+      return new Response(JSON.stringify({ sent: 0, reason: 'Recipient filters this actor.' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
     const { data: recipientTokens, error: tokenError } = await admin.from('push_tokens')
       .select('token').eq('user_id', notification.recipient_id);
     if (tokenError) throw tokenError;
@@ -72,12 +83,17 @@ Deno.serve(async request => {
     }));
     const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
     if (expoAccessToken) headers.Authorization = 'Bearer ' + expoAccessToken;
-    const response = await fetch('https://exp.host/--/api/v2/push/send', {
-      method: 'POST', headers, body: JSON.stringify(messages),
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error('Expo Push Service returned HTTP ' + response.status);
-    return new Response(JSON.stringify({ sent: messages.length, result }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    const results = [];
+    for (let offset = 0; offset < messages.length; offset += 100) {
+      const batch = messages.slice(offset, offset + 100);
+      const response = await fetch('https://exp.host/--/api/v2/push/send', {
+        method: 'POST', headers, body: JSON.stringify(batch),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error('Expo Push Service returned HTTP ' + response.status);
+      results.push(result);
+    }
+    return new Response(JSON.stringify({ sent: messages.length, results }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   } catch (error) {
     return new Response(JSON.stringify({ error: error instanceof Error ? error.message : 'Push delivery failed.' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   }
