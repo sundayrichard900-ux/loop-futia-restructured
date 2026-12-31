@@ -17,13 +17,13 @@ export async function loadCommunities(userId: string, search = ''): Promise<Comm
   if (!ids.length) return [];
   const [membershipResult, countResult] = await Promise.all([
     supabase.from('community_members').select('community_id,status,role').eq('user_id', userId).in('community_id', ids),
-    supabase.from('community_members').select('community_id').eq('status', 'active').in('community_id', ids),
+    supabase.rpc('get_community_member_counts', { p_community_ids: ids }),
   ]);
   if (membershipResult.error) throw membershipResult.error;
   if (countResult.error) throw countResult.error;
   const memberships = new Map((membershipResult.data ?? []).map(row => [row.community_id, row]));
   const counts = new Map<string, number>();
-  for (const row of countResult.data ?? []) counts.set(row.community_id, (counts.get(row.community_id) ?? 0) + 1);
+  for (const row of countResult.data ?? []) counts.set(row.community_id, Number(row.member_count));
   return (data ?? []).map(row => {
     const membership = memberships.get(row.id);
     return {
