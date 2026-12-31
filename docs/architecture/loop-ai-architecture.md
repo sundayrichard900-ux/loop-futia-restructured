@@ -270,10 +270,10 @@ The existing production contract document describes fewer storage buckets than c
 
 ## 10. Immediate next work after Stage 1
 
-1. Review the branch/PR integration path and select the canonical application base before implementation branches proliferate.
-2. Inspect the 18 flagged database functions and leaked-password configuration; record intentional grants and required fixes.
+1. Use feature/production-frontend-refactor as the AI implementation base for now; reconcile open PRs before any broader merge to main.
+2. Add authorization and edge-case tests for the 18 flagged database functions; enable leaked-password protection after checking the signup/password flow.
 3. Confirm the exact privacy notice and retention rules for user-initiated AI processing and model-training opt-in.
 4. Select the first hosted model only after a cost, privacy, latency and quality comparison.
-5. Then implement the AI foundation on a feature branch. No production schema, Edge Function, model-provider secret or live algorithm change is part of this architecture-only stage.
+5. Extend CI to cover the AI feature branch and its pull-request base, then implement the AI foundation. No production schema, Edge Function, model-provider secret or live algorithm change is part of this architecture-only stage.
 
 **Stage 1 status:** Initial audit complete and architecture documented for review. The AI work base is feature/production-frontend-refactor; broader branch consolidation, security testing, privacy wording and provider selection remain pre-implementation gates.
