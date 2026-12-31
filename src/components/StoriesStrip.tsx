@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, View, Alert } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, View, Alert } from 'react-native';
+import { ThemedText as Text } from './ThemedText';
 import * as ImagePicker from 'expo-image-picker';
 import { Plus, X } from 'lucide-react-native';
 import { Avatar } from './Avatar';
