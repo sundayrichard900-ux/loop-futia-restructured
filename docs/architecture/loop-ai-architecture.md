@@ -1,6 +1,6 @@
 # LOOP AI — Architecture and Stage 1 Audit
 
-**Status:** Architecture baseline approved for implementation planning  
+**Status:** Architecture baseline drafted for review  
 **Product decisions:** Controlled autonomy; hybrid model strategy  
 **Audit date:** 2026-12-31  
 **Repository baseline:** feature/production-frontend-refactor
