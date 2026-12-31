@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
-import { AccentThemes, Colors, type AccentTheme } from '@/constants/theme';
+import { AccentThemes, Colors, FontFamilies, FontThemes, type AccentTheme, type FontTheme } from '@/constants/theme';
 import { supabase } from '../../lib/supabase';
 
 export type AppearanceMode = 'light' | 'dark' | 'system';
@@ -11,6 +11,8 @@ type AppearanceContextValue = {
   appearanceMode: AppearanceMode;
   mode: ResolvedMode;
   accentTheme: AccentTheme;
+  fontTheme: FontTheme;
+  fontFamily: string;
   colors: Palette;
   setAppearanceMode: (value: AppearanceMode) => Promise<void>;
   setAccentTheme: (value: AccentTheme) => Promise<void>;
@@ -20,6 +22,7 @@ type StoredPreferences = {
   userId: string | null;
   appearanceMode: AppearanceMode;
   accentTheme: AccentTheme;
+  fontTheme: FontTheme;
 };
 
 const AppearanceContext = createContext<AppearanceContextValue | null>(null);
@@ -30,14 +33,18 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
     userId: null,
     appearanceMode: 'system',
     accentTheme: 'blue',
+    fontTheme: 'system',
   });
   const appearanceMode = storedPreferences.userId === userId ? storedPreferences.appearanceMode : 'system';
   const accentTheme = storedPreferences.userId === userId ? storedPreferences.accentTheme : 'blue';
+  const fontTheme = storedPreferences.userId === userId ? storedPreferences.fontTheme : 'system';
   const preferenceLoadVersion = useRef(0);
   const appearanceWriteVersion = useRef(0);
   const accentWriteVersion = useRef(0);
+  const fontWriteVersion = useRef(0);
   const confirmedAppearanceMode = useRef<AppearanceMode>('system');
   const confirmedAccentTheme = useRef<AccentTheme>('blue');
+  const confirmedFontTheme = useRef<FontTheme>('system');
   const persistenceQueue = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
@@ -46,12 +53,13 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
 
     confirmedAppearanceMode.current = 'system';
     confirmedAccentTheme.current = 'blue';
+    confirmedFontTheme.current = 'system';
 
     const loadPreference = async () => {
       if (!userId) return;
       const { data, error } = await supabase
         .from('user_appearance_preferences')
-        .select('appearance_mode, accent_theme')
+        .select('appearance_mode, accent_theme, font_theme')
         .eq('user_id', userId)
         .maybeSingle();
       if (!active || loadVersion !== preferenceLoadVersion.current) return;
@@ -61,17 +69,20 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
       }
       const mode = data?.appearance_mode;
       const accent = data?.accent_theme;
+      const font = data?.font_theme;
       const nextMode = mode === 'light' || mode === 'dark' || mode === 'system' ? mode : 'system';
       const nextAccent = accent && accent in AccentThemes ? accent as AccentTheme : 'blue';
+      const nextFont = font && font in FontThemes ? font as FontTheme : 'system';
       confirmedAppearanceMode.current = nextMode;
       confirmedAccentTheme.current = nextAccent;
-      setStoredPreferences({ userId, appearanceMode: nextMode, accentTheme: nextAccent });
+      confirmedFontTheme.current = nextFont;
+      setStoredPreferences({ userId, appearanceMode: nextMode, accentTheme: nextAccent, fontTheme: nextFont });
     };
     void loadPreference();
     return () => { active = false; };
   }, [userId]);
 
-  const persistPreference = useCallback((patch: { appearance_mode?: AppearanceMode; accent_theme?: AccentTheme }) => {
+  const persistPreference = useCallback((patch: { appearance_mode?: AppearanceMode; accent_theme?: AccentTheme; font_theme?: FontTheme }) => {
     if (!userId) return Promise.resolve();
     const operation = persistenceQueue.current.then(async () => {
       const { error } = await supabase.from('user_appearance_preferences').upsert({
@@ -96,6 +107,7 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
         userId: null,
         appearanceMode: value,
         accentTheme: current.userId === null ? current.accentTheme : 'blue',
+        fontTheme: current.userId === null ? current.fontTheme : 'system',
       }));
       return;
     }
@@ -103,6 +115,7 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
       userId,
       appearanceMode: value,
       accentTheme: current.userId === userId ? current.accentTheme : 'blue',
+      fontTheme: current.userId === userId ? current.fontTheme : 'system',
     }));
     try {
       await persistPreference({ appearance_mode: value });
@@ -127,6 +140,7 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
         userId: null,
         appearanceMode: current.userId === null ? current.appearanceMode : 'system',
         accentTheme: value,
+        fontTheme: current.userId === null ? current.fontTheme : 'system',
       }));
       return;
     }
@@ -134,6 +148,7 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
       userId,
       appearanceMode: current.userId === userId ? current.appearanceMode : 'system',
       accentTheme: value,
+      fontTheme: current.userId === userId ? current.fontTheme : 'system',
     }));
     try {
       await persistPreference({ accent_theme: value });
@@ -142,6 +157,39 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
       if (requestVersion === accentWriteVersion.current) {
         setStoredPreferences(current => current.userId === userId
           ? { ...current, accentTheme: confirmedAccentTheme.current }
+          : current);
+      }
+      throw error;
+    }
+  }, [persistPreference, userId]);
+
+  const setFontTheme = useCallback(async (value: FontTheme) => {
+    if (!(value in FontThemes)) throw new Error('Choose an available LOOP font theme.');
+    preferenceLoadVersion.current += 1;
+    const requestVersion = ++fontWriteVersion.current;
+    if (!userId) {
+      confirmedFontTheme.current = value;
+      setStoredPreferences(current => ({
+        userId: null,
+        appearanceMode: current.userId === null ? current.appearanceMode : 'system',
+        accentTheme: current.userId === null ? current.accentTheme : 'blue',
+        fontTheme: value,
+      }));
+      return;
+    }
+    setStoredPreferences(current => ({
+      userId,
+      appearanceMode: current.userId === userId ? current.appearanceMode : 'system',
+      accentTheme: current.userId === userId ? current.accentTheme : 'blue',
+      fontTheme: value,
+    }));
+    try {
+      await persistPreference({ font_theme: value });
+      confirmedFontTheme.current = value;
+    } catch (error) {
+      if (requestVersion === fontWriteVersion.current) {
+        setStoredPreferences(current => current.userId === userId
+          ? { ...current, fontTheme: confirmedFontTheme.current }
           : current);
       }
       throw error;
@@ -164,9 +212,10 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
       skyTint: accent.skyTint,
     };
   }, [mode, accentTheme]);
+  const fontFamily = FontFamilies[fontTheme];
   const value = useMemo(() => ({
-    appearanceMode, mode, accentTheme, colors, setAppearanceMode, setAccentTheme,
-  }), [appearanceMode, mode, accentTheme, colors, setAppearanceMode, setAccentTheme]);
+    appearanceMode, mode, accentTheme, fontTheme, fontFamily, colors, setAppearanceMode, setAccentTheme, setFontTheme,
+  }), [appearanceMode, mode, accentTheme, fontTheme, fontFamily, colors, setAppearanceMode, setAccentTheme, setFontTheme]);
 
   return <AppearanceContext.Provider value={value}>{children}</AppearanceContext.Provider>;
 }
