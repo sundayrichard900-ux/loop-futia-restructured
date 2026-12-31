@@ -1,12 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
 import { Link, useLocalSearchParams } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../lib/auth';
+import { Colors } from '@/constants/theme';
+
+type Palette = typeof Colors.light | typeof Colors.dark;
 
 export default function UpdatePasswordScreen() {
+  const palette = useColorScheme() === 'dark' ? Colors.dark : Colors.light;
+  const s = createStyles(palette);
   const {
     code: codeParam,
     token_hash: tokenHashParam,
@@ -97,11 +102,11 @@ export default function UpdatePasswordScreen() {
 
   return (
     <View style={s.screen}>
-      <StatusBar style="dark" />
+      <StatusBar style={palette === Colors.dark ? "light" : "dark"} />
       <Text style={s.brand}>loop.</Text>
       <Text style={s.heading}>Choose a new password</Text>
       {!ready ? (
-        <ActivityIndicator color="#F05A28" />
+        <ActivityIndicator color={palette.primary} />
       ) : (
         <>
           <Text style={s.copy}>Enter and confirm your new password.</Text>
@@ -121,15 +126,17 @@ export default function UpdatePasswordScreen() {
   );
 }
 
-const s = StyleSheet.create({
-  screen: { flex: 1, justifyContent: 'center', padding: 26, backgroundColor: '#F7F5F0' },
-  brand: { fontSize: 22, fontWeight: '900', color: '#172033' },
-  heading: { fontSize: 27, fontWeight: '800', color: '#172033', marginTop: 35, marginBottom: 20 },
-  copy: { color: '#647084', fontSize: 14, marginBottom: 20 },
-  input: { height: 52, borderWidth: 1, borderColor: '#DCE1E7', borderRadius: 10, backgroundColor: '#fff', paddingHorizontal: 14, color: '#172033', marginBottom: 13 },
-  error: { color: '#B42318', fontSize: 13, lineHeight: 19, marginTop: 5 },
-  success: { color: '#176B54', fontSize: 13, lineHeight: 19, marginTop: 10 },
-  button: { height: 52, backgroundColor: '#F05A28', borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
-  buttonText: { color: '#fff', fontWeight: '800' },
-  link: { color: '#F05A28', fontWeight: '700', textAlign: 'center', marginTop: 24 },
-});
+function createStyles(palette: Palette) {
+  return StyleSheet.create({
+    screen: { flex: 1, justifyContent: 'center', padding: 26, backgroundColor: palette.background },
+    brand: { fontSize: 22, fontWeight: '900', color: palette.text },
+    heading: { fontSize: 27, fontWeight: '800', color: palette.text, marginTop: 35, marginBottom: 20 },
+    copy: { color: palette.textSecondary, fontSize: 14, marginBottom: 20 },
+    input: { height: 52, borderWidth: 1, borderColor: palette.border, borderRadius: 10, backgroundColor: palette.backgroundElement, paddingHorizontal: 14, color: palette.text, marginBottom: 13 },
+    error: { color: palette.danger, fontSize: 13, lineHeight: 19, marginTop: 5 },
+    success: { color: palette.success, fontSize: 13, lineHeight: 19, marginTop: 10 },
+    button: { height: 52, backgroundColor: palette.primaryAction, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
+    buttonText: { color: '#fff', fontWeight: '800' },
+    link: { color: palette.primary, fontWeight: '700', textAlign: 'center', marginTop: 24 },
+  });
+}
