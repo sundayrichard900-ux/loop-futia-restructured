@@ -513,15 +513,16 @@ export async function loadProfilePosts(profileId: string, viewerId: string, medi
   if (postError) throw postError;
   const enrichedReposts = await enrichPosts((repostedPosts ?? []) as PostRow[],viewerId);
   const byId = new Map(enrichedReposts.map(post => [String(post.id),post]));
-  const reposts = (repostRows ?? []).map(row => {
+  const reposts: SocialPost[] = [];
+  for (const row of repostRows ?? []) {
     const original = byId.get(String(row.post_id));
-    if (!original) return null;
-    return {
+    if (!original) continue;
+    reposts.push({
       ...original, feedId: 'repost:' + profileId + ':' + row.post_id,
       isRepost: true, repostQuote: row.quote ?? '', repostedAt: row.created_at,
       createdAt: row.created_at, time: relativeTime(row.created_at),
-    };
-  }).filter((post): post is SocialPost => !!post);
+    });
+  }
   return [...ownPosts,...reposts].sort((a,b) => new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime()).slice(0,60);
 }
 
