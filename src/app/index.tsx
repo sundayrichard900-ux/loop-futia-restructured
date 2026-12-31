@@ -1290,8 +1290,19 @@ export default function HomeScreen() {
       </View>
 
       {feedLoading && posts.length === 0 ? (
-        <View accessibilityRole="progressbar" style={{ padding: 30, alignItems: 'center' }}>
-          <Text style={{ color: c.muted }}>Loading posts…</Text>
+        <View accessibilityRole="progressbar" style={{ paddingTop: 18, gap: 22 }}>
+          {[0,1,2].map(index => <View key={index} style={{ paddingBottom: 17, borderBottomWidth: 1, borderColor: c.border }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: c.surfaceAlt }} />
+              <View style={{ flex: 1, gap: 6 }}>
+                <View style={{ width: '42%', height: 10, borderRadius: 5, backgroundColor: c.surfaceAlt }} />
+                <View style={{ width: '25%', height: 8, borderRadius: 4, backgroundColor: c.surfaceAlt }} />
+              </View>
+            </View>
+            <View style={{ width: '94%', height: 12, borderRadius: 6, backgroundColor: c.surfaceAlt, marginTop: 16 }} />
+            <View style={{ width: '72%', height: 12, borderRadius: 6, backgroundColor: c.surfaceAlt, marginTop: 8 }} />
+            <View style={{ width: '100%', height: 150, borderRadius: 12, backgroundColor: c.surfaceAlt, marginTop: 13 }} />
+          </View>)}
         </View>
       ) : feedError && posts.length === 0 ? (
         <View style={{ padding: 24 }}>
@@ -1973,7 +1984,17 @@ export default function HomeScreen() {
             <TextInput value={chatQuery} onChangeText={setChatQuery} placeholder="Search conversations" placeholderTextColor={c.muted} style={{ flex: 1, padding: 13, color: c.text }} />
           </View>
           {chatError ? <Text style={{ color: '#D94848', fontSize: 11, marginTop: 10 }}>{chatError}</Text> : null}
-          {chatLoading && chatItems.length === 0 ? <ActivityIndicator color={c.primary} style={{ marginTop: 28 }} /> : null}
+          {chatLoading && chatItems.length === 0 ? (
+            <View accessibilityRole="progressbar" style={{ marginTop: 20, gap: 17 }}>
+              {[0,1,2].map(index => <View key={index} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <View style={{ width: 47, height: 47, borderRadius: 24, backgroundColor: c.surfaceAlt }} />
+                <View style={{ flex: 1, gap: 7 }}>
+                  <View style={{ width: '48%', height: 11, borderRadius: 5, backgroundColor: c.surfaceAlt }} />
+                  <View style={{ width: '76%', height: 9, borderRadius: 5, backgroundColor: c.surfaceAlt }} />
+                </View>
+              </View>)}
+            </View>
+          ) : null}
           {!chatLoading && visibleChats.length === 0 && (
             <View style={{ paddingVertical: 34, paddingHorizontal: 18, alignItems: 'center' }}>
               <MessageCircle size={30} color={c.muted} />
