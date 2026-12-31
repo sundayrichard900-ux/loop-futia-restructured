@@ -1,3 +1,4 @@
+import { dispatchPushForEvent } from './notifications';
 import { supabase } from './supabase';
 
 export type MessageType = 'text' | 'image' | 'audio' | 'file';
@@ -167,6 +168,7 @@ export async function sendMessage(input: {
     p_media: input.media ?? [], p_reply_to_id: input.replyToId ?? null,
   });
   if (error) throw error;
+  void dispatchPushForEvent('message','conversation',input.conversationId);
   const row = data as any;
   return {
     id: row.id, conversationId: row.conversation_id, clientMessageId: row.client_message_id,
