@@ -1,4 +1,4 @@
-# LOOP FUTIA — Campus Pulse reconstruction
+# LOOP — Global social platform reconstruction
 
 This pass adapts the supplied Campus Pulse visual direction to the existing Expo Router / React Native application.
 
@@ -10,14 +10,14 @@ This pass adapts the supplied Campus Pulse visual direction to the existing Expo
 - 24-hour status/story strip in the feed layout.
 - Updated community directory presentation and more deliberate Chats/Profile empty states.
 - Profile appearance control for light/dark mode.
-- App display name and splash/adaptive-icon background updated for LOOP FUTIA.
+- App display name and splash/adaptive-icon background updated for LOOP.
 - Existing post, like, comment, nested reply and share interactions retained.
 
 ## Still prototype/local-only
 - Feed posts, status items, likes, comments and replies remain local in-memory preview data.
 - Communities are presentation categories, not yet loaded from a database.
 - Chats and profile are structured preview states, not connected features.
-- Student enrollment verification and Supabase-backed social data are not implemented in this visual pass.
+- Supabase-backed social data, privacy controls and secure account-management workflows are not implemented in this visual pass.
 
 ## Validation
 - TypeScript/TSX syntax transpilation passed for the edited screen and theme files.
