@@ -79,7 +79,7 @@ The app should access these capabilities only when the user invokes the related 
 
 LOOP Premium is planned as a globally available optional paid subscription. It is separate from ordinary account access and does not provide special eligibility or platform permissions. The reviewed project does not establish a live payment processor or production billing flow. If subscriptions are introduced, the payment provider will generally handle payment-card details. LOOP should receive only the transaction, subscription and entitlement information needed to provide the purchase, manage renewals, prevent fraud and handle support. The provider's identity, data handled, recurring-payment terms and cancellation process must be disclosed before payments launch.
 
-### 3.8 Support, reports and communications
+### 3.7 Support, reports and communications
 
 If users contact support, report content or accounts, appeal moderation decisions, or send privacy requests, we may process the information and correspondence they provide, along with records needed to investigate and respond.
 
