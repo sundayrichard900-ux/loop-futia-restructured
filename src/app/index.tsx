@@ -26,9 +26,9 @@ import { useAppearance } from '@/contexts/appearance-context';
 import { Avatar } from '@/components/Avatar';
 import { NewChatModal } from '@/components/NewChatModal';
 import { CommunityCreateModal } from '@/components/CommunityCreateModal';
-import { loadConversations, loadMessages, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
+import { createClientMessageId, loadConversations, loadMessages, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
 import { loadCommunities, joinCommunity, type Community } from '../../lib/communities';
-import { queueMessage, removeQueuedMessage, listQueuedMessages, updateQueuedMessageFailure, cacheValue, readCachedValue } from '../../lib/offline-cache';
+import { queueMessage, removeQueuedMessage, updateQueuedMessageFailure } from '../../lib/offline-cache';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
@@ -1338,7 +1338,7 @@ export default function HomeScreen() {
   const sendChatMessage = async (retryMessage?: ChatMessage) => {
     const content = retryMessage?.body ?? chatDraft.trim();
     if (!content || !selectedChat || !session?.user.id || chatSending) return;
-    const clientMessageId = retryMessage?.clientMessageId ?? (await import('../../lib/messaging')).createClientMessageId();
+    const clientMessageId = retryMessage?.clientMessageId ?? createClientMessageId();
     const optimistic: ChatMessage = retryMessage ?? {
       id: 'local-' + clientMessageId, conversationId: selectedChat, clientMessageId,
       senderId: session.user.id, senderName: profile?.display_name ?? 'You',
@@ -1846,6 +1846,34 @@ export default function HomeScreen() {
               </View>
             </KeyboardAvoidingView>
           </Modal>}
+
+          <NewChatModal
+            visible={newChatOpen}
+            userId={session?.user.id ?? ''}
+            colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primary: c.primary, primaryAction: c.primaryAction }}
+            onClose={() => setNewChatOpen(false)}
+            onCreated={async conversationId => {
+              setNewChatOpen(false);
+              setSelectedChat(conversationId);
+              if (session?.user.id) {
+                try { setChatItems(await loadConversations(session.user.id)); }
+                catch (error) { setChatError(error instanceof Error ? error.message : 'Inbox refresh failed.'); }
+              }
+            }}
+          />
+          <CommunityCreateModal
+            visible={communityCreateOpen}
+            colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primaryAction: c.primaryAction }}
+            onClose={() => setCommunityCreateOpen(false)}
+            onCreated={async () => {
+              setCommunityCreateOpen(false);
+              if (session?.user.id) {
+                try { setCommunityItems(await loadCommunities(session.user.id, communityQuery)); }
+                catch (error) { setCommunityError(error instanceof Error ? error.message : 'Community refresh failed.'); }
+              }
+              setCommunityScope('Joined');
+            }}
+          />
 
           <Modal visible={showSettings} transparent animationType="slide" onRequestClose={() => setShowSettings(false)}>
             <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}>
