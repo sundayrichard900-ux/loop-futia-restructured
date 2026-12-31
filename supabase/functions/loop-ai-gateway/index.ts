@@ -181,7 +181,12 @@ Deno.serve(async (request) => {
       content: input.content,
       reportReason: input.reportReason as string | undefined,
     });
-    const recorded = await finishUsage(admin, usageEventId, "succeeded", startedAt);
+    let recorded = false;
+    try {
+      recorded = await finishUsage(admin, usageEventId, "succeeded", startedAt);
+    } catch {
+      recorded = false;
+    }
     if (!recorded) return jsonResponse({ error: "AI usage accounting could not be finalized." }, 503);
 
     return jsonResponse({
@@ -195,7 +200,11 @@ Deno.serve(async (request) => {
         error.code === "rate_limited" ? "rate_limited"
       : error instanceof AIProviderError && error.code === "quota_exhausted" ? "quota_exhausted"
       : "failed";
-    await finishUsage(admin, usageEventId, outcome, startedAt);
+    try {
+      await finishUsage(admin, usageEventId, outcome, startedAt);
+    } catch {
+      // The usage event remains marked as started for later operational review.
+    }
 
     if (error instanceof AIProviderError) {
       const status = error.code === "configuration" ? 503
