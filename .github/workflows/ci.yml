@@ -29,6 +29,8 @@ jobs:
 
       # Supabase Edge Functions use the Deno runtime and are checked separately.
       # Theme, auth, composer and route code are covered by this Expo TypeScript check.
+      - name: Check Expo package compatibility
+        run: npx expo install --check
       - name: Type-check
         run: npx tsc --noEmit
 
