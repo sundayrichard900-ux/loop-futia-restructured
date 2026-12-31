@@ -179,8 +179,7 @@ export default function HomeScreen() {
   const [voiceUri, setVoiceUri] = useState<string | null>(null);
   const [pollOpen, setPollOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
-  const [pollOptionOne, setPollOptionOne] = useState('');
-  const [pollOptionTwo, setPollOptionTwo] = useState('');
+  const [pollOptions, setPollOptions] = useState(['', '']);
   const [toast, setToast] = useState('');
   const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
   const recorderState = useAudioRecorderState(recorder);
@@ -1121,7 +1120,7 @@ export default function HomeScreen() {
         const uploaded = await uploadPostAudio(voiceUri);
         media.push({ ...uploaded, kind: 'audio' });
       }
-      const poll = pollOpen ? { question: pollQuestion.trim(), options: [pollOptionOne.trim(), pollOptionTwo.trim()] } : null;
+      const poll = pollOpen ? { question: pollQuestion.trim(), options: pollOptions.map(option => option.trim()).filter(Boolean) } : null;
       const newPost = await createTextPost(content, postCategory, profile, { media, poll, audience: audience === 'Followers' ? 'followers' : 'everyone' });
       if (activeFilter === 'For you') {
         setPosts(current => [newPost, ...current.filter(post => post.id !== newPost.id)]);
@@ -1136,8 +1135,7 @@ export default function HomeScreen() {
       setVoiceUri(null);
       setPollOpen(false);
       setPollQuestion('');
-      setPollOptionOne('');
-      setPollOptionTwo('');
+      setPollOptions(['', '']);
       setAudience('Everyone');
       setActiveTab('Home');
       setToast('Posted!');
@@ -2731,8 +2729,7 @@ export default function HomeScreen() {
     if (activeTab === 'Create') {
       const canPost = !!(
         draft.trim() || photoUri || voiceUri ||
-        (pollOpen && pollQuestion.trim() &&
-          pollOptionOne.trim() && pollOptionTwo.trim())
+        (pollOpen && pollQuestion.trim() && pollOptions.filter(option => option.trim()).length >= 2)
       );
 
       const audienceOptions = ['Everyone', 'Followers'];
@@ -2925,20 +2922,20 @@ export default function HomeScreen() {
                     <X size={18} color={c.muted} />
                   </Pressable>
                 </View>
-                {[pollQuestion, pollOptionOne, pollOptionTwo].map((value, index) => (
-                  <TextInput
-                    key={index}
-                    value={value}
-                    onChangeText={[setPollQuestion, setPollOptionOne, setPollOptionTwo][index]}
-                    placeholder={['Ask a question...', 'Option 1', 'Option 2'][index]}
-                    placeholderTextColor="#64748B"
-                    style={{
-                      color: c.text, backgroundColor: c.surfaceAlt,
-                      borderRadius: 8, paddingHorizontal: 11,
-                      paddingVertical: 10, marginTop: 7, fontSize: 13,
-                    }}
-                  />
+                <TextInput value={pollQuestion} onChangeText={setPollQuestion} maxLength={180}
+                  placeholder="Ask a question..." placeholderTextColor={c.muted}
+                  style={{ color: c.text, backgroundColor: c.surface, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 10, marginTop: 7, fontSize: 13 }} />
+                {pollOptions.map((value,index) => (
+                  <View key={index} style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 7 }}>
+                    <TextInput value={value} onChangeText={nextValue => setPollOptions(current => current.map((option,i) => i===index ? nextValue : option))}
+                      maxLength={80} placeholder={'Option ' + (index+1)} placeholderTextColor={c.muted}
+                      style={{ flex: 1, color: c.text, backgroundColor: c.surface, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 10, fontSize: 13 }} />
+                    {pollOptions.length>2 ? <Pressable onPress={() => setPollOptions(current => current.filter((_,i) => i!==index))}><X size={17} color={c.muted} /></Pressable> : null}
+                  </View>
                 ))}
+                {pollOptions.length<8 ? <Pressable onPress={() => setPollOptions(current => [...current,''])} style={{ alignSelf:'flex-start', marginTop:10, paddingVertical:6 }}>
+                  <Text style={{ color:c.primary, fontSize:11, fontWeight:'800' }}>+ Add option</Text>
+                </Pressable> : null}
               </View>
             )}
 
