@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, View } from 'react-native';
+import { ThemedText as Text } from './ThemedText';
 import { Check, X } from 'lucide-react-native';
 import { Avatar } from './Avatar';
 import { loadCommunityRequests, reviewCommunityRequest, type CommunityJoinRequest } from '../../lib/communities';
