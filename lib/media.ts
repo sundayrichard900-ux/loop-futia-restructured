@@ -7,7 +7,7 @@ function extensionFor(mimeType: string) {
   if (mimeType.startsWith('audio/')) return 'm4a';
   return 'jpg';
 }
-async function uploadUri(uri: string, bucket: 'loop-post-media' | 'loop-voice', mimeType: string): Promise<UploadedMedia> {
+async function uploadUri(uri: string, bucket: 'loop-post-media' | 'loop-voice' | 'loop-post-audio', mimeType: string): Promise<UploadedMedia> {
   const user = (await supabase.auth.getUser()).data.user;
   if (!user) throw new Error('Sign in before uploading media.');
   const response = await fetch(uri);
@@ -42,6 +42,12 @@ export async function uploadVoiceNote(uri: string, mimeType = 'audio/m4a') {
   return uploadUri(uri, 'loop-voice', mimeType);
 }
 
+export async function uploadPostImage(uri: string) {
+  return uploadUri(uri, 'loop-post-media', 'image/jpeg');
+}
+export async function uploadPostAudio(uri: string, mimeType = 'audio/m4a') {
+  return uploadUri(uri, 'loop-post-audio', mimeType);
+}
 export async function uploadProfileAvatar(uri: string) {
   return uploadUri(uri, 'loop-post-media', 'image/jpeg');
 }
