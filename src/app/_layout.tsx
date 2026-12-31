@@ -32,6 +32,7 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={!!session} redirectTo={{ name: '(auth)' }}>
         <Stack.Screen name="index" />
+        <Stack.Screen name="moderation" />
       </Stack.Protected>
       <Stack.Protected guard={!session} redirectTo={{ name: 'index' }}>
         <Stack.Screen name="(auth)" />
