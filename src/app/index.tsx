@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {
   useAudioRecorder,
@@ -20,7 +20,7 @@ import {
   ChevronRight, ImagePlus, Mic, X, Heart,
   Share2, House, LogOut,
 } from 'lucide-react-native';
-import { AccentThemes, Colors, FontThemes, type AccentTheme, type FontTheme } from '@/constants/theme';
+import { AccentThemes, Colors, FontFamilies, FontThemes, type AccentTheme, type FontTheme } from '@/constants/theme';
 import { PRIVACY_POLICY_VERSION } from '@/constants/legalDocuments';
 import { useAppearance } from '@/contexts/appearance-context';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -41,6 +41,16 @@ import {
   type SocialComment,
   type SocialPost,
 } from '../../lib/social';
+
+function Text(props: TextProps) {
+  const { fontFamily } = useAppearance();
+  return <NativeText {...props} style={[{ fontFamily }, props.style]} />;
+}
+
+function TextInput(props: TextInputProps) {
+  const { fontFamily } = useAppearance();
+  return <NativeTextInput {...props} style={[{ fontFamily }, props.style]} />;
+}
 
 type ProfileRecord = Profile;
 
@@ -92,20 +102,6 @@ const themes = {
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { appearanceMode, mode, accentTheme, fontTheme, fontFamily, colors, setAppearanceMode, setAccentTheme, setFontTheme } = useAppearance();
-  const Text = useMemo(() => {
-    const ThemedText = ({ style, ...props }: TextProps) => (
-      <NativeText {...props} style={[{ fontFamily }, style]} />
-    );
-    ThemedText.displayName = 'LOOPThemedText';
-    return ThemedText;
-  }, [fontFamily]);
-  const TextInput = useMemo(() => {
-    const ThemedTextInput = ({ style, ...props }: TextInputProps) => (
-      <NativeTextInput {...props} style={[{ fontFamily }, style]} />
-    );
-    ThemedTextInput.displayName = 'LOOPThemedTextInput';
-    return ThemedTextInput;
-  }, [fontFamily]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [feedLoading, setFeedLoading] = useState(true);
   const [feedError, setFeedError] = useState('');
@@ -1758,7 +1754,7 @@ export default function HomeScreen() {
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {Object.entries(FontThemes).map(([key, preset]) => {
                       const selected = fontTheme === key;
-                      const sampleFont = preset[Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'default'];
+                      const sampleFont = FontFamilies[key as FontTheme];
                       return (
                         <Pressable
                           key={key}
