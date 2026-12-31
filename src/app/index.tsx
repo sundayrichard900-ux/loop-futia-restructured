@@ -228,7 +228,7 @@ export default function HomeScreen() {
   });
 
   const { session, loading: authLoading, signOut } = useAuth();
-  const routeParams = useLocalSearchParams<{ communityInvite?: string; conversationId?: string; postId?: string }>();
+  const routeParams = useLocalSearchParams<{ communityInvite?: string; conversationId?: string; postId?: string; profileId?: string }>();
   const [requestsCommunity, setRequestsCommunity] = useState<Community | null>(null);
   const [inviteBusyIds, setInviteBusyIds] = useState<Record<string, boolean>>({});
 
@@ -237,8 +237,10 @@ export default function HomeScreen() {
     const invite = typeof routeParams.communityInvite === 'string' ? routeParams.communityInvite : '';
     const conversationId = typeof routeParams.conversationId === 'string' ? routeParams.conversationId : '';
     const postId = typeof routeParams.postId === 'string' ? routeParams.postId : '';
+    const profileId = typeof routeParams.profileId === 'string' ? routeParams.profileId : '';
     if (conversationId) { setSelectedChat(conversationId); setActiveTab('Chats'); }
     if (postId) { setSelectedPostId(postId); setActiveTab('Home'); }
+    if (profileId) { supabase.from('profiles').select('id,username,display_name,avatar_url,bio,role_label').eq('id',profileId).maybeSingle().then(({data}) => { if (data) { setViewProfile(data as Profile); setActiveTab('Profile'); } }); }
     if (invite) {
       redeemCommunityInvite(invite).then(async () => {
         setActiveTab('Communities'); setCommunityScope('Joined');
@@ -247,7 +249,7 @@ export default function HomeScreen() {
         router.replace('/');
       }).catch(error => Alert.alert('Invite unavailable', error instanceof Error ? error.message : 'This invite link cannot be used.'));
     }
-  }, [session?.user.id, routeParams.communityInvite, routeParams.conversationId, routeParams.postId]);
+  }, [session?.user.id, routeParams.communityInvite, routeParams.conversationId, routeParams.postId, routeParams.profileId]);
 
   useEffect(() => {
     const userId = session?.user.id;
@@ -388,6 +390,8 @@ export default function HomeScreen() {
       const conversationId = typeof data.conversationId === 'string' ? data.conversationId : '';
       const postId = typeof data.postId === 'string' ? data.postId : '';
       const communityId = typeof data.communityId === 'string' ? data.communityId : '';
+      const profileId = typeof data.profileId === 'string' ? data.profileId : '';
+      const kind = typeof data.kind === 'string' ? data.kind : '';
       if (conversationId) {
         setSelectedChat(conversationId);
         setActiveTab('Chats');
@@ -397,6 +401,16 @@ export default function HomeScreen() {
       } else if (communityId) {
         setCommunityScope('Joined');
         setActiveTab('Communities');
+        if (kind === 'community_request' && session?.user.id) {
+          void loadCommunities(session.user.id).then(items => {
+            setCommunityItems(items);
+            const community = items.find(item => item.id === communityId);
+            if (community) setRequestsCommunity(community);
+          }).catch(error => console.warn('Community request deep link failed:',error));
+        }
+      } else if (profileId) {
+        void supabase.from('profiles').select('id,username,display_name,avatar_url,bio,role_label').eq('id',profileId).maybeSingle()
+          .then(({data}) => { if (data) { setViewProfile(data as Profile); setActiveTab('Profile'); } });
       }
     };
     const subscription = subscribeToPushInteractions(handlePushData);
@@ -2094,6 +2108,17 @@ export default function HomeScreen() {
         } else if (item.entityType === 'community' && item.entityId) {
           setCommunityScope('Joined');
           setActiveTab('Communities');
+          if (item.kind === 'community_request' && session?.user.id) {
+            try {
+              const items = await loadCommunities(session.user.id);
+              setCommunityItems(items);
+              const community = items.find(value => value.id === item.entityId);
+              if (community) setRequestsCommunity(community);
+            } catch (error) { setCommunityError(error instanceof Error ? error.message : 'Community requests could not be opened.'); }
+          }
+        } else if (item.entityType === 'profile' && item.entityId) {
+          const { data } = await supabase.from('profiles').select('id,username,display_name,avatar_url,bio,role_label').eq('id',item.entityId).maybeSingle();
+          if (data) { setViewProfile(data as Profile); setActiveTab('Profile'); }
         }
       };
       return (
