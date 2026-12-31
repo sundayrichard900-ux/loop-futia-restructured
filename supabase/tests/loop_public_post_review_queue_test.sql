@@ -74,6 +74,11 @@ values
   '10000000-0000-4000-8000-000000000003',
   'Community-scoped post with broad audience fixture', 'General', 'everyone',
   '20000000-0000-4000-8000-000000000001'
+),
+(
+  '30000000-0000-4000-8000-000000000005',
+  '10000000-0000-4000-8000-000000000003',
+  'Second public global post fixture', 'General', 'everyone', null
 );
 
 insert into public.content_reports (id, reporter_id, target_type, target_id, reason, details, status, created_at)
@@ -107,6 +112,12 @@ values
   '10000000-0000-4000-8000-000000000002',
   'message', '50000000-0000-4000-8000-000000000001',
   'spam', 'Private message report fixture', 'open', '2026-12-31T10:04:00Z'
+),
+(
+  '40000000-0000-4000-8000-000000000006',
+  '10000000-0000-4000-8000-000000000002',
+  'post', '30000000-0000-4000-8000-000000000005',
+  'spam', 'Second public global post report fixture', 'open', '2026-12-31T10:05:00Z'
 );
 
 select ok(
@@ -138,7 +149,10 @@ set local role service_role;
 
 select results_eq(
   $$select report_id from public.list_loop_public_post_reports(50, null, null) order by reported_at, report_id$$,
-  $$values ('40000000-0000-4000-8000-000000000001'::uuid)$$,
+  $values
+    ('40000000-0000-4000-8000-000000000001'::uuid),
+    ('40000000-0000-4000-8000-000000000006'::uuid)
+  $,
   'queue returns only reports for public global posts and excludes follower, community, and message reports'
 );
 
