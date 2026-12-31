@@ -1,0 +1,56 @@
+import { supabase } from './supabase';
+import { uploadPostImage } from './media';
+export type StoryItem = { id: string; mediaUrl: string; path: string; caption: string; createdAt: string; viewed: boolean };
+export type StoryGroup = { userId: string; name: string; username: string; avatarUrl: string | null; own: boolean; items: StoryItem[]; hasUnseen: boolean };
+export async function loadStories(userId: string): Promise<StoryGroup[]> {
+  const { data, error } = await supabase.from('stories')
+    .select('id,user_id,media,caption,created_at')
+    .gt('expires_at', new Date().toISOString())
+    .order('created_at', { ascending: true }).limit(300);
+  if (error) throw error;
+  const rows = data ?? [];
+  if (!rows.length) return [];
+  const ids = [...new Set(rows.map(row => row.user_id))];
+  const [profiles, views] = await Promise.all([
+    supabase.from('profiles').select('id,display_name,username,avatar_url').in('id', ids),
+    supabase.from('story_views').select('story_id').eq('viewer_id', userId).in('story_id', rows.map(row => row.id)),
+  ]);
+  if (profiles.error) throw profiles.error;
+  if (views.error) throw views.error;
+  const profileMap = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
+  const viewed = new Set((views.data ?? []).map(view => view.story_id));
+  const groups = new Map<string, StoryGroup>();
+  for (const row of rows) {
+    const profile = profileMap.get(row.user_id);
+    if (!profile) continue;
+    const media = Array.isArray(row.media) ? row.media[0] : row.media;
+    const group = groups.get(row.user_id) ?? {
+      userId: row.user_id, name: profile.display_name ?? 'LOOP member',
+      username: profile.username ?? '', avatarUrl: profile.avatar_url,
+      own: row.user_id === userId, items: [], hasUnseen: false,
+    };
+    const isViewed = viewed.has(row.id);
+    group.items.push({
+      id: row.id, mediaUrl: media?.url ?? '', path: media?.path ?? '',
+      caption: row.caption ?? '', createdAt: row.created_at, viewed: isViewed,
+    });
+    if (!isViewed && row.user_id !== userId) group.hasUnseen = true;
+    groups.set(row.user_id, group);
+  }
+  const result = [...groups.values()];
+  return result.sort((a,b) => Number(b.own)-Number(a.own) || Number(b.hasUnseen)-Number(a.hasUnseen));
+}
+export async function createStory(uri: string, caption = '') {
+  const uploaded = await uploadPostImage(uri);
+  const user = (await supabase.auth.getUser()).data.user;
+  if (!user) throw new Error('Sign in to post a status.');
+  const { error } = await supabase.from('stories').insert({
+    user_id: user.id, caption: caption.slice(0,240),
+    media: [{ path: uploaded.path, url: uploaded.url, mimeType: uploaded.mimeType }],
+  });
+  if (error) throw error;
+}
+export async function markStoryViewed(storyId: string, userId: string) {
+  const { error } = await supabase.from('story_views').upsert({ story_id: storyId, viewer_id: userId }, { onConflict: 'story_id,viewer_id' });
+  if (error) throw error;
+}
