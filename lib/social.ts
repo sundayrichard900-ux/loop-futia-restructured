@@ -471,3 +471,17 @@ export async function loadProfilePosts(profileId: string, viewerId: string, medi
   if (error) throw error;
   return enrichPosts((data ?? []) as PostRow[], viewerId);
 }
+
+export async function loadSavedPosts(viewerId: string): Promise<SocialPost[]> {
+  const { data: savedRows, error: savedError } = await supabase.from('post_saves')
+    .select('post_id,created_at').eq('user_id',viewerId).order('created_at',{ascending:false}).limit(60);
+  if (savedError) throw savedError;
+  const ids = (savedRows ?? []).map(row => row.post_id);
+  if (!ids.length) return [];
+  const { data, error } = await supabase.from('posts')
+    .select('id,user_id,content,tag,created_at,media,audience').in('id',ids);
+  if (error) throw error;
+  const posts = await enrichPosts((data ?? []) as PostRow[],viewerId);
+  const byId = new Map(posts.map(post => [String(post.id),post]));
+  return ids.map(id => byId.get(id)).filter((post): post is SocialPost => !!post);
+}
