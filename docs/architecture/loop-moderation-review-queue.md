@@ -2,7 +2,7 @@
 
 **Branch:** \`feature/loop-moderation-review-queue\`  
 **Base:** \`feature/loop-ai-foundation\`  
-**Status:** Backend implementation scaffold; not deployed  
+**Status:** Backend and admin UI implemented; migration and functions not deployed  
 **Scope:** Human review of reports targeting public, global posts only
 
 ## Included
@@ -22,7 +22,7 @@
 - Private community content, even if a report points to a post that a moderator might otherwise be able to view.
 - AI classification and provider calls. This stage is a human-only review queue; it does not transmit user content to Groq or another provider.
 - Automated moderation actions, post deletion, user bans, financial changes or entitlement changes.
-- Client UI and deployment.
+- Production deployment; the admin UI is committed but remains unavailable until the backend migration and Edge Functions are deployed.
 
 ## Authorization and data flow
 
