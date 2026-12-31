@@ -21,8 +21,8 @@ function RootNavigator() {
 
   if (loading) {
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator color="#F05A28" />
+      <View style={[styles.loading, { backgroundColor: palette.background }]}>
+        <ActivityIndicator color={palette.primary} />
       </View>
     );
   }
