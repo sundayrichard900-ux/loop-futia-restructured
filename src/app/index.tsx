@@ -1163,11 +1163,19 @@ export default function HomeScreen() {
     }
 
     const content = draft.trim();
-    if (content.length < 1 || content.length > 3000) {
-      Alert.alert('Post length', 'Text posts must contain 1–3000 characters.');
+    const hasPoll = pollOpen && pollQuestion.trim().length > 0 && pollOptions.filter(option => option.trim()).length >= 2;
+    if (content.length > 3000) {
+      Alert.alert('Post length', 'Posts can contain up to 3000 characters.');
       return;
     }
-    if (!content) return;
+    if (!content && !photoUri && !voiceUri && !hasPoll) {
+      Alert.alert('Nothing to publish', 'Add text, an image, a voice note or a poll.');
+      return;
+    }
+    if (pollOpen && !hasPoll) {
+      Alert.alert('Poll incomplete', 'Add a question and at least two options.');
+      return;
+    }
 
     posting.current = true;
     setPostBusy(true);
