@@ -282,7 +282,6 @@ export async function loadFeedPage(
 }
 
 export async function createTextPost(
-  userId: string,
   content: string,
   tag: string,
   authorProfile: Profile | null,
