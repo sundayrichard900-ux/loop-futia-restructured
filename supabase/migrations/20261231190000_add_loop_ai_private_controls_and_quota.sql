@@ -140,7 +140,7 @@ begin
     return;
   end if;
 
-  insert into private.loop_ai_quota_buckets
+  insert into private.loop_ai_quota_buckets as current_bucket
     (bucket_period, bucket_key, task_key, request_count)
   values
     ('day', v_day, '*', 1),
@@ -148,7 +148,7 @@ begin
     ('day', v_day, p_task, 1)
   on conflict (bucket_period, bucket_key, task_key)
   do update set
-    request_count = private.loop_ai_quota_buckets.request_count + 1,
+    request_count = current_bucket.request_count + 1,
     updated_at = pg_catalog.now();
 
   insert into private.loop_ai_usage_events
