@@ -552,16 +552,6 @@ export default function HomeScreen() {
     } finally { setPollVoting(current => ({ ...current, [postId]: false })); }
   };
 
-  useEffect(() => {
-    const userId = session?.user.id;
-    if (!userId || profileStatus !== 'populated') return;
-    let active = true;
-    isOnboardingCompleted(userId).then(completed => {
-      if (active && !completed) setInterestOnboardingOpen(true);
-    }).catch(error => console.warn('Interest onboarding check failed:', error));
-    return () => { active = false; };
-  }, [session?.user.id, profileStatus]);
-
   const chooseAccentTheme = async (value: AccentTheme) => {
     try {
       await setAccentTheme(value);
@@ -613,6 +603,17 @@ export default function HomeScreen() {
 
   const displayedProfile = viewProfile ?? profile;
   const followingFeed = activeFilter === 'Following';
+
+  useEffect(() => {
+    const userId = session?.user.id;
+    if (!userId || profileStatus !== 'populated') return;
+    let active = true;
+    isOnboardingCompleted(userId).then(completed => {
+      if (active && !completed) setInterestOnboardingOpen(true);
+    }).catch(error => console.warn('Interest onboarding check failed:', error));
+    return () => { active = false; };
+  }, [session?.user.id, profileStatus]);
+
 
   const performSignOut = async () => {
     if (signOutInProgress.current) return;
