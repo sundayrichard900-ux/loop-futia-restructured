@@ -137,10 +137,13 @@ export async function loadMessages(conversationId: string, before?: string, page
   const userId = (await supabase.auth.getUser()).data.user?.id ?? '';
   const messageIds = rows.map(row => row.id);
   const receipts = messageIds.length
-    ? await supabase.from('message_receipts').select('message_id,read_at').eq('user_id', userId).in('message_id', messageIds)
+    ? await supabase.from('message_receipts').select('message_id,read_at').not('read_at','is',null).in('message_id', messageIds)
     : { data: [], error: null };
   if (receipts.error) throw receipts.error;
-  const receiptMap = new Map((receipts.data ?? []).map(row => [row.message_id, row.read_at]));
+  const receiptMap = new Map<string, string>();
+  for (const receipt of receipts.data ?? []) {
+    if (receipt.read_at) receiptMap.set(receipt.message_id, receipt.read_at);
+  }
   return rows.reverse().map(row => ({
     id: row.id, conversationId: row.conversation_id, clientMessageId: row.client_message_id,
     senderId: row.sender_id, senderName: profileMap.get(row.sender_id)?.display_name ?? 'LOOP member',
