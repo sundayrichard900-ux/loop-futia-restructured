@@ -6,10 +6,12 @@ on:
       - feature/global-platform-privacy-trust-auth
       - feature/customizable-accent-themes
       - feature/production-frontend-refactor
+      - feature/loop-ai-foundation
   pull_request:
     branches:
       - main
       - feature/customizable-accent-themes
+      - feature/production-frontend-refactor
 
 jobs:
   quality:
@@ -36,3 +38,14 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check Edge Functions
+        run: deno check supabase/functions/loop-ai-gateway/index.ts supabase/functions/loop-ai-moderator-check/index.ts supabase/functions/_shared/ai/contracts_test.ts supabase/functions/_shared/ai/groq-provider_test.ts supabase/functions/_shared/moderation/moderator-auth_test.ts
+
+      - name: Test AI provider contracts
+        run: deno test --allow-env supabase/functions/_shared/ai supabase/functions/_shared/moderation

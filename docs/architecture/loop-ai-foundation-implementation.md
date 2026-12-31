@@ -1,0 +1,62 @@
+# LOOP AI Foundation — Implementation Notes
+
+**Branch:** feature/loop-ai-foundation  
+**Status:** Isolated implementation scaffold; synthetic tests only  
+**Provider:** Groq adapter implemented for evaluation; not approved for production traffic
+
+## What is included
+
+- A provider-neutral classification contract with strict output validation.
+- A Groq adapter behind the shared provider interface.
+- Request timeout, bounded input/output, structured JSON response handling and normalized provider errors.
+- An internal Edge Function endpoint protected by a server-side token for synthetic tests only.
+- A separate authenticated moderator-check endpoint that verifies the Supabase user session and checks a server-managed platform moderator registry.
+- A platform moderator registry and append-only assignment/revocation audit migration. The registry starts empty.
+- A private operational migration defining a disabled-by-default AI control record, daily/monthly quota buckets and minimal usage metadata.
+- Server-side quota checks and usage-event finalization in the synthetic gateway.
+- Deno tests for provider contracts and moderator authorization.
+- CI checks for app type safety, lint, Edge Function type-checking and AI/moderator tests.
+
+## Moderator authorization
+
+The live LOOP database has community-level owner/moderator roles but no global platform moderator role. Community permissions are scoped to one community and cannot authorize platform-wide content review. User-editable profile labels are not authorization data.
+
+The new `public.loop_moderators` registry is server-managed:
+- Only the Supabase `service_role` can read or change registry rows.
+- RLS is enabled; `anon`, `authenticated` and `PUBLIC` receive no table privileges.
+- Allowed roles are `moderator` and `admin`.
+- Every assignment or change requires a trusted `changed_by` user and a reason.
+- An audit trigger records assignment, role update and revocation events.
+- The registry is empty by default. No user has been granted platform moderator access by this change.
+- The moderator-check Edge Function validates the bearer token against Supabase Auth, then checks the active registry entry with a server-side secret client. It returns only the caller's own authorization result.
+
+There is no client-side role assignment endpoint and no reliance on `user_metadata`, profile labels, or community membership for platform moderator access. A trusted operator must provision the initial moderator through a controlled server-side process. Do not place the Supabase secret/service-role key in the app.
+
+## Deliberate limitations
+
+This is not a production moderation system and must not receive real user content.
+
+The AI gateway remains synthetic-only and is not deployed. It does not fetch reports or posts, process direct messages, store classifications, or change moderation status. The moderator-check endpoint only verifies the caller's access; it does not return reports or content.
+
+The database migrations are committed to this branch but have not been applied to the live Supabase project. No provider key or internal AI token has been created or deployed. The sole existing LOOP account has an audited platform `admin` assignment in the live moderator registry; this does not by itself grant access to an undeployed review UI or deploy the moderator-check function.
+
+The AI quota control includes a global kill switch, synthetic-only mode, approved-provider allowlist, global daily/monthly request ceilings, a task-level daily ceiling and metadata-only usage events. The counters are serialized through a locked control row to avoid concurrent requests exceeding configured limits.
+
+Provider fallback is not implemented. A real-content pilot also requires a reviewed report-to-public-post lookup, moderator review queue, human decision workflow, abuse-resistant rate limiting, provider privacy review and a second approved free provider.
+
+## Data boundary
+
+Only synthetic test payloads can reach the classification provider. The gateway does not connect to social tables, fetch reports, read posts, or process direct messages. The quota and usage records store task/provider/model, character count, outcome, latency and timestamp—not content or prompts. Model output is a classification signal only and always returns **human_review_required**.
+
+## Deployment boundary
+
+Do not deploy these functions or apply either migration until the provider's current privacy/retention terms and account-specific free quota have been checked, the required secrets have been configured securely, the initial moderator assignment process has been reviewed, provider fallback and the moderation queue have been implemented, and synthetic tests have passed. Deployment, secret configuration, moderator provisioning and migration application are separate approved steps.
+
+## Next implementation gates
+
+1. Complete CI verification of moderator authorization changes.
+2. Review both SQL migrations and run Supabase security advisors against a disposable/staging database.
+3. Confirm the platform owner account and preserve the audited initial admin assignment; any future moderator assignments must use a trusted server-side process.
+4. Add an approved second free provider and safe fallback behavior.
+5. Design the reported-public-post lookup and review queue; explicitly exclude private messages and community private content.
+6. Keep AI recommendations advisory; moderators make the final decision.
