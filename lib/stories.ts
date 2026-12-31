@@ -52,6 +52,6 @@ export async function createStory(uri: string, caption = '', communityId: string
   if (error) throw error;
 }
 export async function markStoryViewed(storyId: string, userId: string) {
-  const { error } = await supabase.from('story_views').upsert({ story_id: storyId, viewer_id: userId }, { onConflict: 'story_id,viewer_id' });
-  if (error) throw error;
+  const { error } = await supabase.from('story_views').insert({ story_id: storyId, viewer_id: userId });
+  if (error && error.code !== '23505') throw error;
 }
