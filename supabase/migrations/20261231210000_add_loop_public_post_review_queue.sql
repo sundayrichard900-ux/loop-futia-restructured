@@ -2,7 +2,6 @@
 -- No content is sent to an AI provider by this migration or its endpoints.
 
 create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
 grant usage on schema private to service_role;
 
 create table private.loop_moderation_decision_audit (
