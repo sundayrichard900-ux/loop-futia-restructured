@@ -25,7 +25,7 @@ import { PRIVACY_POLICY_VERSION } from '@/constants/legalDocuments';
 import { useAppearance } from '@/contexts/appearance-context';
 import { Avatar } from '@/components/Avatar';
 import { NewChatModal } from '@/components/NewChatModal';
-import { CommunityCreateModal } from '@/components/CommunityCreateModal';
+import { CommunityCreateTrigger } from '@/components/CommunityCreateModal';
 import { CommunityRequestsModal } from '@/components/CommunityRequestsModal';
 import { InterestOnboardingModal } from '@/components/InterestOnboardingModal';
 import { StoriesStrip } from '@/components/StoriesStrip';
@@ -173,7 +173,6 @@ export default function HomeScreen() {
   const [communityLoading, setCommunityLoading] = useState(false);
   const [communityError, setCommunityError] = useState('');
   const [communityBusyIds, setCommunityBusyIds] = useState<Record<string, boolean>>({});
-  const [communityCreateOpen, setCommunityCreateOpen] = useState(false);
 
   const [composerReturnTab, setComposerReturnTab] = useState('Home');
   const [audience, setAudience] = useState('Everyone');
@@ -1985,10 +1984,16 @@ export default function HomeScreen() {
               <Text style={[s.eyebrow, { color: c.primary }]}>FIND YOUR PEOPLE</Text>
               <Text style={{ color: c.text, fontSize: 25, fontWeight: '800', marginTop: 5 }}>Communities</Text>
             </View>
-            <Pressable onPress={() => setCommunityCreateOpen(true)} style={{ backgroundColor: c.primaryAction, paddingHorizontal: 13, paddingVertical: 11, borderRadius: 9, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Plus size={16} color="#FFFFFF" />
-              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Create</Text>
-            </Pressable>
+            <CommunityCreateTrigger
+              colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primaryAction: c.primaryAction }}
+              onCreated={async () => {
+                if (session?.user.id) {
+                  try { setCommunityItems(await loadCommunities(session.user.id, communityQuery)); }
+                  catch (error) { setCommunityError(error instanceof Error ? error.message : 'Community refresh failed.'); }
+                }
+                setCommunityScope('Joined');
+              }}
+            />
           </View>
           <View style={{ height: 44, marginBottom: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: c.surfaceAlt, borderRadius: 10, paddingHorizontal: 14 }}>
             <Search size={17} color={c.muted} />
@@ -2372,14 +2377,14 @@ export default function HomeScreen() {
                     accessibilityState={{ selected: profileTab === item }}
                     onPress={() => setProfileTab(item)}
                     style={{
-                      flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center',
-                      borderBottomWidth: profileTab === item ? 2 : 0,
-                      borderColor: c.primary,
+                      flex: 1, height: 50, minHeight: 50, alignItems: 'center', justifyContent: 'center',
+                      borderBottomWidth: 2,
+                      borderBottomColor: profileTab === item ? c.primary : 'transparent',
                     }}
                   >
-                    <Text style={{
+                    <Text numberOfLines={1} style={{
                       color: profileTab === item ? c.primary : c.muted,
-                      fontWeight: '700', fontSize: 12,
+                      fontWeight: '700', fontSize: 12, lineHeight: 16, textAlign: 'center',
                     }}>{item}</Text>
                   </Pressable>
                 ))}
@@ -2590,12 +2595,9 @@ export default function HomeScreen() {
               }
             }}
           />
-          <CommunityCreateModal
-            visible={communityCreateOpen}
+          <CommunityCreateTrigger
             colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primaryAction: c.primaryAction }}
-            onClose={() => setCommunityCreateOpen(false)}
             onCreated={async () => {
-              setCommunityCreateOpen(false);
               if (session?.user.id) {
                 try { setCommunityItems(await loadCommunities(session.user.id, communityQuery)); }
                 catch (error) { setCommunityError(error instanceof Error ? error.message : 'Community refresh failed.'); }
