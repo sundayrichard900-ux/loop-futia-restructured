@@ -33,7 +33,7 @@ import { createClientMessageId, loadConversations, loadMessages, markConversatio
 import { loadCommunities, loadProfileCommunities, joinCommunity, createCommunityInvite, redeemCommunityInvite, type Community, type ProfileCommunity } from '../../lib/communities';
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages } from '../../lib/offline-cache';
 import { loadNotifications, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification } from '../../lib/notifications';
-import { registerPushToken, subscribeToPushInteractions } from '../../lib/push-notifications';
+import { registerPushToken, subscribeToPushInteractions, getLastPushInteraction } from '../../lib/push-notifications';
 import { uploadProfileAvatar, uploadPostImage, uploadPostAudio, uploadVoiceNote } from '../../lib/media';
 import { isOnboardingCompleted } from '../../lib/onboarding';
 import { VoiceMessagePlayer } from '@/components/VoiceMessagePlayer';
@@ -347,7 +347,7 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!session?.user.id) return;
     void registerPushToken().catch(error => console.warn('Push registration unavailable:', error));
-    const subscription = subscribeToPushInteractions(data => {
+    const handlePushData = (data: Record<string, unknown>) => {
       const conversationId = typeof data.conversationId === 'string' ? data.conversationId : '';
       const postId = typeof data.postId === 'string' ? data.postId : '';
       const communityId = typeof data.communityId === 'string' ? data.communityId : '';
@@ -361,7 +361,10 @@ export default function HomeScreen() {
         setCommunityScope('Joined');
         setActiveTab('Communities');
       }
-    });
+    };
+    const subscription = subscribeToPushInteractions(handlePushData);
+    void getLastPushInteraction().then(data => { if (data) handlePushData(data); })
+      .catch(error => console.warn('Could not read launch notification:', error));
     return () => subscription.remove();
   }, [session?.user.id]);
 
