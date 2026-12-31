@@ -1,3 +1,4 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
 import { AIProviderError } from "../_shared/ai/contracts.ts";
 import { GroqClassificationProvider } from "../_shared/ai/groq-provider.ts";
 
@@ -7,6 +8,8 @@ const ALLOWED_REPORT_REASONS = new Set([
   "spam", "harassment", "hate", "violence", "sexual_content",
   "misinformation", "impersonation", "other",
 ]);
+
+type UsageOutcome = "succeeded" | "rate_limited" | "quota_exhausted" | "failed";
 
 function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -56,6 +59,43 @@ async function readBodyWithinLimit(request: Request): Promise<string> {
   return new TextDecoder().decode(body);
 }
 
+function createAdminClient() {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  let secretKey = "";
+
+  const secretKeysJson = Deno.env.get("SUPABASE_SECRET_KEYS");
+  if (secretKeysJson) {
+    try {
+      const secretKeys = JSON.parse(secretKeysJson) as Record<string, unknown>;
+      if (typeof secretKeys.default === "string") secretKey = secretKeys.default;
+    } catch {
+      return null;
+    }
+  }
+
+  if (!secretKey) secretKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!supabaseUrl || !secretKey) return null;
+
+  return createClient(supabaseUrl, secretKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+async function finishUsage(
+  admin: ReturnType<typeof createAdminClient> & {},
+  usageEventId: string,
+  outcome: UsageOutcome,
+  startedAt: number,
+): Promise<boolean> {
+  const { error } = await admin.rpc("finish_loop_ai_usage", {
+    p_usage_event_id: usageEventId,
+    p_outcome: outcome,
+    p_latency_ms: Math.max(0, Math.min(120_000, Math.round(performance.now() - startedAt))),
+    p_output_tokens: 0,
+  });
+  return !error;
+}
+
 Deno.serve(async (request) => {
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
 
@@ -76,8 +116,7 @@ Deno.serve(async (request) => {
 
   let body: unknown;
   try {
-    const raw = await readBodyWithinLimit(request);
-    body = JSON.parse(raw);
+    body = JSON.parse(await readBodyWithinLimit(request));
   } catch (error) {
     if (error instanceof RequestTooLargeError) {
       return jsonResponse({ error: "Request is too large." }, 413);
@@ -101,12 +140,48 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: "Unsupported report reason." }, 400);
   }
 
+  const model = Deno.env.get("LOOP_AI_GROQ_MODEL") ?? "";
+  const apiKey = Deno.env.get("LOOP_AI_GROQ_API_KEY") ?? "";
+  if (!model || !apiKey) return jsonResponse({ error: "The AI provider is not configured." }, 503);
+
+  const admin = createAdminClient();
+  if (!admin) return jsonResponse({ error: "AI quota controls are unavailable." }, 503);
+
+  const provider = new GroqClassificationProvider({ apiKey, model });
+  const { data: quotaData, error: quotaError } = await admin.rpc("consume_loop_ai_quota", {
+    p_task: "classify_public_content",
+    p_source: "synthetic_test",
+    p_provider: provider.name,
+    p_model: model,
+    p_input_chars: input.content.length,
+  });
+
+  if (quotaError) return jsonResponse({ error: "AI quota controls are unavailable." }, 503);
+  const quotaRow = Array.isArray(quotaData) ? quotaData[0] : quotaData;
+  if (!quotaRow || typeof quotaRow !== "object") {
+    return jsonResponse({ error: "AI quota controls returned an invalid response." }, 503);
+  }
+  const quota = quotaRow as { allowed?: unknown; reason?: unknown; usage_event_id?: unknown };
+  if (quota.allowed !== true) {
+    const reason = typeof quota.reason === "string" ? quota.reason : "disabled";
+    const status = reason.includes("quota") ? 429 : reason === "synthetic_only" ? 403 : 503;
+    return jsonResponse({ error: "AI classification is not available.", code: reason }, status);
+  }
+  if (typeof quota.usage_event_id !== "string") {
+    return jsonResponse({ error: "AI usage accounting returned an invalid event." }, 503);
+  }
+
+  const usageEventId = quota.usage_event_id;
+  const startedAt = performance.now();
+
   try {
-    const provider = new GroqClassificationProvider();
     const classification = await provider.classify({
       content: input.content,
       reportReason: input.reportReason as string | undefined,
     });
+    const recorded = await finishUsage(admin, usageEventId, "succeeded", startedAt);
+    if (!recorded) return jsonResponse({ error: "AI usage accounting could not be finalized." }, 503);
+
     return jsonResponse({
       mode: "synthetic-test",
       provider: provider.name,
@@ -114,6 +189,12 @@ Deno.serve(async (request) => {
       moderationDecision: "human_review_required",
     });
   } catch (error) {
+    const outcome: UsageOutcome = error instanceof AIProviderError &&
+        error.code === "rate_limited" ? "rate_limited"
+      : error instanceof AIProviderError && error.code === "quota_exhausted" ? "quota_exhausted"
+      : "failed";
+    await finishUsage(admin, usageEventId, outcome, startedAt);
+
     if (error instanceof AIProviderError) {
       const status = error.code === "configuration" ? 503
         : error.code === "rate_limited" || error.code === "quota_exhausted" ? 429
