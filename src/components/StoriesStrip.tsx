@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Plus, X } from 'lucide-react-native';
 import { Avatar } from './Avatar';
 import { createStory, loadStories, markStoryViewed, type StoryGroup } from '../../lib/stories';
+import { loadProfileCommunities, type ProfileCommunity } from '../../lib/communities';
 
 type Props = {
   userId: string;
@@ -15,19 +16,35 @@ export function StoriesStrip({ userId, colors }: Props) {
   const [active,setActive] = useState<StoryGroup | null>(null);
   const [index,setIndex] = useState(0);
   const [creating,setCreating] = useState(false);
+  const [communities,setCommunities] = useState<ProfileCommunity[]>([]);
   const refresh = async () => { setLoading(true); try { setGroups(await loadStories(userId)); } catch (error) { console.warn('Stories unavailable:',error); } finally { setLoading(false); } };
-  useEffect(() => { void refresh(); },[userId]);
+  useEffect(() => {
+    void refresh();
+    loadProfileCommunities(userId).then(setCommunities).catch(error => console.warn('Community status destinations unavailable:',error));
+  },[userId]);
   const addStory = async () => {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) throw new Error('Photo library permission is required.');
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes:['images'], allowsEditing:true, aspect:[9,16], quality:0.78 });
       if (result.canceled || !result.assets[0]) return;
-      setCreating(true);
-      await createStory(result.assets[0].uri);
-      await refresh();
+      const uri = result.assets[0].uri;
+      const publish = async (communityId: string | null) => {
+        setCreating(true);
+        try { await createStory(uri,'',communityId); await refresh(); }
+        catch (error) { Alert.alert('Status not published',error instanceof Error?error.message:'Please try again.'); }
+        finally { setCreating(false); }
+      };
+      if (communities.length) {
+        Alert.alert('Share status','Who should be able to view this status?',[
+          { text:'People who follow you', onPress:() => void publish(null) },
+          ...communities.slice(0,3).map(community => ({ text:community.name, onPress:() => void publish(community.id) })),
+          { text:'Cancel', style:'cancel' as const },
+        ]);
+      } else {
+        await publish(null);
+      }
     } catch (error) { Alert.alert('Status not published',error instanceof Error?error.message:'Please try again.'); }
-    finally { setCreating(false); }
   };
   const open = async (group: StoryGroup) => {
     const firstUnseen = group.items.findIndex(item => !item.viewed);
