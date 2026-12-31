@@ -35,7 +35,7 @@ export default function SignInScreen() {
         {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         <Pressable onPress={submit} disabled={busy} style={[s.button, busy && s.disabled]}>{busy ? <ActivityIndicator color="#fff" /> : <Text style={s.buttonText}>Sign in</Text>}</Pressable>
         <View style={s.footer}><Text style={s.muted}>New to LOOP? </Text><Link href="/(auth)/sign-up" style={s.link}>Create an account</Link></View>
-        <Text style={s.note}>LOOP is open to everyone. FUTIA verification is optional and only applies to student-restricted communities.</Text>
+        <Text style={s.note}>LOOP is a global social platform open to everyone.</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
