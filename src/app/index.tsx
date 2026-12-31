@@ -1868,7 +1868,7 @@ export default function HomeScreen() {
       const filtered = communityItems.filter(item => {
         if (communityScope === 'Joined' && item.membership !== 'active') return false;
         if (communityScope === 'Requests' && item.membership !== 'pending') return false;
-        if (communityScope === 'Discover' && item.membership === 'active') return false;
+        if (communityScope === 'Discover' && (item.membership === 'active' || item.membership === 'pending')) return false;
         return true;
       });
       const performMembershipAction = async (item: Community) => {
@@ -1942,7 +1942,7 @@ export default function HomeScreen() {
                           setInviteBusyIds(current => ({ ...current, [item.id]: true }));
                           try {
                             const token = await createCommunityInvite(item.id);
-                            await Share.share({ message: 'Join ' + item.name + ' on LOOP: loop://?communityInvite=' + token });
+                            await Share.share({ message: 'Join ' + item.name + ' on LOOP: loop:///?communityInvite=' + token });
                           } catch (error) { Alert.alert('Invite unavailable', error instanceof Error ? error.message : 'Could not create an invite.'); }
                           finally { setInviteBusyIds(current => ({ ...current, [item.id]: false })); }
                         }}><Text style={{ color: c.primary, fontSize: 9, fontWeight: '800' }}>{inviteBusyIds[item.id] ? '...' : 'Invite'}</Text></Pressable>
