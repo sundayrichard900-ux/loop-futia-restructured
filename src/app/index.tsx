@@ -10,7 +10,7 @@ import {
 } from 'expo-audio';
 import {
   View, Text, Image, ScrollView, Pressable, TextInput, Share, Modal, Alert, ActivityIndicator,
-  StyleSheet, StatusBar, KeyboardAvoidingView, Platform, useColorScheme,
+  StyleSheet, StatusBar, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
@@ -22,6 +22,7 @@ import {
 } from 'lucide-react-native';
 import { Colors } from '@/constants/theme';
 import { PRIVACY_POLICY_VERSION } from '@/constants/legalDocuments';
+import { useAppearance } from '@/contexts/appearance-context';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
@@ -90,9 +91,7 @@ const themes = {
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const systemColorScheme = useColorScheme();
-  const [appearanceMode, setAppearanceMode] = useState<'light' | 'dark' | 'system'>('system');
-  const mode = appearanceMode === 'system' ? (systemColorScheme === 'dark' ? 'dark' : 'light') : appearanceMode;
+  const { appearanceMode, mode, setAppearanceMode } = useAppearance();
   const [posts, setPosts] = useState<Post[]>([]);
   const [feedLoading, setFeedLoading] = useState(true);
   const [feedError, setFeedError] = useState('');
@@ -170,46 +169,15 @@ export default function HomeScreen() {
 
   const { session, loading: authLoading, signOut } = useAuth();
 
-  useEffect(() => {
-    let active = true;
-    const loadAppearance = async () => {
-      if (!session?.user?.id) {
-        setAppearanceMode('system');
-        return;
-      }
-      const { data, error } = await supabase
-        .from('user_appearance_preferences')
-        .select('appearance_mode')
-        .eq('user_id', session.user.id)
-        .maybeSingle();
-      if (!active) return;
-      if (error) {
-        console.warn('Appearance preference could not be loaded:', error.message);
-        return;
-      }
-      if (data?.appearance_mode === 'light' || data?.appearance_mode === 'dark' || data?.appearance_mode === 'system') {
-        setAppearanceMode(data.appearance_mode);
-      } else {
-        setAppearanceMode('system');
-      }
-    };
-    void loadAppearance();
-    return () => { active = false; };
-  }, [session?.user?.id]);
-
   const chooseAppearance = async (value: 'light' | 'dark' | 'system') => {
-    setAppearanceMode(value);
-    if (!session?.user?.id) return;
-    const { error } = await supabase.from('user_appearance_preferences').upsert({
-      user_id: session.user.id,
-      appearance_mode: value,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: 'user_id' });
-    if (error) {
-      console.warn('Appearance preference could not be saved:', error.message);
+    try {
+      await setAppearanceMode(value);
+    } catch (error) {
+      console.warn('Appearance preference could not be saved:', error);
       Alert.alert('Theme not saved', 'Your appearance changed on this device, but the account preference could not be saved. Please try again.');
     }
   };
+
   const [profile, setProfile] = useState<ProfileRecord | null>(null);
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>('loading');
   const [profileReloadKey, setProfileReloadKey] = useState(0);
