@@ -2054,7 +2054,7 @@ export default function HomeScreen() {
                     style={{
                       paddingVertical: 11, paddingHorizontal: 10,
                       borderRadius: 8,
-                      backgroundColor: audience === option ? c.backgroundSelected : 'transparent',
+                      backgroundColor: audience === option ? c.primaryTint : 'transparent',
                     }}
                   >
                     <Text style={{ color: c.text, fontSize: 13 }}>
@@ -2187,7 +2187,7 @@ export default function HomeScreen() {
                   style={{
                     paddingHorizontal: 13, paddingVertical: 8,
                     borderRadius: 18,
-                    backgroundColor: postCategory === category ? c.backgroundSelected : c.surfaceAlt,
+                    backgroundColor: postCategory === category ? c.primaryTint : c.surfaceAlt,
                     borderWidth: 1,
                     borderColor: postCategory === category ? '#A94A2C' : '#263449',
                   }}
