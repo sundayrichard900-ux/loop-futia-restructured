@@ -981,7 +981,7 @@ export default function HomeScreen() {
           <View style={s.postHeader}>
             <View style={{
               width: 42, height: 42, borderRadius: 21,
-              backgroundColor: '#263348',
+              backgroundColor: c.surfaceAlt,
               alignItems: 'center', justifyContent: 'center',
             }}>
               <Text style={{ color: '#F4B49C', fontSize: 16, fontWeight: '800' }}>
@@ -1850,7 +1850,7 @@ export default function HomeScreen() {
                   }}
                   style={{ minHeight: 50, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderColor: c.border, marginTop: 12 }}
                 >
-                  <Text style={{ color: '#B42318', fontWeight: '700' }}>Delete account</Text>
+                  <Text style={{ color: c.danger, fontWeight: '700' }}>Delete account</Text>
                 </Pressable>
                 {signOutError ? (
                   <Text accessibilityRole="alert" style={{ color: '#B42318', fontSize: 12, lineHeight: 18, marginTop: 12 }}>
@@ -1864,7 +1864,7 @@ export default function HomeScreen() {
                   style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, borderTopWidth: 1, borderColor: c.border, marginTop: 14, opacity: signingOut ? 0.65 : 1 }}
                 >
                   {signingOut ? (
-                    <ActivityIndicator color="#B42318" />
+                    <ActivityIndicator color={c.danger} />
                   ) : (
                     <LogOut size={18} color="#B42318" />
                   )}
@@ -2245,7 +2245,7 @@ export default function HomeScreen() {
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>
                   <Text style={{ color: c.text, fontWeight: '700', fontSize: 13 }}>Create a poll</Text>
                   <Pressable onPress={() => setPollOpen(false)}>
-                    <X size={18} color="#94A3B8" />
+                    <X size={18} color={c.muted} />
                   </Pressable>
                 </View>
                 {[pollQuestion, pollOptionOne, pollOptionTwo].map((value, index) => (
@@ -2299,7 +2299,7 @@ export default function HomeScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 25 }}>
               <Pressable onPress={choosePhoto} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                 <ImagePlus size={19} color={c.primary} />
-                <Text style={{ color: '#CBD5E1', fontSize: 12 }}>Photo</Text>
+                <Text style={{ color: c.muted, fontSize: 12 }}>Photo</Text>
               </Pressable>
               <Pressable
                 onPress={recorderState.isRecording ? stopVoice : startVoice}
