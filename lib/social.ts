@@ -455,3 +455,15 @@ export async function setFollowing(
 
   if (result.error) throw result.error;
 }
+
+export async function loadProfilePosts(profileId: string, viewerId: string, mediaOnly = false): Promise<SocialPost[]> {
+  let query = supabase.from('posts')
+    .select('id,user_id,content,tag,created_at,media,audience')
+    .eq('user_id', profileId)
+    .order('created_at', { ascending: false })
+    .limit(60);
+  if (mediaOnly) query = query.not('media','eq','[]');
+  const { data, error } = await query;
+  if (error) throw error;
+  return enrichPosts((data ?? []) as PostRow[], viewerId);
+}
