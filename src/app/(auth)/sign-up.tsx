@@ -12,15 +12,12 @@ import {
 } from 'react-native';
 import { Link, router } from 'expo-router';
 import * as Linking from 'expo-linking';
-import * as WebBrowser from 'expo-web-browser';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../../../lib/auth';
 
 const ORANGE = '#F05A28';
 const TERMS_VERSION = '2026-12-31';
 const PRIVACY_VERSION = '2026-12-31';
-const TERMS_URL = 'https://github.com/sundayrichard900-ux/loop-futia-restructured/blob/feature/global-platform-privacy-trust-auth/docs/TERMS-OF-SERVICE-DRAFT.md';
-const PRIVACY_URL = 'https://github.com/sundayrichard900-ux/loop-futia-restructured/blob/feature/global-platform-privacy-trust-auth/docs/PRIVACY-POLICY-DRAFT.md';
 
 export default function SignUpScreen() {
   const { signUp } = useAuth();
@@ -37,14 +34,6 @@ export default function SignUpScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-
-  const openDocument = async (url: string) => {
-    try {
-      await WebBrowser.openBrowserAsync(url);
-    } catch {
-      await Linking.openURL(url);
-    }
-  };
 
   const submit = async () => {
     const cleanName = name.trim();
@@ -142,14 +131,14 @@ export default function SignUpScreen() {
 
           <Pressable
             accessibilityRole="button"
-            onPress={() => void openDocument(TERMS_URL)}
+            onPress={() => router.push('/terms-of-service')}
             style={s.documentLink}
           >
             <Text style={s.documentLinkText}>Read Terms of Service (draft)</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            onPress={() => void openDocument(PRIVACY_URL)}
+            onPress={() => router.push('/privacy-policy')}
             style={s.documentLink}
           >
             <Text style={s.documentLinkText}>Read Privacy Policy (draft)</Text>
