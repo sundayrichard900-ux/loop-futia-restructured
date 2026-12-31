@@ -276,4 +276,4 @@ The existing production contract document describes fewer storage buckets than c
 4. Select the first hosted model only after a cost, privacy, latency and quality comparison.
 5. Then implement the AI foundation on a feature branch. No production schema, Edge Function, model-provider secret or live algorithm change is part of this architecture-only stage.
 
-**Stage 1 status:** Initial audit complete. Architecture is documented; security review, privacy wording and branch integration decisions remain pre-implementation gates.
+**Stage 1 status:** Initial audit complete and architecture documented for review. The AI work base is feature/production-frontend-refactor; broader branch consolidation, security testing, privacy wording and provider selection remain pre-implementation gates.
