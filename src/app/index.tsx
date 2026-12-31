@@ -564,6 +564,7 @@ export default function HomeScreen() {
     primaryTint: colors.primaryTint,
     tagText: colors.primary,
     sky: colors.sky,
+    danger: colors.danger,
   };
 
   const shareAsText = async () => {
