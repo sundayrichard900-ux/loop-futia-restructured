@@ -18,7 +18,7 @@ import {
   Search, Bell, Users, MessageCircle, UserRound, Plus,
   Send, Settings, Sun, Moon, ArrowLeft,
   ChevronRight, ImagePlus, Mic, X, Heart,
-  Share2, House, LogOut,
+  Share2, House, LogOut, Bookmark, Repeat2, MoreHorizontal,
 } from 'lucide-react-native';
 import { AccentThemes, Colors, FontFamilies, FontThemes, type AccentTheme, type FontTheme } from '@/constants/theme';
 import { PRIVACY_POLICY_VERSION } from '@/constants/legalDocuments';
@@ -31,6 +31,7 @@ import { loadCommunities, joinCommunity, type Community } from '../../lib/commun
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages } from '../../lib/offline-cache';
 import { loadNotifications, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification } from '../../lib/notifications';
 import { uploadProfileAvatar } from '../../lib/media';
+import { loadSavedPostIds, savePost, repostPost, reportContent, setBlocked, setMuted } from '../../lib/safety';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
@@ -116,6 +117,8 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { appearanceMode, mode, accentTheme, fontTheme, fontFamily, colors, setAppearanceMode, setAccentTheme, setFontTheme } = useAppearance();
   const [posts, setPosts] = useState<Post[]>([]);
+  const [savedPostIds, setSavedPostIds] = useState<Set<string>>(new Set());
+  const [savingPostIds, setSavingPostIds] = useState<Record<string, boolean>>({});
   const [feedLoading, setFeedLoading] = useState(true);
   const [feedError, setFeedError] = useState('');
   const [feedHasMore, setFeedHasMore] = useState(false);
@@ -319,6 +322,55 @@ export default function HomeScreen() {
     const unsubscribe = subscribeToNotifications(userId, () => { void refresh(); });
     return () => { active = false; unsubscribe(); };
   }, [session?.user.id, activeTab]);
+
+  useEffect(() => {
+    if (!session?.user.id) { setSavedPostIds(new Set()); return; }
+    let active = true;
+    loadSavedPostIds().then(ids => { if (active) setSavedPostIds(ids); }).catch(error => console.warn('Saved posts could not be loaded:', error));
+    return () => { active = false; };
+  }, [session?.user.id]);
+
+  const toggleSavePost = async (post: Post) => {
+    if (!session?.user.id || savingPostIds[String(post.id)]) return;
+    const key = String(post.id);
+    const wasSaved = savedPostIds.has(key);
+    setSavedPostIds(current => { const next = new Set(current); if (wasSaved) next.delete(key); else next.add(key); return next; });
+    setSavingPostIds(current => ({ ...current, [key]: true }));
+    try { await savePost(key, !wasSaved); }
+    catch (error) {
+      setSavedPostIds(current => { const next = new Set(current); if (wasSaved) next.add(key); else next.delete(key); return next; });
+      Alert.alert('Could not save post', error instanceof Error ? error.message : 'Please try again.');
+    } finally { setSavingPostIds(current => ({ ...current, [key]: false })); }
+  };
+
+  const reportPost = (post: Post) => {
+    Alert.alert('Report post', 'Choose the reason that best describes this post.', [
+      { text: 'Spam', onPress: () => void reportContent({ targetType: 'post', targetId: String(post.id), reason: 'spam' }).then(() => Alert.alert('Report received', 'Thank you. The report has been submitted.')).catch(error => Alert.alert('Report failed', error.message)) },
+      { text: 'Harassment', onPress: () => void reportContent({ targetType: 'post', targetId: String(post.id), reason: 'harassment' }).then(() => Alert.alert('Report received', 'Thank you. The report has been submitted.')).catch(error => Alert.alert('Report failed', error.message)) },
+      { text: 'Hate or violence', onPress: () => void reportContent({ targetType: 'post', targetId: String(post.id), reason: 'hate' }).then(() => Alert.alert('Report received', 'Thank you. The report has been submitted.')).catch(error => Alert.alert('Report failed', error.message)) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const showPostOptions = (post: Post) => {
+    Alert.alert('Post options', 'Choose an action.', [
+      { text: 'Report post', onPress: () => reportPost(post) },
+      { text: 'Mute author', onPress: () => Alert.alert('Mute this account?', 'Their posts will be hidden from your feed.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Mute', style: 'destructive', onPress: () => void setMuted(post.userId, true).then(() => setPosts(current => current.filter(item => item.userId !== post.userId))).catch(error => Alert.alert('Mute failed', error.message)) },
+      ]) },
+      { text: 'Block author', style: 'destructive', onPress: () => Alert.alert('Block this account?', 'They will no longer be able to interact with you or appear in your feed.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Block', style: 'destructive', onPress: () => void setBlocked(post.userId, true).then(() => setPosts(current => current.filter(item => item.userId !== post.userId))).catch(error => Alert.alert('Block failed', error.message)) },
+      ]) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const shareRepost = async (post: Post) => {
+    try { await repostPost(String(post.id)); Alert.alert('Reposted', 'This post has been added to your profile.'); }
+    catch (error) { Alert.alert('Repost failed', error instanceof Error ? error.message : 'Please try again.'); }
+  };
 
   const chooseAccentTheme = async (value: AccentTheme) => {
     try {
@@ -1239,6 +1291,22 @@ export default function HomeScreen() {
               </Text>
             </Pressable>
 
+            <Pressable
+              accessibilityLabel={savedPostIds.has(String(post.id)) ? 'Remove saved post' : 'Save post'}
+              onPress={() => void toggleSavePost(post)}
+              disabled={!!savingPostIds[String(post.id)]}
+              style={{ minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 5 }}
+            >
+              <Bookmark size={17} color={savedPostIds.has(String(post.id)) ? c.primary : c.muted} fill={savedPostIds.has(String(post.id)) ? c.primary : 'transparent'} />
+              <Text style={{ color: savedPostIds.has(String(post.id)) ? c.primary : c.muted, fontSize: 10 }}>Save</Text>
+            </Pressable>
+            <Pressable accessibilityLabel="Repost" onPress={() => void shareRepost(post)} style={{ minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <Repeat2 size={17} color={c.muted} />
+              <Text style={{ color: c.muted, fontSize: 10 }}>Repost</Text>
+            </Pressable>
+            <Pressable accessibilityLabel="More post options" onPress={() => showPostOptions(post)} style={{ minHeight: 42, width: 30, alignItems: 'center', justifyContent: 'center' }}>
+              <MoreHorizontal size={19} color={c.muted} />
+            </Pressable>
             <Pressable
               accessibilityLabel="Share post"
               onPress={() => setSharePost(post)}
