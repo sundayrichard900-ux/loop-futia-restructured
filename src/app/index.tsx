@@ -229,7 +229,7 @@ export default function HomeScreen() {
     if (conversationId) { setSelectedChat(conversationId); setActiveTab('Chats'); }
     if (postId) { setSelectedPostId(postId); setActiveTab('Home'); }
     if (invite) {
-      redeemCommunityInvite(invite).then(async communityId => {
+      redeemCommunityInvite(invite).then(async () => {
         setActiveTab('Communities'); setCommunityScope('Joined');
         setCommunityItems(await loadCommunities(session.user.id));
         Alert.alert('Community joined', 'You now have access to the invited community.');
@@ -395,6 +395,22 @@ export default function HomeScreen() {
       { text: 'Block author', style: 'destructive', onPress: () => Alert.alert('Block this account?', 'They will no longer be able to interact with you or appear in your feed.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Block', style: 'destructive', onPress: () => void setBlocked(post.userId, true).then(() => setPosts(current => current.filter(item => item.userId !== post.userId))).catch(error => Alert.alert('Block failed', error.message)) },
+      ]) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const showUserOptions = (userProfile: Profile) => {
+    Alert.alert('Account options', 'Choose how to manage this account.', [
+      { text: 'Report account', onPress: () => Alert.alert('Report account', 'Choose a reason.', [
+        { text: 'Impersonation', onPress: () => void reportContent({ targetType: 'profile', targetId: userProfile.id, reason: 'impersonation' }).then(() => Alert.alert('Report received', 'Thank you.')).catch(error => Alert.alert('Report failed', error.message)) },
+        { text: 'Harassment', onPress: () => void reportContent({ targetType: 'profile', targetId: userProfile.id, reason: 'harassment' }).then(() => Alert.alert('Report received', 'Thank you.')).catch(error => Alert.alert('Report failed', error.message)) },
+        { text: 'Cancel', style: 'cancel' },
+      ]) },
+      { text: 'Mute account', onPress: () => void setMuted(userProfile.id, true).then(() => { setViewProfile(null); setActiveTab('Home'); setPosts(current => current.filter(post => post.userId !== userProfile.id)); }).catch(error => Alert.alert('Mute failed', error.message)) },
+      { text: 'Block account', style: 'destructive', onPress: () => Alert.alert('Block account?', 'This account will no longer appear in your feed or be able to interact with you.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Block', style: 'destructive', onPress: () => void setBlocked(userProfile.id, true).then(() => { setViewProfile(null); setActiveTab('Home'); setPosts(current => current.filter(post => post.userId !== userProfile.id)); }).catch(error => Alert.alert('Block failed', error.message)) },
       ]) },
       { text: 'Cancel', style: 'cancel' },
     ]);
@@ -835,7 +851,7 @@ export default function HomeScreen() {
 
       const refreshed = await supabase
         .from('profiles')
-        .select('id, username, display_name, avatar_url')
+        .select('id, username, display_name, avatar_url, bio, role_label')
         .eq('id', session.user.id)
         .single();
 
@@ -2046,23 +2062,24 @@ export default function HomeScreen() {
                     </Pressable>
                   </>
                 ) : (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ disabled: followBusy || profileStatsLoading }}
-                    disabled={followBusy || profileStatsLoading || !!profileStatsError}
-                    onPress={toggleFollow}
-                    style={{
-                      marginTop: 17, minHeight: 44, paddingHorizontal: 24,
-                      justifyContent: 'center', borderRadius: 9,
-                      backgroundColor: profileStats?.isFollowing ? c.surfaceAlt : c.primaryAction,
-                      borderWidth: profileStats?.isFollowing ? 1 : 0,
-                      borderColor: c.border,
-                    }}
-                  >
-                    <Text style={{ color: profileStats?.isFollowing ? c.text : '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
-                      {followBusy ? 'Updating…' : profileStats?.isFollowing ? 'Following' : 'Follow'}
-                    </Text>
-                  </Pressable>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 17 }}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: followBusy || profileStatsLoading }}
+                      disabled={followBusy || profileStatsLoading || !!profileStatsError}
+                      onPress={toggleFollow}
+                      style={{
+                        minHeight: 44, paddingHorizontal: 24, justifyContent: 'center', borderRadius: 9,
+                        backgroundColor: profileStats?.isFollowing ? c.surfaceAlt : c.primaryAction,
+                        borderWidth: profileStats?.isFollowing ? 1 : 0, borderColor: c.border,
+                      }}
+                    >
+                      <Text style={{ color: profileStats?.isFollowing ? c.text : '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
+                        {followBusy ? 'Updating…' : profileStats?.isFollowing ? 'Following' : 'Follow'}
+                      </Text>
+                    </Pressable>
+                    {displayedProfile ? <Pressable accessibilityLabel="Account options" onPress={() => showUserOptions(displayedProfile)} style={{ width: 44, height: 44, borderRadius: 9, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' }}><MoreHorizontal size={20} color={c.text} /></Pressable> : null}
+                  </View>
                 )}
               </View>
 
