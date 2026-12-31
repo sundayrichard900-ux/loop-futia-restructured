@@ -275,6 +275,10 @@ export async function loadFeedPage(
   const visibleRows = pageRows.filter(post => !mutedIds.has(post.user_id));
   let posts = await enrichPosts(visibleRows, viewerId);
   if (rankByInterests && posts.length > 1) {
+    const { data: privacyPreferences, error: privacyError } = await supabase.from('user_privacy_preferences')
+      .select('personalization_enabled').eq('user_id',viewerId).maybeSingle();
+    if (privacyError) throw privacyError;
+    if (privacyPreferences?.personalization_enabled) {
     const { data: interestRows, error: interestError } = await supabase.from('user_interests')
       .select('interest').eq('user_id',viewerId);
     if (interestError) throw interestError;
@@ -297,6 +301,7 @@ export async function loadFeedPage(
         diversified.push(remaining.splice(nextIndex,1)[0].post);
       }
       posts = diversified;
+    }
     }
   }
   const last = pageRows.at(-1);
