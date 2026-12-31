@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Colors } from '@/constants/theme';
 import { useAppearance } from '@/contexts/appearance-context';
 
-type Palette = typeof Colors.light | typeof Colors.dark;
+type Palette = Record<keyof typeof Colors.light, string>;
 
 type Props = {
   title: string;
