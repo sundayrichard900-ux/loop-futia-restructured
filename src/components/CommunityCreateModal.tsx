@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, View } from 'react-native';
+import { ThemedText as Text, ThemedTextInput as TextInput } from './ThemedText';
 import { X } from 'lucide-react-native';
 import { createCommunity, type CommunityPrivacy } from '../../lib/communities';
 
