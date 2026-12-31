@@ -6,7 +6,7 @@ import { Colors } from '@/constants/theme';
 import { useAppearance } from '@/contexts/appearance-context';
 import { useAuth } from '../../../lib/auth';
 
-type Palette = typeof Colors.light | typeof Colors.dark;
+type Palette = Record<keyof typeof Colors.light, string>;
 
 export default function SignInScreen() {
   const { colors: palette } = useAppearance();
