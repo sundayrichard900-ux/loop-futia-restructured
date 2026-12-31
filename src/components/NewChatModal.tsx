@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, View } from 'react-native';
+import { ThemedText as Text, ThemedTextInput as TextInput } from './ThemedText';
 import { Search, X, Check } from 'lucide-react-native';
 import { Avatar } from './Avatar';
 import { createConversation, searchPeople, type PersonResult } from '../../lib/messaging';
