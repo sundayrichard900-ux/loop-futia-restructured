@@ -76,17 +76,19 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
   const mode: ResolvedMode = appearanceMode === 'system'
     ? (systemColorScheme === 'dark' ? 'dark' : 'light')
     : appearanceMode;
-  const base = Colors[mode];
-  const accent = AccentThemes[accentTheme][mode];
-  const colors: Palette = {
-    ...base,
-    primary: accent.primary,
-    primaryAction: accent.action,
-    primaryPressed: accent.pressed,
-    primaryTint: accent.tint,
-    sky: accent.sky,
-    skyTint: accent.skyTint,
-  };
+  const colors: Palette = useMemo(() => {
+    const base = Colors[mode];
+    const accent = AccentThemes[accentTheme][mode];
+    return {
+      ...base,
+      primary: accent.primary,
+      primaryAction: accent.action,
+      primaryPressed: accent.pressed,
+      primaryTint: accent.tint,
+      sky: accent.sky,
+      skyTint: accent.skyTint,
+    };
+  }, [mode, accentTheme]);
   const value = useMemo(() => ({
     appearanceMode, mode, accentTheme, colors, setAppearanceMode, setAccentTheme,
   }), [appearanceMode, mode, accentTheme, colors, setAppearanceMode, setAccentTheme]);
