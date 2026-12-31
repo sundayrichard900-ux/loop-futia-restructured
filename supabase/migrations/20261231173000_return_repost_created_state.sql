@@ -1,3 +1,4 @@
+drop function if exists public.repost_post(uuid,text);
 create or replace function public.repost_post(p_post_id uuid,p_quote text default '')
 returns boolean language plpgsql security definer
 set search_path = pg_catalog, public, auth, private
