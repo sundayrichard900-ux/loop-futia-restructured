@@ -3009,19 +3009,6 @@ export default function HomeScreen() {
               }
             }}
           />
-          <CommunityCreateModal
-            visible={communityCreateOpen}
-            colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primaryAction: c.primaryAction }}
-            onClose={() => setCommunityCreateOpen(false)}
-            onCreated={async () => {
-              setCommunityCreateOpen(false);
-              if (session?.user.id) {
-                try { setCommunityItems(await loadCommunities(session.user.id, communityQuery)); }
-                catch (error) { setCommunityError(error instanceof Error ? error.message : 'Community refresh failed.'); }
-              }
-              setCommunityScope('Joined');
-            }}
-          />
 
           <Modal visible={showSettings} transparent animationType="slide" onRequestClose={() => setShowSettings(false)}>
             <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}>
@@ -3932,6 +3919,19 @@ export default function HomeScreen() {
         ) : selectedPostId !== null ? discussion : activeTab === 'Home' ? home : otherTab()}
       </ScrollView>
 
+          <CommunityCreateModal
+            visible={communityCreateOpen}
+            colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primaryAction: c.primaryAction }}
+            onClose={() => setCommunityCreateOpen(false)}
+            onCreated={async () => {
+              setCommunityCreateOpen(false);
+              if (session?.user.id) {
+                try { setCommunityItems(await loadCommunities(session.user.id, communityQuery)); }
+                catch (error) { setCommunityError(error instanceof Error ? error.message : 'Community refresh failed.'); }
+              }
+              setCommunityScope('Joined');
+            }}
+          />
       {selectedPostId === null && activeTab !== 'Create' && <View style={[s.bottomNav, { backgroundColor: c.nav, borderColor: c.border, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 10) }]}>
         {['Home', 'Communities', 'Create', 'Chats', 'Profile'].map(tab => {
           const active = activeTab === tab;
