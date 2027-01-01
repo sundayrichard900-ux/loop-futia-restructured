@@ -3,8 +3,7 @@ import {
   ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, TextInput, View,
 } from 'react-native';
 import { ArrowLeft, Heart, MessageCircle, Send } from 'lucide-react-native';
-import { createComment, loadComments, setPostLiked, type Profile, type SocialComment, type SocialPost } from '../../lib/social';
-import { loadCommunityFeed, createCommunityPost } from '../../lib/social';
+import { createComment, createCommunityPost, loadComments, loadCommunityFeed, setPostLiked, type Profile, type SocialComment, type SocialPost } from '../../lib/social';
 import type { Community } from '../../lib/communities';
 
 type CommunityColors = {
