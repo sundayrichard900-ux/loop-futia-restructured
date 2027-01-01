@@ -383,6 +383,22 @@ export async function createTextPost(
 
 
 /** Delete a post owned by the signed-in user and clean up its uploaded media. */
+export async function updatePost(postId: string | number, userId: string, content: string, tag: string) {
+  if (!userId) throw new Error('Sign in to edit this post.');
+  const cleanContent = content.trim();
+  if (!cleanContent) throw new Error('A post cannot be empty.');
+  const { data, error } = await supabase
+    .from('posts')
+    .update({ content: cleanContent, tag })
+    .eq('id', postId)
+    .eq('user_id', userId)
+    .select('id,content,tag')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Post not found or you do not have permission to edit it.');
+  return data;
+}
+
 export async function deletePost(postId: string | number, userId: string) {
   if (!userId) throw new Error('Sign in to delete this post.');
   const { data, error } = await supabase
