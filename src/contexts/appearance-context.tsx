@@ -40,7 +40,9 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
     let active = true;
     const version = ++preferenceLoadVersion.current;
     const loadPreferences = async () => {
-      const cached = await readCachedValue<StoredPreferences>(preferenceKey(userId));
+      let cached: StoredPreferences | null = null;
+      try { cached = await readCachedValue<StoredPreferences>(preferenceKey(userId)); }
+      catch (error) { console.warn('Local appearance settings could not be read:', error); }
       if (!active || version !== preferenceLoadVersion.current) return;
       if (cached) setStoredPreferences({ ...defaults, ...cached, userId });
       if (!userId) return;
