@@ -87,7 +87,7 @@ for select to authenticated using (
     or (audience='community' and community_id is not null and private.is_community_member(community_id))
   )
 );
-grant select on public.communities to authenticated;
+grant select on public.communities, public.follows to authenticated;
 grant select,insert on public.posts to authenticated;
 
 insert into public.communities(id,privacy) values
