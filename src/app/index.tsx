@@ -2830,7 +2830,7 @@ export default function HomeScreen() {
                 <View style={{ paddingVertical: 15, borderBottomWidth: 1, borderColor: c.border }}>
                   <Text style={{ color: c.text, fontWeight: '700' }}>Font style</Text>
                   <Text style={{ color: c.muted, fontSize: 11, lineHeight: 17, marginTop: 4, marginBottom: 12 }}>
-                    Choose a readable typeface for text throughout LOOP. This setting is saved to your account.
+                    Choose a typeface for LOOP. Your choice is saved on this device and synced to your account when available.
                   </Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {Object.entries(FontThemes).map(([key, preset]) => {
@@ -2845,8 +2845,8 @@ export default function HomeScreen() {
                           onPress={() => { void chooseFontTheme(key as FontTheme); }}
                           style={{ minWidth: '47%', flexGrow: 1, minHeight: 54, borderRadius: 10, borderWidth: selected ? 2 : 1, borderColor: selected ? c.primary : c.border, backgroundColor: selected ? c.primaryTint : c.surfaceAlt, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center' }}
                         >
-                          <Text style={{ color: selected ? c.primary : c.text, fontFamily: sampleFont, fontSize: 14, fontWeight: '700' }}>{preset.label}</Text>
-                          <Text style={{ color: c.muted, fontFamily: sampleFont, fontSize: 11, marginTop: 2 }}>Aa Bb 123</Text>
+                          <NativeText style={{ color: selected ? c.primary : c.text, fontFamily: sampleFont, fontSize: 14, fontWeight: '700' }}>{preset.label}</NativeText>
+                          <NativeText style={{ color: c.muted, fontFamily: sampleFont, fontSize: 11, marginTop: 2 }}>Aa Bb 123</NativeText>
                         </Pressable>
                       );
                     })}
