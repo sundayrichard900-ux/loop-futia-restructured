@@ -33,7 +33,7 @@ create table private.loop_ai_quota_buckets (
 create table private.loop_ai_usage_events (
   id uuid primary key default gen_random_uuid(),
   task text not null check (task in ('classify_public_content')),
-  provider text not null check (provider in ('groq')),
+  provider text not null check (provider in ('groq', 'cloudflare-workers-ai')),
   model text not null check (char_length(model) between 1 and 100),
   input_chars integer not null check (input_chars between 1 and 3000),
   output_tokens integer not null default 0 check (output_tokens >= 0),
@@ -165,15 +165,23 @@ create or replace function public.finish_loop_ai_usage(
   p_usage_event_id uuid,
   p_outcome text,
   p_latency_ms integer,
-  p_output_tokens integer
+  p_output_tokens integer,
+  p_provider text,
+  p_model text
 )
 returns boolean
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $
+declare
+  v_approved_providers text[];
 begin
   if p_usage_event_id is null
+     or p_provider is null
+     or p_provider not in ('groq', 'cloudflare-workers-ai')
+     or p_model is null
+     or pg_catalog.char_length(p_model) not between 1 and 100
      or p_outcome is null
      or p_outcome not in ('succeeded', 'rate_limited', 'quota_exhausted', 'failed')
      or p_latency_ms is null
@@ -183,8 +191,18 @@ begin
     return false;
   end if;
 
+  select approved_providers into v_approved_providers
+  from private.loop_ai_runtime_config
+  where singleton = true;
+
+  if not coalesce(p_provider = any(v_approved_providers), false) then
+    return false;
+  end if;
+
   update private.loop_ai_usage_events
-  set outcome = p_outcome,
+  set provider = p_provider,
+      model = p_model,
+      outcome = p_outcome,
       latency_ms = p_latency_ms,
       output_tokens = p_output_tokens
   where id = p_usage_event_id
@@ -196,10 +214,10 @@ $$;
 
 revoke all on function public.consume_loop_ai_quota(text, text, text, text, integer)
   from public, anon, authenticated;
-revoke all on function public.finish_loop_ai_usage(uuid, text, integer, integer)
+revoke all on function public.finish_loop_ai_usage(uuid, text, integer, integer, text, text)
   from public, anon, authenticated;
 
 grant execute on function public.consume_loop_ai_quota(text, text, text, text, integer)
   to service_role;
-grant execute on function public.finish_loop_ai_usage(uuid, text, integer, integer)
+grant execute on function public.finish_loop_ai_usage(uuid, text, integer, integer, text, text)
   to service_role;
