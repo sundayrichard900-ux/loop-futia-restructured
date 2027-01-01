@@ -17,8 +17,14 @@ async function uploadUri(uri: string, bucket: 'loop-post-media' | 'loop-voice' |
   // React Native fetch() does not reliably read Android content:// and some
   // picker cache URIs. Read the picker-copied local file through Expo FS instead.
   let base64: string;
+  let readableUri = uri;
   try {
-    base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+    if (uri.startsWith('content://')) {
+      if (!FileSystem.cacheDirectory) throw new Error('App cache directory is unavailable.');
+      readableUri = FileSystem.cacheDirectory + 'loop-upload-' + Date.now() + '.' + extensionFor(mimeType);
+      await FileSystem.copyAsync({ from: uri, to: readableUri });
+    }
+    base64 = await FileSystem.readAsStringAsync(readableUri, { encoding: FileSystem.EncodingType.Base64 });
   } catch (error) {
     console.warn('Local media read failed:', error);
     throw new Error('LOOP could not access this photo. Please select it again or choose a copy saved on your device.');
@@ -57,7 +63,7 @@ export async function pickAndUploadImages(maxSelection = 4): Promise<UploadedMed
   if (!permission.granted) throw new Error('Photo library permission is required to select images.');
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: maxSelection,
-    quality: 0.78, orderedSelection: true, copyToCacheDirectory: true,
+    quality: 0.78, orderedSelection: true,
   });
   if (result.canceled) return [];
   const uploads: UploadedMedia[] = [];
