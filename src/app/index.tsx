@@ -57,6 +57,8 @@ import {
   loadComments,
   loadFeedPage,
   loadProfileStats,
+  loadCreatorAnalytics,
+  type CreatorAnalytics,
   loadProfilePosts,
   loadSavedPosts,
   setFollowing,
@@ -720,6 +722,9 @@ export default function HomeScreen() {
   const [profileReloadKey, setProfileReloadKey] = useState(0);
   const [viewProfile, setViewProfile] = useState<Profile | null>(null);
   const [profileStats, setProfileStats] = useState<ProfileStats | null>(null);
+  const [creatorAnalytics, setCreatorAnalytics] = useState<CreatorAnalytics | null>(null);
+  const [creatorAnalyticsLoading, setCreatorAnalyticsLoading] = useState(false);
+  const [creatorAnalyticsError, setCreatorAnalyticsError] = useState('');
   const [profileStatsLoading, setProfileStatsLoading] = useState(false);
   const [profilePosts, setProfilePosts] = useState<Post[]>([]);
   const [profileContentLoading, setProfileContentLoading] = useState(false);
@@ -1000,6 +1005,26 @@ export default function HomeScreen() {
     return () => {
       active = false;
     };
+  }, [activeTab, displayedProfile?.id, session?.user.id, profileStatsReloadKey]);
+
+  useEffect(() => {
+    const userId = session?.user.id;
+    if (activeTab !== 'Profile' || !userId || displayedProfile?.id !== userId) {
+      setCreatorAnalytics(null);
+      return;
+    }
+    let active = true;
+    setCreatorAnalyticsLoading(true);
+    setCreatorAnalyticsError('');
+    loadCreatorAnalytics(userId)
+      .then(result => { if (active) setCreatorAnalytics(result); })
+      .catch(error => {
+        if (!active) return;
+        console.warn('Creator analytics loading failed:', error);
+        setCreatorAnalyticsError(error instanceof Error ? error.message : 'Analytics could not be loaded.');
+      })
+      .finally(() => { if (active) setCreatorAnalyticsLoading(false); });
+    return () => { active = false; };
   }, [activeTab, displayedProfile?.id, session?.user.id, profileStatsReloadKey]);
 
   useEffect(() => {
@@ -2632,6 +2657,51 @@ export default function HomeScreen() {
                   </View>
                 ))}
               </View>
+
+              {viewingOwnProfile ? (
+                <View style={{ marginTop: 16, padding: 15, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                    <View>
+                      <Text style={{ color: c.text, fontSize: 14, fontWeight: '800' }}>Creator overview</Text>
+                      <Text style={{ color: c.muted, fontSize: 10, marginTop: 3 }}>Your activity over the last 30 days</Text>
+                    </View>
+                    {creatorAnalyticsLoading ? <ActivityIndicator size="small" color={c.primary} /> : null}
+                  </View>
+                  {creatorAnalyticsError ? (
+                    <View>
+                      <Text accessibilityRole="alert" style={{ color: c.muted, fontSize: 11 }}>{creatorAnalyticsError}</Text>
+                      <Pressable onPress={() => setProfileStatsReloadKey(value => value + 1)} style={{ alignSelf: 'flex-start', paddingTop: 8 }}>
+                        <Text style={{ color: c.primary, fontSize: 11, fontWeight: '700' }}>Retry analytics</Text>
+                      </Pressable>
+                    </View>
+                  ) : creatorAnalytics ? (
+                    <>
+                      <View style={{ flexDirection: 'row', gap: 7 }}>
+                        {[
+                          ['Posts', creatorAnalytics.posts],
+                          ['Likes', creatorAnalytics.likes],
+                          ['Comments', creatorAnalytics.comments],
+                        ].map(([label, value]) => (
+                          <View key={String(label)} style={{ flex: 1, paddingVertical: 11, paddingHorizontal: 8, borderRadius: 9, backgroundColor: c.surfaceAlt }}>
+                            <Text style={{ color: c.text, fontSize: 17, fontWeight: '800' }}>{value}</Text>
+                            <Text style={{ color: c.muted, fontSize: 10, marginTop: 3 }}>{label}</Text>
+                          </View>
+                        ))}
+                      </View>
+                      {creatorAnalytics.topPost ? (
+                        <View style={{ marginTop: 12, paddingTop: 11, borderTopWidth: 1, borderColor: c.border }}>
+                          <Text style={{ color: c.primary, fontSize: 10, fontWeight: '800' }}>TOP POST · {creatorAnalytics.topPost.engagements} ENGAGEMENTS</Text>
+                          <Text numberOfLines={2} style={{ color: c.text, fontSize: 11, lineHeight: 16, marginTop: 5 }}>{creatorAnalytics.topPost.content || 'Media post'}</Text>
+                        </View>
+                      ) : (
+                        <Text style={{ color: c.muted, fontSize: 11, marginTop: 12 }}>Publish a post to start seeing your creator activity here.</Text>
+                      )}
+                    </>
+                  ) : (
+                    <Text style={{ color: c.muted, fontSize: 11 }}>{creatorAnalyticsLoading ? 'Calculating your activity…' : 'Analytics are not available yet.'}</Text>
+                  )}
+                </View>
+              ) : null}
 
               <View style={{ flexDirection: 'row', marginTop: 18, borderBottomWidth: 1, borderColor: c.border }}>
                 {['Posts', 'Media', ...(viewingOwnProfile ? ['Saved'] : [])].map(item => (
