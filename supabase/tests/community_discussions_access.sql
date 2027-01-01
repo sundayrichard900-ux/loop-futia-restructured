@@ -198,8 +198,79 @@ begin
   if not v_denied then raise exception 'Pending membership must not permit publishing'; end if;
 end $$;
 
+-- Members cannot pin; only community owners and moderators can.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $pin_nonmember$
+declare v_denied boolean := false;
+begin
+  begin
+    perform public.set_community_post_pinned('30000000-0000-0000-0000-000000000001',true);
+  exception when raise_exception then
+    if sqlerrm = 'Only community owners and moderators can pin discussions' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Non-member must not pin an open community post'; end if;
+end $pin_nonmember$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+do $pin_member$
+declare v_denied boolean := false;
+begin
+  begin
+    perform public.set_community_post_pinned('30000000-0000-0000-0000-000000000001',true);
+  exception when raise_exception then
+    if sqlerrm = 'Only community owners and moderators can pin discussions' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Ordinary member must not pin a community post'; end if;
+end $pin_member$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
+do $pin_moderator$
+declare
+  v_post_three uuid;
+  v_post_four uuid;
+  v_post_five uuid;
+  v_denied boolean := false;
+  v_count integer;
+begin
+  perform public.set_community_post_pinned('30000000-0000-0000-0000-000000000001',true);
+  perform public.set_community_post_pinned('30000000-0000-0000-0000-000000000002',true);
+  v_post_three := public.create_community_post('20000000-0000-0000-0000-000000000002','Third private pinned discussion','General');
+  v_post_four := public.create_community_post('20000000-0000-0000-0000-000000000002','Fourth private pinned discussion','General');
+  v_post_five := public.create_community_post('20000000-0000-0000-0000-000000000002','Fifth private pinned discussion','General');
+
+  v_denied := false;
+  begin
+    insert into public.community_pinned_posts(community_id,post_id,pinned_by)
+    values('20000000-0000-0000-0000-000000000002',v_post_three,auth.uid());
+  exception when insufficient_privilege then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Direct pin-table writes must be denied even for moderators'; end if;
+
+  perform public.set_community_post_pinned(v_post_three,true);
+  perform public.set_community_post_pinned(v_post_four,true);
+  begin
+    perform public.set_community_post_pinned(v_post_five,true);
+  exception when raise_exception then
+    if sqlerrm = 'A community can have at most three pinned discussions' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Pin limit must be three per community'; end if;
+
+  perform public.set_community_post_pinned(v_post_three,false);
+  perform public.set_community_post_pinned(v_post_five,true);
+  select count(*) into v_count from public.community_pinned_posts;
+  if v_count <> 4 then raise exception 'Moderator should retain one open and three private pinned discussions'; end if;
+end $pin_moderator$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $pin_visibility$
+declare v_count integer;
+begin
+  select count(*) into v_count from public.community_pinned_posts;
+  if v_count <> 1 then raise exception 'Open pinned post should be visible but private pinned posts must remain hidden'; end if;
+end $pin_visibility$;
+
 select set_config('request.jwt.claim.sub','',false);
-do $$
+do $anonymous$
 declare v_denied boolean := false;
 begin
   begin
@@ -208,7 +279,7 @@ begin
     if sqlerrm = 'Authentication required' then v_denied := true; else raise; end if;
   end;
   if not v_denied then raise exception 'Unauthenticated publishing must be denied'; end if;
-end $$;
+end $anonymous$;
 
 reset role;
 select 'Community discussion and interaction access tests passed' as result;

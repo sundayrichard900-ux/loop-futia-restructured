@@ -52,7 +52,7 @@ export type SocialPost = {
   commentCount: number;
   profile: Profile | null;
   media: Array<{ path?: string; url?: string; mimeType?: string; kind?: string; aspectRatio?: number }>;
-  feedId?: string; isRepost?: boolean; repostQuote?: string; repostedAt?: string;
+  feedId?: string; isRepost?: boolean; repostQuote?: string; repostedAt?: string; isPinned?: boolean;
 };
 
 export type SocialComment = {
@@ -542,14 +542,32 @@ export async function loadSavedPosts(viewerId: string): Promise<SocialPost[]> {
 
 
 export async function loadCommunityFeed(communityId: string, viewerId: string): Promise<SocialPost[]> {
-  const { data, error } = await supabase.from('posts')
-    .select('id,user_id,content,tag,created_at,media,audience')
-    .eq('community_id', communityId)
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: false })
-    .limit(40);
+  const [postsResult, pinnedResult] = await Promise.all([
+    supabase.from('posts')
+      .select('id,user_id,content,tag,created_at,media,audience')
+      .eq('community_id', communityId)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(40),
+    supabase.from('community_pinned_posts')
+      .select('post_id')
+      .eq('community_id', communityId),
+  ]);
+  if (postsResult.error) throw postsResult.error;
+  if (pinnedResult.error) throw pinnedResult.error;
+  const pinnedIds = new Set((pinnedResult.data ?? []).map(row => String(row.post_id)));
+  const posts = await enrichPosts((postsResult.data ?? []) as PostRow[], viewerId);
+  return posts.map(post => ({ ...post, isPinned: pinnedIds.has(String(post.id)) }))
+    .sort((a, b) => Number(!!b.isPinned) - Number(!!a.isPinned)
+      || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+export async function setCommunityPostPinned(postId: string | number, pinned: boolean) {
+  const { error } = await supabase.rpc('set_community_post_pinned', {
+    p_post_id: String(postId),
+    p_pinned: pinned,
+  });
   if (error) throw error;
-  return enrichPosts((data ?? []) as PostRow[], viewerId);
 }
 
 export async function createCommunityPost(
@@ -571,5 +589,5 @@ export async function createCommunityPost(
   if (error) throw error;
   const rows = await enrichPosts([data as PostRow], viewerId);
   const post = rows[0];
-  return { ...post, profile: authorProfile };
+  return { ...post, profile: authorProfile, isPinned: false };
 }

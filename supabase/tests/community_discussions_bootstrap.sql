@@ -15,6 +15,7 @@ grant execute on function auth.uid() to anon, authenticated;
 create schema if not exists private;
 grant usage on schema private to authenticated;
 
+create table public.profiles (id uuid primary key);
 create table public.communities (
   id uuid primary key,
   privacy text not null check (privacy in ('open','private'))
@@ -132,6 +133,14 @@ create policy "Fixture baseline likes access" on public.post_likes
 for all to authenticated using (true) with check (true);
 grant select,insert,update,delete on public.comments,public.post_likes to authenticated;
 
+insert into public.profiles(id) values
+('00000000-0000-0000-0000-000000000001'),
+('00000000-0000-0000-0000-000000000002'),
+('00000000-0000-0000-0000-000000000003'),
+('00000000-0000-0000-0000-000000000004'),
+('00000000-0000-0000-0000-000000000005'),
+('00000000-0000-0000-0000-000000000006');
+
 insert into public.communities(id,privacy) values
 ('10000000-0000-0000-0000-000000000001','open'),
 ('20000000-0000-0000-0000-000000000002','private');
@@ -141,7 +150,9 @@ insert into public.community_members(community_id,user_id,status,role) values
 ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000004','active','member'),
 ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000005','active','member'),
 ('20000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000004','active','member'),
-('20000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003','pending','member');
+('20000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003','pending','member'),
+('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000006','active','moderator'),
+('20000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000006','active','moderator');
 insert into public.posts(id,user_id,content,community_id,audience) values
 ('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','Open discussion seed','10000000-0000-0000-0000-000000000001','everyone'),
 ('30000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','Private discussion seed','20000000-0000-0000-0000-000000000002','everyone');
