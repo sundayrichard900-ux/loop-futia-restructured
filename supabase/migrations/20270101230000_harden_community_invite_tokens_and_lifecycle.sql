@@ -92,6 +92,10 @@ begin
     select 1 from public.community_members
     where community_id=v_invite.community_id and user_id=v_user and status='banned'
   ) then raise exception 'You cannot join this community'; end if;
+  if exists(
+    select 1 from public.community_members
+    where community_id=v_invite.community_id and user_id=v_user and status='active'
+  ) then raise exception 'You are already a member'; end if;
 
   insert into public.community_members(community_id,user_id,role,status,joined_at)
   values(v_invite.community_id,v_user,'member','active',now())
