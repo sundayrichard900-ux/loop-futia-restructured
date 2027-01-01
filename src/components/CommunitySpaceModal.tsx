@@ -101,7 +101,8 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
         || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
       if (pollEnabled) {
         try {
-          setPolls(current => ({ ...current, ...await loadPolls([String(post.id)]) }));
+          const loadedPolls = await loadPolls([String(post.id)]);
+          setPolls(current => ({ ...current, ...loadedPolls }));
         } catch {
           setError('The poll was published, but its results could not be loaded yet.');
         }
@@ -137,7 +138,8 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
     setError('');
     try {
       await voteOnCommunityPoll(key, optionId);
-      setPolls(current => ({ ...current, ...await loadPolls([key]) }));
+      const loadedPolls = await loadPolls([key]);
+      setPolls(current => ({ ...current, ...loadedPolls }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Your vote could not be saved.');
     } finally {
