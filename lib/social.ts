@@ -62,6 +62,8 @@ export type SocialComment = {
   content: string;
   time: string;
   replies: SocialComment[];
+  likes: number;
+  liked: boolean;
 };
 
 export type FeedCursor = {
@@ -468,7 +470,7 @@ export async function setPostLiked(
   if (liked) void dispatchPushForEvent('like','post',String(postId));
 }
 
-export async function loadComments(postId: string | number): Promise<SocialComment[]> {
+export async function loadComments(postId: string | number, viewerId: string): Promise<SocialComment[]> {
   const rows: CommentRow[] = [];
   for (let offset = 0; ; offset += RELATED_PAGE_SIZE) {
     const { data, error } = await supabase
@@ -485,7 +487,17 @@ export async function loadComments(postId: string | number): Promise<SocialComme
     if (page.length < RELATED_PAGE_SIZE) break;
   }
 
-  const profiles = await loadProfiles(rows.map(comment => comment.user_id));
+  const [profiles, likesResult] = await Promise.all([
+    loadProfiles(rows.map(comment => comment.user_id)),
+    rows.length ? supabase.from('comment_likes').select('comment_id,user_id').in('comment_id', rows.map(comment => comment.id)) : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (likesResult.error) throw likesResult.error;
+  const likeCounts = new Map<string | number, number>();
+  const likedIds = new Set<string | number>();
+  for (const like of likesResult.data ?? []) {
+    likeCounts.set(like.comment_id, (likeCounts.get(like.comment_id) ?? 0) + 1);
+    if (like.user_id === viewerId) likedIds.add(like.comment_id);
+  }
   const nodes = new Map<string | number, SocialComment>();
   for (const row of rows) {
     const author = profiles.get(row.user_id);
@@ -496,6 +508,8 @@ export async function loadComments(postId: string | number): Promise<SocialComme
       content: row.content,
       time: relativeTime(row.created_at),
       replies: [],
+      likes: likeCounts.get(row.id) ?? 0,
+      liked: likedIds.has(row.id),
     });
   }
 
@@ -540,7 +554,16 @@ export async function createComment(
     content: row.content,
     time: relativeTime(row.created_at),
     replies: [],
+    likes: 0,
+    liked: false,
   };
+}
+
+export async function setCommentLiked(commentId: string | number, userId: string, liked: boolean) {
+  const result = liked
+    ? await supabase.from('comment_likes').insert({ comment_id: commentId, user_id: userId })
+    : await supabase.from('comment_likes').delete().eq('comment_id', commentId).eq('user_id', userId);
+  if (result.error) throw result.error;
 }
 
 export async function loadProfileStats(
