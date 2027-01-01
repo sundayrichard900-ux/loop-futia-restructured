@@ -59,17 +59,18 @@ Deno.serve(async (request) => {
     },
   );
 
-  if (authorization.status === "unauthorized") {
-    return jsonResponse({ error: "A valid signed-in session is required." }, 401);
-  }
-  if (authorization.status === "forbidden") {
-    return jsonResponse({ error: "Platform admin access is required." }, 403);
-  }
-  if (authorization.status === "unavailable") {
-    return jsonResponse({ error: "Platform authorization is temporarily unavailable." }, 503);
-  }
-  if (authorization.role !== "admin") {
-    return jsonResponse({ error: "Platform admin access is required." }, 403);
+  switch (authorization.status) {
+    case "unauthorized":
+      return jsonResponse({ error: "A valid signed-in session is required." }, 401);
+    case "forbidden":
+      return jsonResponse({ error: "Platform admin access is required." }, 403);
+    case "unavailable":
+      return jsonResponse({ error: "Platform authorization is temporarily unavailable." }, 503);
+    case "authorized":
+      if (authorization.role !== "admin") {
+        return jsonResponse({ error: "Platform admin access is required." }, 403);
+      }
+      break;
   }
 
   const { data, error } = await admin.rpc("get_loop_ai_admin_telemetry");
