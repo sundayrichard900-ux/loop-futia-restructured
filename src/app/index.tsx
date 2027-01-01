@@ -17,7 +17,7 @@ import * as Sharing from 'expo-sharing';
 import {
   Search, Bell, Users, MessageCircle, UserRound, Plus,
   Send, Settings, Sun, Moon, ArrowLeft,
-  ChevronRight, ImagePlus, Mic, X, Heart,
+  ChevronRight, ChevronDown, ImagePlus, Mic, X, Heart,
   Share2, House, LogOut, Bookmark, Repeat2, MoreHorizontal, Pin,
 } from 'lucide-react-native';
 import { AccentThemes, Colors, FontFamilies, FontThemes, type AccentTheme, type FontTheme } from '@/constants/theme';
@@ -150,6 +150,7 @@ export default function HomeScreen() {
   const posting = useRef(false);
   const [activeFilter, setActiveFilter] = useState('For you');
   const [activeTab, setActiveTab] = useState('Home');
+  const [fontPickerExpanded, setFontPickerExpanded] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<LoopSearchResults | null>(null);
@@ -2833,28 +2834,41 @@ export default function HomeScreen() {
                 <View style={{ paddingVertical: 15, borderBottomWidth: 1, borderColor: c.border }}>
                   <Text style={{ color: c.text, fontWeight: '700' }}>Font style</Text>
                   <Text style={{ color: c.muted, fontSize: 11, lineHeight: 17, marginTop: 4, marginBottom: 12 }}>
-                    Choose a typeface for LOOP. Your choice is saved on this device and synced to your account when available.
+                    Choose from distinct bundled typefaces. Your selection changes the app typography and is saved on this device.
                   </Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                    {Object.entries(FontThemes).map(([key, preset]) => {
-                      const selected = fontTheme === key;
-                      const sampleFont = FontFamilies[key as FontTheme];
-                      const sampleWeight = ({ thin: '200', light: '300', regular: '400', medium: '500', bold: '700', black: '900' } as Record<string, '200' | '300' | '400' | '500' | '700' | '900'>)[key];
-                      return (
-                        <Pressable
-                          key={key}
-                          accessibilityRole="radio"
-                          accessibilityLabel={preset.label + ' font'}
-                          accessibilityState={{ selected }}
-                          onPress={() => { void chooseFontTheme(key as FontTheme); }}
-                          style={{ minWidth: '47%', flexGrow: 1, minHeight: 54, borderRadius: 10, borderWidth: selected ? 2 : 1, borderColor: selected ? c.primary : c.border, backgroundColor: selected ? c.primaryTint : c.surfaceAlt, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center' }}
-                        >
-                          <NativeText style={{ color: selected ? c.primary : c.text, fontFamily: sampleFont, fontSize: 14, fontWeight: sampleWeight ?? '600' }}>{preset.label}</NativeText>
-                          <NativeText style={{ color: c.muted, fontFamily: sampleFont, fontWeight: sampleWeight ?? '400', fontSize: 11, marginTop: 2 }}>Aa Bb 123</NativeText>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: fontPickerExpanded }}
+                    onPress={() => setFontPickerExpanded(value => !value)}
+                    style={{ minHeight: 54, borderRadius: 12, borderWidth: 1, borderColor: c.primary, backgroundColor: c.primaryTint, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <NativeText style={{ color: c.primary, fontFamily: FontFamilies[fontTheme], fontSize: 16 }}>{FontThemes[fontTheme].label}</NativeText>
+                      <NativeText style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>The quick brown fox · 123</NativeText>
+                    </View>
+                    <ChevronDown size={19} color={c.primary} />
+                  </Pressable>
+                  {fontPickerExpanded ? (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                      {Object.entries(FontThemes).map(([key, preset]) => {
+                        const selected = fontTheme === key;
+                        const sampleFont = FontFamilies[key as FontTheme];
+                        return (
+                          <Pressable
+                            key={key}
+                            accessibilityRole="radio"
+                            accessibilityLabel={preset.label + ' font'}
+                            accessibilityState={{ selected }}
+                            onPress={() => { void chooseFontTheme(key as FontTheme); setFontPickerExpanded(false); }}
+                            style={{ width: '48%', minHeight: 66, flexGrow: 1, borderRadius: 10, borderWidth: selected ? 2 : 1, borderColor: selected ? c.primary : c.border, backgroundColor: selected ? c.primaryTint : c.surfaceAlt, paddingHorizontal: 11, paddingVertical: 9, justifyContent: 'center' }}
+                          >
+                            <NativeText numberOfLines={1} style={{ color: selected ? c.primary : c.text, fontFamily: sampleFont, fontSize: 14 }}>{preset.label}</NativeText>
+                            <NativeText numberOfLines={1} style={{ color: c.muted, fontFamily: sampleFont, fontSize: 11, marginTop: 4 }}>Aa Bb 123</NativeText>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ) : null}
                 </View>
                 <View style={{ paddingVertical: 15, borderBottomWidth: 1, borderColor: c.border }}>
                   <Text style={{ color: c.text, fontWeight: '700' }}>Colour theme</Text>
@@ -3681,9 +3695,9 @@ export default function HomeScreen() {
             <Pressable
               key={tab}
               onPress={() => setActiveTab(tab)}
-              style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: 58, minHeight: 58, paddingBottom: 1 }}
+              style={{ flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'flex-start', height: 66, minHeight: 66, paddingBottom: 0 }}
             >
-              <View style={{ height: 26, minWidth: 26, alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}>
+              <View style={{ width: '100%', height: 42, alignItems: 'center', justifyContent: 'center', marginBottom: 0 }}>
                 {tab === 'Create' ? (
                   <View style={{
                     position: 'absolute', bottom: 5,
@@ -3708,7 +3722,7 @@ export default function HomeScreen() {
                   <UserRound size={21} color={iconColor} />
                 )}
               </View>
-              <Text style={{ width: '100%', color: active ? c.primary : c.muted, fontSize: 10, lineHeight: 16, fontWeight: active ? '800' : '600', textAlign: 'center', textAlignVertical: 'center', includeFontPadding: false }}>{tab}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 15, color: active ? c.primary : c.muted, fontSize: 10, lineHeight: 13, fontWeight: active ? '800' : '600', textAlign: 'center', textAlignVertical: 'center', includeFontPadding: false }}>{tab}</Text>
             </Pressable>
           );
         })}
