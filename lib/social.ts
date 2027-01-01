@@ -381,6 +381,29 @@ export async function createTextPost(
   } satisfies SocialPost;
 }
 
+
+/** Delete a post owned by the signed-in user and clean up its uploaded media. */
+export async function deletePost(postId: string | number, userId: string) {
+  if (!userId) throw new Error('Sign in to delete this post.');
+  const { data, error } = await supabase
+    .from('posts')
+    .delete()
+    .eq('id', postId)
+    .eq('user_id', userId)
+    .select('id, media')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Post not found or you do not have permission to delete it.');
+
+  const paths = (Array.isArray(data.media) ? data.media : [])
+    .map((item: { path?: string }) => item.path)
+    .filter((path: unknown): path is string => typeof path === 'string' && path.startsWith(userId + '/'));
+  if (paths.length) {
+    const { error: storageError } = await supabase.storage.from('loop-post-media').remove(paths);
+    if (storageError) console.warn('Post deleted, but some media files could not be cleaned up:', storageError.message);
+  }
+}
+
 export async function setPostLiked(
   postId: string | number,
   userId: string,
