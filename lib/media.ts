@@ -1,5 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from './supabase';
+import * as FileSystem from 'expo-file-system/legacy';
 export type UploadedMedia = { path: string; url: string; mimeType: string; size?: number };
 function extensionFor(mimeType: string) {
   if (mimeType.includes('png')) return 'png';
@@ -10,9 +11,36 @@ function extensionFor(mimeType: string) {
 async function uploadUri(uri: string, bucket: 'loop-post-media' | 'loop-voice' | 'loop-post-audio' | 'loop-stories', mimeType: string, subfolder?: string): Promise<UploadedMedia> {
   const user = (await supabase.auth.getUser()).data.user;
   if (!user) throw new Error('Sign in before uploading media.');
-  const response = await fetch(uri);
-  if (!response.ok) throw new Error('Could not read the selected media.');
-  const blob = await response.blob();
+  // React Native fetch() does not reliably read Android content:// and some
+  // picker cache URIs. Read the picker-copied local file through Expo FS instead.
+  let base64: string;
+  try {
+    base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+  } catch (error) {
+    console.warn('Local media read failed:', error);
+    throw new Error('LOOP could not access this photo. Please select it again or choose a copy saved on your device.');
+  }
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const clean = base64.replace(/[^A-Za-z0-9+/]/g, '');
+  const bytes = new Uint8Array(Math.floor(clean.length * 3 / 4));
+  let byteIndex = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const a = alphabet.indexOf(clean[i]);
+    const b = alphabet.indexOf(clean[i + 1]);
+    const c = alphabet.indexOf(clean[i + 2]);
+    const d = alphabet.indexOf(clean[i + 3]);
+    if (a < 0 || b < 0) continue;
+    bytes[byteIndex++] = (a << 2) | (b >> 4);
+    if (c >= 0) bytes[byteIndex++] = ((b & 15) << 4) | (c >> 2);
+    if (d >= 0) bytes[byteIndex++] = ((c & 3) << 6) | d;
+  }
+  const fileBytes = bytes.subarray(0, byteIndex);
+  if (!fileBytes.length) throw new Error('The selected media file is empty or unreadable.');
+  const path = user.id + (subfolder ? '/' + subfolder : '') + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 10) + '.' + extensionFor(mimeType);
+  const { data: signed, error: signedError } = await supabase.storage.from(bucket).createSignedUploadUrl(path);
+  if (signedError) throw signedError;
+  const { error: uploadError } = await supabase.storage.from(bucket).uploadToSignedUrl(signed.path, signed.token, fileBytes, { contentType: mimeType, upsert: false });
+  if (uploadError) throw uploadError;
   const path = user.id + (subfolder ? '/' + subfolder : '') + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 10) + '.' + extensionFor(mimeType);
   const { data: signed, error: signedError } = await supabase.storage.from(bucket).createSignedUploadUrl(path);
   if (signedError) throw signedError;
@@ -20,7 +48,7 @@ async function uploadUri(uri: string, bucket: 'loop-post-media' | 'loop-voice' |
   if (uploadError) throw uploadError;
   if (bucket === 'loop-post-media' || bucket === 'loop-post-audio') {
     const { data } = supabase.storage.from(bucket).getPublicUrl(path);
-    return { path, url: data.publicUrl, mimeType, size: blob.size };
+    return { path, url: data.publicUrl, mimeType, size: fileBytes.byteLength };
   }
   return { path, url: '', mimeType, size: blob.size };
 }
