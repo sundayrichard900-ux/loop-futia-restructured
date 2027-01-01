@@ -30,24 +30,30 @@ begin
 
   v_denied := false;
   begin
-    insert into public.content_reports(reporter_id,target_type,target_id,reason)
-    values(auth.uid(),'post','30000000-0000-0000-0000-000000000002','spam');
-  exception when insufficient_privilege then v_denied := true;
+    perform public.submit_content_report('post','30000000-0000-0000-0000-000000000002','spam','');
+  exception when raise_exception then
+    if sqlerrm = 'Reported content is unavailable' then v_denied := true; else raise; end if;
   end;
   if not v_denied then raise exception 'Non-member must not report inaccessible private post by guessed ID'; end if;
 
-  insert into public.content_reports(reporter_id,target_type,target_id,reason,details)
-  values(auth.uid(),'post','30000000-0000-0000-0000-000000000001','spam','Visible open-community post');
+  perform public.submit_content_report('post','30000000-0000-0000-0000-000000000001','spam','Visible open-community post');
   select count(*) into v_count from public.content_reports where reporter_id=auth.uid();
   if v_count <> 1 then raise exception 'User should be able to report visible open-community content'; end if;
 
   v_denied := false;
   begin
-    insert into public.content_reports(reporter_id,target_type,target_id,reason)
-    values(auth.uid(),'post','30000000-0000-0000-0000-000000000001','spam');
+    perform public.submit_content_report('post','30000000-0000-0000-0000-000000000001','spam','');
   exception when unique_violation then v_denied := true;
   end;
   if not v_denied then raise exception 'Duplicate reports by the same user should be rejected'; end if;
+
+  v_denied := false;
+  begin
+    insert into public.content_reports(reporter_id,target_type,target_id,reason)
+    values(auth.uid(),'post','30000000-0000-0000-0000-000000000001','spam');
+  exception when insufficient_privilege then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Direct report table inserts must be denied'; end if;
 
   begin
     insert into public.comments(post_id,user_id,content)
@@ -125,10 +131,8 @@ begin
   select count(*) into v_count from public.content_reports;
   if v_count <> 0 then raise exception 'Users must not read another reporter private report'; end if;
 
-  insert into public.content_reports(reporter_id,target_type,target_id,reason,details)
-  values(auth.uid(),'post','30000000-0000-0000-0000-000000000002','harassment','Private community post report');
-  insert into public.content_reports(reporter_id,target_type,target_id,reason,details)
-  values(auth.uid(),'comment','40000000-0000-0000-0000-000000000002','spam','Private community comment report');
+  perform public.submit_content_report('post','30000000-0000-0000-0000-000000000002','harassment','Private community post report');
+  perform public.submit_content_report('comment','40000000-0000-0000-0000-000000000002','spam','Private community comment report');
 
   insert into public.comments(post_id,user_id,content)
   values('30000000-0000-0000-0000-000000000002',auth.uid(),'Member private comment');
