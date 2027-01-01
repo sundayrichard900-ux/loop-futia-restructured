@@ -27,7 +27,7 @@ export async function searchLoop(query: string, viewerId: string): Promise<LoopS
 
   const [peopleResult, posts, communityResult] = await Promise.all([
     supabase.from('profiles')
-      .select('id,username,display_name,avatar_url,bio,role_label')
+      .select('id,username,display_name,avatar_url')
       .or('username.ilike.' + pattern + ',display_name.ilike.' + pattern)
       .order('display_name').limit(12),
     searchPosts(term, viewerId, 12),
