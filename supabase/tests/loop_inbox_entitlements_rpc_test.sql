@@ -106,6 +106,6 @@ begin
     if sqlerrm <> 'Conversation membership required' then raise; end if;
   end;
 end;
-$;
+$$;
 
 select 'LOOP inbox and entitlement RPC tests passed' as result;
