@@ -2836,6 +2836,7 @@ export default function HomeScreen() {
                     {Object.entries(FontThemes).map(([key, preset]) => {
                       const selected = fontTheme === key;
                       const sampleFont = FontFamilies[key as FontTheme];
+                      const sampleWeight = ({ thin: '200', light: '300', regular: '400', medium: '500', bold: '700', black: '900' } as Record<string, '200' | '300' | '400' | '500' | '700' | '900'>)[key];
                       return (
                         <Pressable
                           key={key}
@@ -2845,8 +2846,8 @@ export default function HomeScreen() {
                           onPress={() => { void chooseFontTheme(key as FontTheme); }}
                           style={{ minWidth: '47%', flexGrow: 1, minHeight: 54, borderRadius: 10, borderWidth: selected ? 2 : 1, borderColor: selected ? c.primary : c.border, backgroundColor: selected ? c.primaryTint : c.surfaceAlt, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center' }}
                         >
-                          <NativeText style={{ color: selected ? c.primary : c.text, fontFamily: sampleFont, fontSize: 14, fontWeight: '700' }}>{preset.label}</NativeText>
-                          <NativeText style={{ color: c.muted, fontFamily: sampleFont, fontSize: 11, marginTop: 2 }}>Aa Bb 123</NativeText>
+                          <NativeText style={{ color: selected ? c.primary : c.text, fontFamily: sampleFont, fontSize: 14, fontWeight: sampleWeight ?? '600' }}>{preset.label}</NativeText>
+                          <NativeText style={{ color: c.muted, fontFamily: sampleFont, fontWeight: sampleWeight ?? '400', fontSize: 11, marginTop: 2 }}>Aa Bb 123</NativeText>
                         </Pressable>
                       );
                     })}
@@ -3677,7 +3678,7 @@ export default function HomeScreen() {
             <Pressable
               key={tab}
               onPress={() => setActiveTab(tab)}
-              style={{ alignItems: 'center', justifyContent: 'flex-end', minWidth: 55, minHeight: 58, paddingBottom: 1 }}
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: 58, minHeight: 58, paddingBottom: 1 }}
             >
               <View style={{ height: 26, minWidth: 26, alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}>
                 {tab === 'Create' ? (
@@ -3704,7 +3705,7 @@ export default function HomeScreen() {
                   <UserRound size={21} color={iconColor} />
                 )}
               </View>
-              <Text style={{ color: active ? c.primary : c.muted, fontSize: 10, lineHeight: 14, fontWeight: active ? '800' : '600', textAlign: 'center' }}>{tab}</Text>
+              <Text style={{ width: '100%', color: active ? c.primary : c.muted, fontSize: 10, lineHeight: 16, fontWeight: active ? '800' : '600', textAlign: 'center', textAlignVertical: 'center', includeFontPadding: false }}>{tab}</Text>
             </Pressable>
           );
         })}
