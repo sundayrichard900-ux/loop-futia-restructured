@@ -8,6 +8,7 @@
 
 - A provider-neutral classification contract with strict output validation.
 - A Groq adapter behind the shared provider interface.
+- A Cloudflare Workers AI adapter using the documented Llama 3.3 70B model and JSON-schema response mode; credentials are server-side environment variables only.
 - A provider-routing primitive that supports ordered, explicitly configured fallback and reports which provider produced the classification.
 - Automated routing tests proving fallback occurs only after transient provider unavailability/timeouts; quota, rate-limit, configuration and malformed-output errors fail closed.
 - Request timeout, bounded input/output, structured JSON response handling and normalized provider errors.
@@ -44,7 +45,7 @@ The moderator-registry migration has been applied to the live Supabase project. 
 
 The AI quota control includes a global kill switch, synthetic-only mode, approved-provider allowlist, global daily/monthly request ceilings, a task-level daily ceiling and metadata-only usage events. The counters are serialized through a locked control row to avoid concurrent requests exceeding configured limits.
 
-Provider fallback routing is implemented as a tested, provider-neutral primitive, but it is not connected to the gateway and no second provider is configured. The gateway remains synthetic-test-only and uses the existing Groq adapter directly. A real provider chain must be explicitly configured only after each provider's privacy/retention terms and free-tier limits are reviewed. A real-content pilot also requires a reviewed report-to-public-post lookup, moderator review queue, human decision workflow, abuse-resistant rate limiting, provider privacy review and a second approved free provider.
+Provider fallback routing is implemented as a tested, provider-neutral primitive. A Cloudflare Workers AI adapter is also implemented and tested with synthetic responses, but it is not connected to the gateway and no provider credentials are configured. The gateway remains synthetic-test-only and uses the existing Groq adapter directly. Cloudflare's published terms state that standard Workers AI inference has zero data retention and customer content is not used for model training. Its Workers Free plan currently includes 10,000 neurons per day; exceeding that allowance requires a paid plan, so LOOP must stop rather than upgrade or incur charges. The Llama 3.3 70B model is listed as Workers AI-hosted with JSON mode support. Groq's Trust Center says inputs and outputs may be retained for 30 days by default unless applicable zero-retention controls or an agreement changes that. These published terms are a preliminary review, not approval to send real LOOP content: account-level settings, current free quota, applicable agreements, model licensing and legal/privacy requirements still need confirmation. A real-content pilot also requires a reviewed report-to-public-post lookup, moderator review queue, human decision workflow, abuse-resistant rate limiting, provider privacy review and a second approved free provider.
 
 ## Data boundary
 
@@ -59,6 +60,6 @@ Do not deploy these functions or apply either migration until the provider's cur
 1. Complete CI verification of moderator authorization changes.
 2. Review both SQL migrations and run Supabase security advisors against a disposable/staging database.
 3. Confirm the platform owner account and preserve the audited initial admin assignment; any future moderator assignments must use a trusted server-side process.
-4. Review a second free provider's current privacy/retention terms and account-specific limits, then add its adapter and wire the tested routing primitive into quota-aware gateway accounting.
+4. Verify Cloudflare account-level Workers Free availability and settings, model eligibility, privacy terms and quota; then wire the tested routing primitive into quota-aware gateway accounting with hard stop-at-free-limit behavior.
 5. Implement and verify the reported-public-post lookup and human review queue; explicitly exclude private messages and community/private or follower-only posts.
 6. Keep AI recommendations advisory; moderators make the final decision.
