@@ -195,6 +195,8 @@ export default function HomeScreen() {
   const [chatMessages, setChatMessages] = useState<Record<string, ChatMessage[]>>({});
   const [chatItems, setChatItems] = useState<ConversationSummary[]>([]);
   const [chatLoading, setChatLoading] = useState(false);
+  const [chatHasMore, setChatHasMore] = useState(false);
+  const [chatLoadingOlder, setChatLoadingOlder] = useState(false);
   const [chatError, setChatError] = useState('');
   const [chatSending, setChatSending] = useState(false);
   const [chatRecording, setChatRecording] = useState(false);
@@ -337,6 +339,7 @@ export default function HomeScreen() {
     const userId = session?.user.id;
     if (!userId || !selectedChat || activeTab !== 'Chats') return;
     let active = true;
+    setChatHasMore(false);
     setChatTypingIds([]);
     loadMessages(selectedChat)
       .then(async messages => {
@@ -353,12 +356,18 @@ export default function HomeScreen() {
           };
         });
         const merged = [...messages, ...pending.filter(item => !messages.some(message => message.clientMessageId === item.clientMessageId))];
-        if (active) setChatMessages(current => ({ ...current, [selectedChat]: merged }));
+        if (active) {
+          setChatMessages(current => ({ ...current, [selectedChat]: merged }));
+          setChatHasMore(messages.length === 50);
+        }
         void cacheValue('messages:' + session.user.id + ':' + selectedChat, merged).catch(() => undefined);
       })
       .catch(async error => {
         const cached = await readCachedValue<ChatMessage[]>('messages:' + session.user.id + ':' + selectedChat).catch(() => null);
-        if (active && cached) setChatMessages(current => ({ ...current, [selectedChat]: cached }));
+        if (active && cached) {
+          setChatMessages(current => ({ ...current, [selectedChat]: cached }));
+          setChatHasMore(cached.length >= 50);
+        }
         if (active) setChatError(cached ? 'Showing saved messages. Reconnect to sync.' : error instanceof Error ? error.message : 'Messages could not be loaded.');
       });
     void markConversationRead(selectedChat, userId).then(() => loadConversations(userId).then(setChatItems)).catch(error => console.warn('Read receipt update failed:', error));
@@ -1786,6 +1795,34 @@ export default function HomeScreen() {
     return () => subscription.remove();
   }, [syncQueuedMessages]);
 
+  const loadOlderChatMessages = async () => {
+    if (!selectedChat || !session?.user.id || chatLoadingOlder || !chatHasMore) return;
+    const currentMessages = chatMessages[selectedChat] ?? [];
+    const oldest = currentMessages[0];
+    if (!oldest) {
+      setChatHasMore(false);
+      return;
+    }
+    setChatLoadingOlder(true);
+    setChatError('');
+    try {
+      const older = await loadMessages(selectedChat, { createdAt: oldest.createdAt, id: oldest.id }, 50);
+      setChatMessages(current => {
+        const existing = current[selectedChat] ?? [];
+        const existingIds = new Set(existing.map(message => message.id));
+        const uniqueOlder = older.filter(message => !existingIds.has(message.id));
+        const next = [...uniqueOlder, ...existing];
+        void cacheValue('messages:' + session.user.id + ':' + selectedChat, next).catch(() => undefined);
+        return { ...current, [selectedChat]: next };
+      });
+      setChatHasMore(older.length === 50);
+    } catch (error) {
+      setChatError(error instanceof Error ? error.message : 'Earlier messages could not be loaded.');
+    } finally {
+      setChatLoadingOlder(false);
+    }
+  };
+
   const handleChatDraftChange = (value: string) => {
     setChatDraft(value);
     if (!selectedChat || !session?.user.id) return;
@@ -2081,7 +2118,12 @@ export default function HomeScreen() {
             </View>
             {chatError ? <Text style={{ color: '#D94848', fontSize: 11, paddingTop: 8 }}>{chatError}</Text> : null}
             {chatLoading && messages.length === 0 ? <ActivityIndicator color={c.primary} style={{ marginTop: 30 }} /> : null}
-            <ScrollView style={{ maxHeight: 390, minHeight: 210 }} contentContainerStyle={{ paddingVertical: 16, gap: 10 }}>
+            <ScrollView maintainVisibleContentPosition={{ minIndexForVisible: 1 }} style={{ maxHeight: 390, minHeight: 210 }} contentContainerStyle={{ paddingVertical: 16, gap: 10 }}>
+              {chatHasMore ? (
+                <Pressable disabled={chatLoadingOlder} onPress={() => void loadOlderChatMessages()} style={{ alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18, backgroundColor: c.surfaceAlt }}>
+                  <Text style={{ color: c.primary, fontSize: 11, fontWeight: '800' }}>{chatLoadingOlder ? 'Loading earlier messages…' : 'Load earlier messages'}</Text>
+                </Pressable>
+              ) : null}
               {messages.length === 0 && !chatLoading ? <Text style={{ color: c.muted, textAlign: 'center', marginTop: 30 }}>This conversation is empty. Send a message to begin.</Text> : messages.map(message => {
                 const mine = message.senderId === session?.user.id;
                 const reply = message.replyToId ? messages.find(item => item.id === message.replyToId) : null;
