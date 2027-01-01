@@ -110,7 +110,7 @@ begin
   if char_length(coalesce(p_location,''))>200 or char_length(coalesce(p_online_url,''))>500 then
     raise exception 'Event location or link is too long';
   end if;
-  if coalesce(p_online_url,'')<>'' and p_online_url !~* '^https?://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?([/?#][^[:space:]]*)?$'Online event link must use http or https';
+  if coalesce(p_online_url,'')<>'' and p_online_url !~* '^https?://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?([/?#][^[:space:]]*)?$' then
   end if;
   if p_capacity is not null and p_capacity not between 1 and 10000 then raise exception 'Invalid event capacity'; end if;
 
