@@ -33,6 +33,7 @@ import { createClientMessageId, loadConversations, loadMessages, markConversatio
 import { loadCommunities, loadProfileCommunities, joinCommunity, leaveCommunity, createCommunityInvite, redeemCommunityInvite, type Community, type ProfileCommunity } from '../../lib/communities';
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages, clearExpiredCache } from '../../lib/offline-cache';
 import { loadNotifications, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification } from '../../lib/notifications';
+import { searchLoop, type LoopSearchResults } from '../../lib/search';
 import { registerPushToken, subscribeToPushInteractions, getLastPushInteraction } from '../../lib/push-notifications';
 import { uploadProfileAvatar, uploadPostImage, uploadPostAudio, uploadVoiceNote } from '../../lib/media';
 import { isOnboardingCompleted } from '../../lib/onboarding';
@@ -148,6 +149,9 @@ export default function HomeScreen() {
   const [activeTab, setActiveTab] = useState('Home');
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<LoopSearchResults | null>(null);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState('');
   const [draft, setDraft] = useState('');
   const draftRef = useRef('');
   const [draftSaved, setDraftSaved] = useState(false);
@@ -231,6 +235,31 @@ export default function HomeScreen() {
   });
 
   const { session, loading: authLoading, signOut } = useAuth();
+
+  useEffect(() => {
+    const userId = session?.user.id;
+    const query = searchQuery.trim();
+    if (!showSearch || !userId || query.length < 2) {
+      setSearchResults(null);
+      setSearchLoading(false);
+      setSearchError('');
+      return;
+    }
+    let active = true;
+    setSearchLoading(true);
+    setSearchError('');
+    const timeout = setTimeout(() => {
+      void searchLoop(query, userId)
+        .then(results => { if (active) setSearchResults(results); })
+        .catch(error => { if (active) setSearchError(error instanceof Error ? error.message : 'Search could not be completed.'); })
+        .finally(() => { if (active) setSearchLoading(false); });
+    }, 300);
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+    };
+  }, [showSearch, searchQuery, session?.user.id]);
+
   const routeParams = useLocalSearchParams<{ communityInvite?: string; conversationId?: string; postId?: string; profileId?: string }>();
   const [requestsCommunity, setRequestsCommunity] = useState<Community | null>(null);
   const [inviteBusyIds, setInviteBusyIds] = useState<Record<string, boolean>>({});
