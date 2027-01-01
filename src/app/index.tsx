@@ -293,7 +293,7 @@ export default function HomeScreen() {
     };
   }, [showSearch, searchQuery, session?.user.id]);
 
-  const routeParams = useLocalSearchParams<{ communityInvite?: string; conversationId?: string; postId?: string; profileId?: string }>();
+  const routeParams = useLocalSearchParams<{ communityInvite?: string; communityId?: string; conversationId?: string; postId?: string; profileId?: string }>();
   const [requestsCommunity, setRequestsCommunity] = useState<Community | null>(null);
   const [inviteBusyIds, setInviteBusyIds] = useState<Record<string, boolean>>({});
 
