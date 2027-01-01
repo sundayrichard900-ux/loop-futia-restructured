@@ -14,6 +14,7 @@ export type LoopSearchResults = {
   people: Profile[];
   posts: SocialPost[];
   communities: SearchCommunity[];
+  topics: Array<{ tag: string; count: number }>;
 };
 
 function cleanSearchTerm(value: string) {
@@ -22,7 +23,7 @@ function cleanSearchTerm(value: string) {
 
 export async function searchLoop(query: string, viewerId: string): Promise<LoopSearchResults> {
   const term = cleanSearchTerm(query);
-  if (term.length < 2) return { people: [], posts: [], communities: [] };
+  if (term.length < 2) return { people: [], posts: [], communities: [], topics: [] };
   const pattern = '%' + term + '%';
 
   const [peopleResult, posts, communityResult] = await Promise.all([
@@ -39,9 +40,22 @@ export async function searchLoop(query: string, viewerId: string): Promise<LoopS
 
   if (peopleResult.error) throw peopleResult.error;
   if (communityResult.error) throw communityResult.error;
+  const topicCounts = new Map<string, number>();
+  for (const post of posts) {
+    const tags = post.content.match(/#[\\p{L}\\p{N}_]{2,30}/gu) ?? [];
+    for (const tag of tags) {
+      const normalized = tag.toLowerCase();
+      topicCounts.set(normalized, (topicCounts.get(normalized) ?? 0) + 1);
+    }
+  }
+
   return {
     people: (peopleResult.data ?? []) as Profile[],
     posts,
     communities: (communityResult.data ?? []) as SearchCommunity[],
+    topics: [...topicCounts.entries()]
+      .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+      .slice(0, 8),
   };
 }
