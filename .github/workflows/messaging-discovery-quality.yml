@@ -1,0 +1,73 @@
+name: LOOP messaging and discovery database checks
+
+on:
+  push:
+    branches:
+      - integration/loop-messaging-discovery
+    paths:
+      - 'lib/messaging.ts'
+      - 'lib/search.ts'
+      - 'lib/social.ts'
+      - 'supabase/migrations/20270101103000_add_conversation_inbox_summaries_rpc.sql'
+      - 'supabase/migrations/20270101120000_add_mark_conversation_read_rpc.sql'
+      - 'supabase/tests/messaging_product_*'
+      - '.github/workflows/messaging-discovery-quality.yml'
+      - 'src/app/index.tsx'
+  pull_request:
+    branches:
+      - integration/loop-global-core-features
+    paths:
+      - 'lib/messaging.ts'
+      - 'lib/search.ts'
+      - 'lib/social.ts'
+      - 'supabase/migrations/20270101103000_add_conversation_inbox_summaries_rpc.sql'
+      - 'supabase/migrations/20270101120000_add_mark_conversation_read_rpc.sql'
+      - 'supabase/tests/messaging_product_*'
+      - '.github/workflows/messaging-discovery-quality.yml'
+      - 'src/app/index.tsx'
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: loop_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d loop_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/loop_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare isolated messaging schema
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/messaging_product_bootstrap.sql
+      - name: Apply inbox summary RPC
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101103000_add_conversation_inbox_summaries_rpc.sql
+      - name: Apply mark conversation read RPC
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101120000_add_mark_conversation_read_rpc.sql
+      - name: Verify inbox summaries and read receipts
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/messaging_product_features.sql
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx expo install --check
+      - run: npx tsc --noEmit
+      - run: npm run lint

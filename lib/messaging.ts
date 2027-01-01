@@ -18,7 +18,7 @@ export type ConversationSummary = {
 export type PersonResult = { id: string; username: string; displayName: string; avatarUrl: string | null };
 type MemberRow = {
   conversation_id: string; role: string; last_read_at: string | null; pinned_at: string | null;
-  conversations: { id: string; kind: 'direct' | 'group'; title: string | null; last_message_at: string; updated_at: string } | null;
+  conversations: { id: string; kind: 'direct' | 'group'; title: string | null; created_at: string; last_message_at: string; updated_at: string } | null;
 };
 
 export function createClientMessageId() {
@@ -51,19 +51,18 @@ export async function createConversation(kind: 'direct' | 'group', participantId
 
 export async function loadConversations(userId: string): Promise<ConversationSummary[]> {
   const { data, error } = await supabase.from('conversation_members')
-    .select('conversation_id,role,last_read_at,pinned_at,conversations!inner(id,kind,title,last_message_at,updated_at)')
+    .select('conversation_id,role,last_read_at,pinned_at,conversations!inner(id,kind,title,created_at,last_message_at,updated_at)')
     .eq('user_id', userId).is('archived_at', null).limit(100);
   if (error) throw error;
   const memberships = (data ?? []) as unknown as MemberRow[];
   const ids = memberships.map(row => row.conversation_id);
   if (!ids.length) return [];
-  const [membersResult, messagesResult] = await Promise.all([
+  const [membersResult, inboxResult] = await Promise.all([
     supabase.from('conversation_members').select('conversation_id,user_id').in('conversation_id', ids),
-    supabase.from('messages').select('id,conversation_id,sender_id,body,message_type,created_at')
-      .in('conversation_id', ids).is('deleted_at', null).order('created_at', { ascending: false }).limit(Math.min(ids.length * 5, 500)),
+    supabase.rpc('get_conversation_inbox_summaries'),
   ]);
   if (membersResult.error) throw membersResult.error;
-  if (messagesResult.error) throw messagesResult.error;
+  if (inboxResult.error) throw inboxResult.error;
   const profileIds = [...new Set((membersResult.data ?? []).map(row => row.user_id).filter(id => id !== userId))];
   const profilesResult = profileIds.length
     ? await supabase.from('profiles').select('id,display_name,username,avatar_url').in('id', profileIds)
@@ -88,44 +87,51 @@ export async function loadConversations(userId: string): Promise<ConversationSum
     list.push({ id: profile.id, name: profile.display_name || profile.username, avatarUrl: profile.avatar_url });
     membersByConversation.set(row.conversation_id, list);
   }
-  const latestByConversation = new Map<string, { created_at: string; message_type: string; body: string }>();
-  for (const message of messagesResult.data ?? []) {
-    if (!latestByConversation.has(message.conversation_id)) latestByConversation.set(message.conversation_id, message);
-  }
-  const unreadCounts = await Promise.all(memberships.map(async membership => {
-    const conversation = membership.conversations;
-    if (!conversation) return 0;
-    let query = supabase.from('messages').select('id', { count: 'exact', head: true })
-      .eq('conversation_id', conversation.id).neq('sender_id', userId);
-    if (membership.last_read_at) query = query.gt('created_at', membership.last_read_at);
-    const result = await query;
-    if (result.error) throw result.error;
-    return result.count ?? 0;
-  }));
+  type InboxSummaryRow = {
+    conversation_id: string;
+    unread_count: number | string;
+    latest_message_body: string | null;
+    latest_message_type: string | null;
+    latest_message_at: string | null;
+  };
+  const inboxSummaries = new Map<string, InboxSummaryRow>(
+    (inboxResult.data ?? []).map((row: InboxSummaryRow) => [row.conversation_id, row] as [string, InboxSummaryRow])
+  );
   return memberships.filter(row => row.conversations).map((membership, index) => {
     const conversation = membership.conversations!;
     const allMembers = membersByConversation.get(conversation.id) ?? [];
     const members = allMembers.filter(member => !excludedUsers.has(member.id));
     if (conversation.kind === 'direct' && allMembers.some(member => excludedUsers.has(member.id))) return null;
-    const latest = latestByConversation.get(conversation.id);
+    const latest = inboxSummaries.get(conversation.id);
     const directPerson = members[0];
     const title = conversation.kind === 'group' ? conversation.title ?? 'Group conversation' : directPerson?.name ?? 'LOOP member';
-    const preview = latest ? (latest.message_type === 'image' ? 'Photo' : latest.message_type === 'audio' ? 'Voice message' : latest.body) : 'No messages yet';
+    const preview = latest?.latest_message_type ? (latest.latest_message_type === 'image' ? 'Photo' : latest.latest_message_type === 'audio' ? 'Voice message' : latest.latest_message_body ?? '') : 'No messages yet';
     return {
       id: conversation.id, kind: conversation.kind, title,
       subtitle: conversation.kind === 'group' ? (members.length + 1) + ' members' : 'Direct message',
       avatarUrl: conversation.kind === 'direct' ? directPerson?.avatarUrl ?? null : null,
-      lastMessage: preview, lastMessageAt: latest?.created_at ?? conversation.last_message_at,
-      unreadCount: unreadCounts[index] ?? 0, pinned: !!membership.pinned_at, members,
+      lastMessage: preview, lastMessageAt: latest?.latest_message_at ?? conversation.created_at,
+      unreadCount: Number(latest?.unread_count ?? 0), pinned: !!membership.pinned_at, members,
     };
   }).filter((item): item is ConversationSummary => item !== null).sort((a, b) => Number(b.pinned) - Number(a.pinned) || new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
 }
 
-export async function loadMessages(conversationId: string, before?: string, pageSize = 50): Promise<ChatMessage[]> {
+export async function loadMessages(
+  conversationId: string,
+  before?: { createdAt: string; id: string },
+  pageSize = 50
+): Promise<ChatMessage[]> {
   let request = supabase.from('messages')
     .select('id,conversation_id,client_message_id,sender_id,body,message_type,media,reply_to_id,created_at,edited_at,deleted_at')
-    .eq('conversation_id', conversationId).order('created_at', { ascending: false }).limit(pageSize);
-  if (before) request = request.lt('created_at', before);
+    .eq('conversation_id', conversationId)
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(Math.max(1, Math.min(pageSize, 100)));
+  if (before) {
+    request = request.or(
+      `created_at.lt.${before.createdAt},and(created_at.eq.${before.createdAt},id.lt.${before.id})`
+    );
+  }
   const { data, error } = await request;
   if (error) throw error;
   const rows = data ?? [];
@@ -179,20 +185,11 @@ export async function sendMessage(input: {
   };
 }
 
-export async function markConversationRead(conversationId: string, userId: string) {
-  const now = new Date().toISOString();
-  const [membership, unread] = await Promise.all([
-    supabase.from('conversation_members').update({ last_read_at: now }).eq('conversation_id', conversationId).eq('user_id', userId),
-    supabase.from('messages').select('id').eq('conversation_id', conversationId).neq('sender_id', userId).is('deleted_at', null),
-  ]);
-  if (membership.error) throw membership.error;
-  if (unread.error) throw unread.error;
-  const ids = (unread.data ?? []).map(row => row.id);
-  if (ids.length) {
-    const { error } = await supabase.from('message_receipts').update({ read_at: now, delivered_at: now })
-      .eq('user_id', userId).in('message_id', ids);
-    if (error) throw error;
-  }
+export async function markConversationRead(conversationId: string) {
+  const { error } = await supabase.rpc('mark_conversation_read', {
+    p_conversation_id: conversationId,
+  });
+  if (error) throw error;
 }
 
 export function subscribeToConversation(conversationId: string, onMessage: (message: ChatMessage) => void, onTyping?: (userIds: string[]) => void) {

@@ -33,6 +33,7 @@ import { createClientMessageId, loadConversations, loadMessages, markConversatio
 import { loadCommunities, loadProfileCommunities, joinCommunity, leaveCommunity, createCommunityInvite, redeemCommunityInvite, type Community, type ProfileCommunity } from '../../lib/communities';
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages, clearExpiredCache } from '../../lib/offline-cache';
 import { loadNotifications, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification } from '../../lib/notifications';
+import { searchLoop, type LoopSearchResults } from '../../lib/search';
 import { registerPushToken, subscribeToPushInteractions, getLastPushInteraction } from '../../lib/push-notifications';
 import { uploadProfileAvatar, uploadPostImage, uploadPostAudio, uploadVoiceNote } from '../../lib/media';
 import { isOnboardingCompleted } from '../../lib/onboarding';
@@ -96,7 +97,6 @@ const themes = {
     nav: Colors.light.backgroundElement,
     tag: Colors.light.skyTint,
     primaryTint: Colors.light.primaryTint,
-    tagText: '#1765A8',
     input: Colors.light.text,
     success: Colors.light.success,
     sky: Colors.light.sky,
@@ -114,7 +114,6 @@ const themes = {
     nav: Colors.dark.backgroundElement,
     tag: Colors.dark.skyTint,
     primaryTint: Colors.dark.primaryTint,
-    tagText: '#9AD8FF',
     input: Colors.dark.text,
     success: Colors.dark.success,
     sky: Colors.dark.sky,
@@ -148,6 +147,9 @@ export default function HomeScreen() {
   const [activeTab, setActiveTab] = useState('Home');
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<LoopSearchResults | null>(null);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState('');
   const [draft, setDraft] = useState('');
   const draftRef = useRef('');
   const [draftSaved, setDraftSaved] = useState(false);
@@ -195,6 +197,8 @@ export default function HomeScreen() {
   const [chatMessages, setChatMessages] = useState<Record<string, ChatMessage[]>>({});
   const [chatItems, setChatItems] = useState<ConversationSummary[]>([]);
   const [chatLoading, setChatLoading] = useState(false);
+  const [chatHasMore, setChatHasMore] = useState(false);
+  const [chatLoadingOlder, setChatLoadingOlder] = useState(false);
   const [chatError, setChatError] = useState('');
   const [chatSending, setChatSending] = useState(false);
   const [chatRecording, setChatRecording] = useState(false);
@@ -231,6 +235,31 @@ export default function HomeScreen() {
   });
 
   const { session, loading: authLoading, signOut } = useAuth();
+
+  useEffect(() => {
+    const userId = session?.user.id;
+    const query = searchQuery.trim();
+    if (!showSearch || !userId || query.length < 2) {
+      setSearchResults(null);
+      setSearchLoading(false);
+      setSearchError('');
+      return;
+    }
+    let active = true;
+    setSearchLoading(true);
+    setSearchError('');
+    const timeout = setTimeout(() => {
+      void searchLoop(query, userId)
+        .then(results => { if (active) setSearchResults(results); })
+        .catch(error => { if (active) setSearchError(error instanceof Error ? error.message : 'Search could not be completed.'); })
+        .finally(() => { if (active) setSearchLoading(false); });
+    }, 300);
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+    };
+  }, [showSearch, searchQuery, session?.user.id]);
+
   const routeParams = useLocalSearchParams<{ communityInvite?: string; conversationId?: string; postId?: string; profileId?: string }>();
   const [requestsCommunity, setRequestsCommunity] = useState<Community | null>(null);
   const [inviteBusyIds, setInviteBusyIds] = useState<Record<string, boolean>>({});
@@ -337,6 +366,7 @@ export default function HomeScreen() {
     const userId = session?.user.id;
     if (!userId || !selectedChat || activeTab !== 'Chats') return;
     let active = true;
+    setChatHasMore(false);
     setChatTypingIds([]);
     loadMessages(selectedChat)
       .then(async messages => {
@@ -353,15 +383,21 @@ export default function HomeScreen() {
           };
         });
         const merged = [...messages, ...pending.filter(item => !messages.some(message => message.clientMessageId === item.clientMessageId))];
-        if (active) setChatMessages(current => ({ ...current, [selectedChat]: merged }));
+        if (active) {
+          setChatMessages(current => ({ ...current, [selectedChat]: merged }));
+          setChatHasMore(messages.length === 50);
+        }
         void cacheValue('messages:' + session.user.id + ':' + selectedChat, merged).catch(() => undefined);
       })
       .catch(async error => {
         const cached = await readCachedValue<ChatMessage[]>('messages:' + session.user.id + ':' + selectedChat).catch(() => null);
-        if (active && cached) setChatMessages(current => ({ ...current, [selectedChat]: cached }));
+        if (active && cached) {
+          setChatMessages(current => ({ ...current, [selectedChat]: cached }));
+          setChatHasMore(cached.length >= 50);
+        }
         if (active) setChatError(cached ? 'Showing saved messages. Reconnect to sync.' : error instanceof Error ? error.message : 'Messages could not be loaded.');
       });
-    void markConversationRead(selectedChat, userId).then(() => loadConversations(userId).then(setChatItems)).catch(error => console.warn('Read receipt update failed:', error));
+    void markConversationRead(selectedChat).then(() => loadConversations(userId).then(setChatItems)).catch(error => console.warn('Read receipt update failed:', error));
     const unsubscribe = subscribeToConversation(selectedChat, message => {
       if (!active || message.senderId === userId) return;
       setChatMessages(current => {
@@ -369,7 +405,7 @@ export default function HomeScreen() {
         if (existing.some(item => item.id === message.id || item.clientMessageId === message.clientMessageId)) return current;
         return { ...current, [selectedChat]: [...existing, message] };
       });
-      void markConversationRead(selectedChat, userId).catch(() => undefined);
+      void markConversationRead(selectedChat).catch(() => undefined);
     }, ids => { if (active) setChatTypingIds(ids.filter(id => id !== userId)); });
     return () => {
       active = false; unsubscribe();
@@ -1415,7 +1451,7 @@ export default function HomeScreen() {
             paddingTop: 17,
             paddingBottom: 12,
             borderBottomWidth: 1,
-            borderColor: '#1E293B',
+            borderColor: c.border,
             backgroundColor: 'transparent',
           }}
         >
@@ -1438,10 +1474,10 @@ export default function HomeScreen() {
                 paddingHorizontal: 8,
                 paddingVertical: 4,
                 borderRadius: 5,
-                backgroundColor: '#263348',
+                backgroundColor: c.surfaceAlt,
               }}>
                 <Text style={{
-                  color: '#D5A28D',
+                  color: c.primary,
                   fontSize: 9,
                   fontWeight: '800',
                   letterSpacing: 0.5,
@@ -1786,6 +1822,34 @@ export default function HomeScreen() {
     return () => subscription.remove();
   }, [syncQueuedMessages]);
 
+  const loadOlderChatMessages = async () => {
+    if (!selectedChat || !session?.user.id || chatLoadingOlder || !chatHasMore) return;
+    const currentMessages = chatMessages[selectedChat] ?? [];
+    const oldest = currentMessages[0];
+    if (!oldest) {
+      setChatHasMore(false);
+      return;
+    }
+    setChatLoadingOlder(true);
+    setChatError('');
+    try {
+      const older = await loadMessages(selectedChat, { createdAt: oldest.createdAt, id: oldest.id }, 50);
+      setChatMessages(current => {
+        const existing = current[selectedChat] ?? [];
+        const existingIds = new Set(existing.map(message => message.id));
+        const uniqueOlder = older.filter(message => !existingIds.has(message.id));
+        const next = [...uniqueOlder, ...existing];
+        void cacheValue('messages:' + session.user.id + ':' + selectedChat, next).catch(() => undefined);
+        return { ...current, [selectedChat]: next };
+      });
+      setChatHasMore(older.length === 50);
+    } catch (error) {
+      setChatError(error instanceof Error ? error.message : 'Earlier messages could not be loaded.');
+    } finally {
+      setChatLoadingOlder(false);
+    }
+  };
+
   const handleChatDraftChange = (value: string) => {
     setChatDraft(value);
     if (!selectedChat || !session?.user.id) return;
@@ -2081,7 +2145,12 @@ export default function HomeScreen() {
             </View>
             {chatError ? <Text style={{ color: '#D94848', fontSize: 11, paddingTop: 8 }}>{chatError}</Text> : null}
             {chatLoading && messages.length === 0 ? <ActivityIndicator color={c.primary} style={{ marginTop: 30 }} /> : null}
-            <ScrollView style={{ maxHeight: 390, minHeight: 210 }} contentContainerStyle={{ paddingVertical: 16, gap: 10 }}>
+            <ScrollView maintainVisibleContentPosition={{ minIndexForVisible: 1 }} style={{ maxHeight: 390, minHeight: 210 }} contentContainerStyle={{ paddingVertical: 16, gap: 10 }}>
+              {chatHasMore ? (
+                <Pressable disabled={chatLoadingOlder} onPress={() => void loadOlderChatMessages()} style={{ alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18, backgroundColor: c.surfaceAlt }}>
+                  <Text style={{ color: c.primary, fontSize: 11, fontWeight: '800' }}>{chatLoadingOlder ? 'Loading earlier messages…' : 'Load earlier messages'}</Text>
+                </Pressable>
+              ) : null}
               {messages.length === 0 && !chatLoading ? <Text style={{ color: c.muted, textAlign: 'center', marginTop: 30 }}>This conversation is empty. Send a message to begin.</Text> : messages.map(message => {
                 const mine = message.senderId === session?.user.id;
                 const reply = message.replyToId ? messages.find(item => item.id === message.replyToId) : null;
@@ -2185,8 +2254,15 @@ export default function HomeScreen() {
       const unreadCount = notifications.filter(item => !item.readAt).length;
       const openNotification = async (item: LoopNotification) => {
         if (!item.readAt) {
-          try { await markNotificationRead(item.id); } catch (error) { setNotificationsError(error instanceof Error ? error.message : 'Could not update notification.'); }
-          setNotifications(current => current.map(value => value.id === item.id ? { ...value, readAt: new Date().toISOString() } : value));
+          try {
+            await markNotificationRead(item.id);
+            setNotifications(current => current.map(value => value.id === item.id
+              ? { ...value, readAt: new Date().toISOString() }
+              : value));
+            setNotificationsError('');
+          } catch (error) {
+            setNotificationsError(error instanceof Error ? error.message : 'Could not update notification.');
+          }
         }
         if (item.entityType === 'conversation' && item.entityId) {
           setSelectedChat(item.entityId);
@@ -2759,7 +2835,7 @@ export default function HomeScreen() {
                   <Text style={{ color: c.danger, fontWeight: '700' }}>Delete account</Text>
                 </Pressable>
                 {signOutError ? (
-                  <Text accessibilityRole="alert" style={{ color: '#B42318', fontSize: 12, lineHeight: 18, marginTop: 12 }}>
+                  <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 12, lineHeight: 18, marginTop: 12 }}>
                     Could not sign out: {signOutError}
                   </Text>
                 ) : null}
@@ -2772,9 +2848,9 @@ export default function HomeScreen() {
                   {signingOut ? (
                     <ActivityIndicator color={c.danger} />
                   ) : (
-                    <LogOut size={18} color="#B42318" />
+                    <LogOut size={18} color={c.danger} />
                   )}
-                  <Text style={{ color: '#B42318', fontWeight: '700' }}>
+                  <Text style={{ color: c.danger, fontWeight: '700' }}>
                     {signingOut ? 'Signing out…' : 'Sign out'}
                   </Text>
                 </Pressable>
@@ -2841,7 +2917,7 @@ export default function HomeScreen() {
                     </>
                   )}
                   {!!privacyPreferencesError && (
-                    <Text accessibilityRole="alert" style={{ color: '#B42318', fontSize: 12, lineHeight: 18, marginTop: 12 }}>
+                    <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 12, lineHeight: 18, marginTop: 12 }}>
                       {privacyPreferencesError}
                     </Text>
                   )}
@@ -2915,7 +2991,7 @@ export default function HomeScreen() {
                   style={{ minHeight: 48, borderWidth: 1, borderColor: c.border, borderRadius: 9, paddingHorizontal: 13, color: c.text }}
                 />
                 {!!deleteAccountError && (
-                  <Text accessibilityRole="alert" style={{ color: '#B42318', fontSize: 12, lineHeight: 18, marginTop: 10 }}>
+                  <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 12, lineHeight: 18, marginTop: 10 }}>
                     {deleteAccountError}
                   </Text>
                 )}
@@ -2937,7 +3013,7 @@ export default function HomeScreen() {
                     accessibilityRole="button"
                     disabled={deletingAccount || deleteAccountConfirmation.trim() !== 'DELETE' || !deleteAccountPassword}
                     onPress={deleteAccount}
-                    style={{ flex: 1, minHeight: 48, backgroundColor: '#B42318', borderRadius: 9, alignItems: 'center', justifyContent: 'center', opacity: deletingAccount || deleteAccountConfirmation.trim() !== 'DELETE' || !deleteAccountPassword ? 0.55 : 1 }}
+                    style={{ flex: 1, minHeight: 48, backgroundColor: c.danger, borderRadius: 9, alignItems: 'center', justifyContent: 'center', opacity: deletingAccount || deleteAccountConfirmation.trim() !== 'DELETE' || !deleteAccountPassword ? 0.55 : 1 }}
                   >
                     {deletingAccount ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Delete account</Text>}
                   </Pressable>
@@ -2987,14 +3063,14 @@ export default function HomeScreen() {
               onPress={publishPost}
               disabled={!canPost || postBusy}
               style={{
-                backgroundColor: canPost && !postBusy ? c.primaryAction : '#263247',
+                backgroundColor: canPost && !postBusy ? c.primaryAction : c.border,
                 paddingHorizontal: 17,
                 paddingVertical: 9,
                 borderRadius: 22,
                 opacity: canPost && !postBusy ? 1 : 0.65,
               }}
             >
-              <Text style={{ color: canPost && !postBusy ? '#FFFFFF' : '#94A3B8', fontWeight: '700', fontSize: 13 }}>
+              <Text style={{ color: canPost && !postBusy ? '#FFFFFF' : c.muted, fontWeight: '700', fontSize: 13 }}>
                 {postBusy ? 'Posting…' : 'Post'}
               </Text>
             </Pressable>
@@ -3050,7 +3126,7 @@ export default function HomeScreen() {
                     </Text>
                   </Pressable>
                 ))}
-                <Text style={{ color: '#94A3B8', fontSize: 11, padding: 9 }}>
+                <Text style={{ color: c.muted, fontSize: 11, padding: 9 }}>
                   Followers-only posts are visible to people who follow your account.
                 </Text>
               </View>
@@ -3176,11 +3252,11 @@ export default function HomeScreen() {
                     borderRadius: 18,
                     backgroundColor: postCategory === category ? c.primaryTint : c.surfaceAlt,
                     borderWidth: 1,
-                    borderColor: postCategory === category ? '#A94A2C' : '#263449',
+                    borderColor: postCategory === category ? c.primary : c.border,
                   }}
                 >
                   <Text style={{
-                    color: postCategory === category ? '#FF9A75' : '#CBD5E1',
+                    color: postCategory === category ? c.primary : c.muted,
                     fontSize: 12, fontWeight: '600',
                   }}>
                     {category}
@@ -3190,7 +3266,7 @@ export default function HomeScreen() {
             </View>
 
             <View style={{
-              height: 1, backgroundColor: '#263449',
+              height: 1, backgroundColor: c.border,
               marginTop: 22, marginBottom: 13,
             }} />
 
@@ -3204,14 +3280,14 @@ export default function HomeScreen() {
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}
               >
                 <Mic size={19} color={c.primary} />
-                <Text style={{ color: '#CBD5E1', fontSize: 12 }}>Voice</Text>
+                <Text style={{ color: c.muted, fontSize: 12 }}>Voice</Text>
               </Pressable>
               <Pressable
                 onPress={() => setPollOpen(value => !value)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}
               >
                 <Users size={19} color={c.primary} />
-                <Text style={{ color: '#CBD5E1', fontSize: 12 }}>Poll</Text>
+                <Text style={{ color: c.muted, fontSize: 12 }}>Poll</Text>
               </Pressable>
               <View style={{ flex: 1 }} />
               {draft.length >= 2700 ? <Text style={{ color: draft.length >= 2950 ? c.primary : c.muted, fontSize: 11 }}>{draft.length}/3000</Text> : null}
@@ -3238,7 +3314,7 @@ export default function HomeScreen() {
           top: Math.max(insets.top, 12) + 62,
           alignSelf: 'center',
           zIndex: 20,
-          backgroundColor: '#1E293B',
+          backgroundColor: c.surfaceAlt,
           borderRadius: 22,
           paddingHorizontal: 20,
           paddingVertical: 11,
@@ -3298,7 +3374,7 @@ export default function HomeScreen() {
             autoFocus
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search LOOP conversations"
+            placeholder="Search people, posts and communities"
             placeholderTextColor={c.muted}
             style={[s.searchInput, { color: c.text }]}
             returnKeyType="search"
@@ -3317,9 +3393,75 @@ export default function HomeScreen() {
           { paddingHorizontal: activeTab === 'Home' && selectedPostId === null ? 0 : 16, paddingBottom: 110 },
         ]}
       >
-        {selectedPostId !== null
-          ? discussion
-          : activeTab === 'Home' ? home : otherTab()}
+        {showSearch ? (
+          <View style={{ paddingTop: 18, paddingHorizontal: 16, gap: 18 }}>
+            {searchQuery.trim().length < 2 ? (
+              <Text style={{ color: c.muted, fontSize: 13 }}>Enter at least 2 characters to search LOOP.</Text>
+            ) : searchLoading ? (
+              <ActivityIndicator color={c.primary} style={{ marginTop: 20 }} />
+            ) : searchError ? (
+              <Text style={{ color: '#D94848', fontSize: 13 }}>{searchError}</Text>
+            ) : searchResults ? (
+              <>
+                {searchResults.people.length > 0 ? (
+                  <View style={{ gap: 9 }}>
+                    <Text style={{ color: c.text, fontSize: 15, fontWeight: '800' }}>People</Text>
+                    {searchResults.people.map(person => (
+                      <Pressable key={person.id} onPress={() => {
+                        setViewProfile(person);
+                        setProfileTab('Posts');
+                        setActiveTab('Profile');
+                        setShowSearch(false);
+                        setSearchQuery('');
+                      }} style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: c.border }}>
+                        <Text style={{ color: c.text, fontWeight: '700', fontSize: 14 }}>{person.display_name || person.username}</Text>
+                        <Text style={{ color: c.muted, fontSize: 12, marginTop: 3 }}>@{person.username}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+                {searchResults.posts.length > 0 ? (
+                  <View style={{ gap: 9 }}>
+                    <Text style={{ color: c.text, fontSize: 15, fontWeight: '800' }}>Posts</Text>
+                    {searchResults.posts.map(post => (
+                      <Pressable key={String(post.id)} onPress={() => {
+                        setPosts(current => [post, ...current.filter(value => value.id !== post.id)]);
+                        setSelectedPostId(post.id);
+                        setActiveTab('Home');
+                        setShowSearch(false);
+                        setSearchQuery('');
+                      }} style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: c.border, gap: 4 }}>
+                        <Text style={{ color: c.text, fontWeight: '700', fontSize: 13 }}>{post.author} <Text style={{ color: c.muted, fontWeight: '400' }}>{post.handle}</Text></Text>
+                        <Text numberOfLines={3} style={{ color: c.text, fontSize: 13, lineHeight: 19 }}>{post.content || 'Shared media'}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+                {searchResults.communities.length > 0 ? (
+                  <View style={{ gap: 9 }}>
+                    <Text style={{ color: c.text, fontSize: 15, fontWeight: '800' }}>Communities</Text>
+                    {searchResults.communities.map(community => (
+                      <Pressable key={community.id} onPress={() => {
+                        setCommunityQuery(community.name);
+                        setCommunityScope('Discover');
+                        setActiveTab('Communities');
+                        setShowSearch(false);
+                        setSearchQuery('');
+                      }} style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: c.border, gap: 3 }}>
+                        <Text style={{ color: c.text, fontWeight: '700', fontSize: 14 }}>{community.name}</Text>
+                        <Text style={{ color: c.muted, fontSize: 12 }}>{community.category} · {community.privacy === 'private' ? 'Private' : 'Open'}</Text>
+                        {community.description ? <Text numberOfLines={2} style={{ color: c.muted, fontSize: 12 }}>{community.description}</Text> : null}
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+                {searchResults.people.length + searchResults.posts.length + searchResults.communities.length === 0 ? (
+                  <Text style={{ color: c.muted, fontSize: 13 }}>No people, posts or communities matched this search.</Text>
+                ) : null}
+              </>
+            ) : null}
+          </View>
+        ) : selectedPostId !== null ? discussion : activeTab === 'Home' ? home : otherTab()}
       </ScrollView>
 
       {selectedPostId === null && activeTab !== 'Create' && <View style={[s.bottomNav, { backgroundColor: c.nav, borderColor: c.border, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 10) }]}>
@@ -3491,7 +3633,7 @@ const s = StyleSheet.create({
     letterSpacing: 1.2,
   },
   shareCardBrand: {
-    color: '#64748B', fontSize: 9, fontWeight: '800',
+    color: '#94A3B8', fontSize: 9, fontWeight: '800',
   },
   shareButtons: { gap: 9, marginTop: 15 },
   shareOption: {
