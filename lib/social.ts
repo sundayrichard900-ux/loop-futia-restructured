@@ -236,6 +236,40 @@ async function queryPostPage(
   return (data ?? []) as PostRow[];
 }
 
+export async function setRecommendationFeedback(
+  postId: string,
+  userId: string,
+  feedback: 'not_interested' | 'show_less' | 'show_more'
+) {
+  if (!userId) throw new Error('Sign in to update your recommendations.');
+  const { error } = await supabase.from('post_recommendation_feedback').upsert(
+    { post_id: postId, user_id: userId, feedback },
+    { onConflict: 'post_id,user_id' }
+  );
+  if (error) throw error;
+}
+
+function diversifyRankedPosts(items: Array<{ post: SocialPost; score: number }>) {
+  const remaining = [...items];
+  const result: SocialPost[] = [];
+  const authorCounts = new Map<string, number>();
+  const tagCounts = new Map<string, number>();
+  while (remaining.length) {
+    const recentAuthors = new Set(result.slice(-2).map(post => post.userId));
+    let nextIndex = remaining.findIndex(({ post }) =>
+      !recentAuthors.has(post.userId) && (authorCounts.get(post.userId) ?? 0) < 3
+      && (tagCounts.get(post.tag) ?? 0) < Math.max(2, Math.ceil(items.length * 0.5))
+    );
+    if (nextIndex < 0) nextIndex = remaining.findIndex(({ post }) => !recentAuthors.has(post.userId));
+    if (nextIndex < 0) nextIndex = 0;
+    const [next] = remaining.splice(nextIndex, 1);
+    result.push(next.post);
+    authorCounts.set(next.post.userId, (authorCounts.get(next.post.userId) ?? 0) + 1);
+    tagCounts.set(next.post.tag, (tagCounts.get(next.post.tag) ?? 0) + 1);
+  }
+  return result;
+}
+
 export async function loadFeedPage(
   viewerId: string,
   followingOnly: boolean,
@@ -251,28 +285,17 @@ export async function loadFeedPage(
   }
 
   let rows: PostRow[];
-  if (rankByTrending) {
-    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    const { data, error } = await supabase.from('posts')
-      .select('id, user_id, content, tag, created_at, media, audience')
-      .gte('created_at', since)
-      .order('created_at', { ascending: false })
-      .limit(100);
-    if (error) throw error;
-    rows = (data ?? []) as PostRow[];
-  } else if (!followedIds) {
+  if (!followedIds) {
     rows = await queryPostPage(null, cursor, pageSize, category);
   } else {
     const authorBatches: string[][] = [];
     for (let offset = 0; offset < followedIds.length; offset += 100) {
       authorBatches.push(followedIds.slice(offset, offset + 100));
     }
-
     rows = [];
     for (let offset = 0; offset < authorBatches.length; offset += 8) {
       const batchRows = await Promise.all(
-        authorBatches
-          .slice(offset, offset + 8)
+        authorBatches.slice(offset, offset + 8)
           .map(ids => queryPostPage(ids, cursor, pageSize, category))
       );
       rows.push(...batchRows.flat());
@@ -280,61 +303,95 @@ export async function loadFeedPage(
     rows.sort((a, b) => {
       const timeDifference = new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       if (timeDifference !== 0) return timeDifference;
-      if (typeof a.id === 'number' && typeof b.id === 'number') return b.id - a.id;
       return String(b.id).localeCompare(String(a.id));
     });
   }
 
   const hasMore = rows.length > pageSize;
   const pageRows = rows.slice(0, pageSize);
-  const { data: mutedRows, error: mutedError } = await supabase.from('user_mutes')
-    .select('muted_id').eq('muter_id', viewerId);
-  if (mutedError) throw mutedError;
-  const mutedIds = new Set((mutedRows ?? []).map(row => row.muted_id));
-  const visibleRows = pageRows.filter(post => !mutedIds.has(post.user_id));
+  const [mutedResult, feedbackResult] = await Promise.all([
+    supabase.from('user_mutes').select('muted_id').eq('muter_id', viewerId),
+    supabase.from('post_recommendation_feedback').select('post_id,feedback').eq('user_id', viewerId),
+  ]);
+  if (mutedResult.error) throw mutedResult.error;
+  if (feedbackResult.error) throw feedbackResult.error;
+  const mutedIds = new Set((mutedResult.data ?? []).map(row => row.muted_id));
+  const feedbackByPost = new Map<string, string>(
+    (feedbackResult.data ?? []).map(row => [String(row.post_id), row.feedback])
+  );
+  const visibleRows = pageRows.filter(post =>
+    !mutedIds.has(post.user_id) && feedbackByPost.get(String(post.id)) !== 'not_interested'
+  );
   let posts = await enrichPosts(visibleRows, viewerId);
-  if (rankByTrending && posts.length > 1) {
-    const engagement = await Promise.all(posts.map(async post => ({
-      post,
-      score: post.likes + post.commentCount * 2,
-      ageHours: Math.max(1, (Date.now() - new Date(post.createdAt).getTime()) / 3_600_000),
-    })));
-    engagement.sort((a, b) => (b.score / Math.pow(b.ageHours, 0.65)) - (a.score / Math.pow(a.ageHours, 0.65)));
-    posts = engagement.map(item => item.post);
-    return { posts: posts.slice(0, pageSize), nextCursor: null, hasMore: false };
-  }
-  if (rankByInterests && posts.length > 1) {
-    const { data: privacyPreferences, error: privacyError } = await supabase.from('user_privacy_preferences')
-      .select('personalization_enabled').eq('user_id',viewerId).maybeSingle();
+
+  if (rankByTrending) {
+    const ranked = posts.map(post => {
+      const ageHours = Math.max(0, (Date.now() - new Date(post.createdAt).getTime()) / 3_600_000);
+      const engagement = Math.log1p(post.likes + post.commentCount * 2) * 5;
+      const freshness = 15 * Math.exp(-ageHours / 72);
+      return { post, score: engagement + freshness };
+    }).sort((a, b) => b.score - a.score || new Date(b.post.createdAt).getTime() - new Date(a.post.createdAt).getTime());
+    posts = diversifyRankedPosts(ranked);
+  } else if (rankByInterests) {
+    const { data: privacyPreferences, error: privacyError } = await supabase
+      .from('user_privacy_preferences')
+      .select('personalization_enabled')
+      .eq('user_id', viewerId)
+      .maybeSingle();
     if (privacyError) throw privacyError;
-    if (privacyPreferences?.personalization_enabled) {
-    const { data: interestRows, error: interestError } = await supabase.from('user_interests')
-      .select('interest').eq('user_id',viewerId);
-    if (interestError) throw interestError;
-    const interests = (interestRows ?? []).map(row => row.interest.toLowerCase());
-    if (interests.length) {
+
+    if (privacyPreferences?.personalization_enabled && posts.length) {
+      const [interestResult, following, likedResult, savedResult] = await Promise.all([
+        supabase.from('user_interests').select('interest').eq('user_id', viewerId),
+        loadFollowingIds(viewerId),
+        supabase.from('post_likes').select('post_id').eq('user_id', viewerId).order('created_at', { ascending: false }).limit(100),
+        supabase.from('post_bookmarks').select('post_id').eq('user_id', viewerId).order('created_at', { ascending: false }).limit(100),
+      ]);
+      if (interestResult.error) throw interestResult.error;
+      if (likedResult.error) throw likedResult.error;
+      if (savedResult.error) throw savedResult.error;
+      const historyIds = [...new Set([
+        ...(likedResult.data ?? []).map(row => row.post_id),
+        ...(savedResult.data ?? []).map(row => row.post_id),
+      ])].slice(0, 150);
+      let historyTerms: string[] = [];
+      if (historyIds.length) {
+        const { data: historyPosts, error: historyError } = await supabase
+          .from('posts').select('content,tag').in('id', historyIds);
+        if (historyError) throw historyError;
+        historyTerms = (historyPosts ?? []).flatMap(post => [
+          ...(post.tag ? [post.tag.toLowerCase()] : []),
+          ...(post.content.match(/#[\\p{L}\\p{N}_]{2,30}/gu) ?? []).map((tag: string) => tag.toLowerCase()),
+        ]);
+      }
+      const interests = (interestResult.data ?? []).map(row => row.interest.toLowerCase());
+      const followedSet = new Set(following);
       const ranked = posts.map(post => {
         const content = post.content.toLowerCase();
         const tag = post.tag.toLowerCase();
-        const score = interests.reduce((total,interest) => total +
-          (tag.includes(interest) ? 4 : 0) +
-          (content.includes(interest) ? 1 : 0),0);
-        return { post, score };
-      }).sort((a,b) => b.score-a.score || new Date(b.post.createdAt).getTime()-new Date(a.post.createdAt).getTime());
-      const remaining = [...ranked];
-      const diversified: SocialPost[] = [];
-      while (remaining.length) {
-        const lastAuthors = diversified.slice(-2).map(post => post.userId);
-        let nextIndex = remaining.findIndex(item => !lastAuthors.includes(item.post.userId));
-        if (nextIndex < 0) nextIndex = 0;
-        diversified.push(remaining.splice(nextIndex,1)[0].post);
-      }
-      posts = diversified;
-    }
+        const interestHits = interests.filter(interest => content.includes(interest) || tag.includes(interest)).length;
+        const interestScore = Math.min(30, interestHits * 10);
+        const relationshipScore = followedSet.has(post.userId) ? 20 : 0;
+        const engagementScore = Math.min(20, Math.log1p(post.likes + post.commentCount * 2) * 5);
+        const ageHours = Math.max(0, (Date.now() - new Date(post.createdAt).getTime()) / 3_600_000);
+        const freshnessScore = 15 * Math.exp(-ageHours / 96);
+        const historyScore = historyTerms.some(term => term.length > 1 && (content.includes(term) || tag.includes(term))) ? 10 : 0;
+        const discoveryScore = followedSet.has(post.userId) ? 0 : 5;
+        const feedback = feedbackByPost.get(String(post.id));
+        const feedbackAdjustment = feedback === 'show_more' ? 12 : feedback === 'show_less' ? -25 : 0;
+        return { post, score: interestScore + relationshipScore + engagementScore + freshnessScore + historyScore + discoveryScore + feedbackAdjustment };
+      }).sort((a, b) => b.score - a.score || new Date(b.post.createdAt).getTime() - new Date(a.post.createdAt).getTime());
+      posts = diversifyRankedPosts(ranked);
+    } else {
+      const ranked = posts.map(post => {
+        const ageHours = Math.max(0, (Date.now() - new Date(post.createdAt).getTime()) / 3_600_000);
+        return { post, score: Math.log1p(post.likes + post.commentCount * 2) * 5 + 15 * Math.exp(-ageHours / 96) };
+      }).sort((a, b) => b.score - a.score || new Date(b.post.createdAt).getTime() - new Date(a.post.createdAt).getTime());
+      posts = diversifyRankedPosts(ranked);
     }
   }
-  const last = pageRows.at(-1);
 
+  const last = pageRows.at(-1);
   return {
     posts,
     hasMore,
