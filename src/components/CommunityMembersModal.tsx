@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, View } from 'react-native';
 import { ThemedText as Text } from './ThemedText';
-import { X, ShieldCheck, UserMinus, Ban, ChevronDown, ChevronUp } from 'lucide-react-native';
+import { X, ShieldCheck, UserMinus, Ban, ChevronDown } from 'lucide-react-native';
 import { Avatar } from './Avatar';
 import { loadCommunityMembers, manageCommunityMember, type CommunityMember } from '../../lib/communities';
 
