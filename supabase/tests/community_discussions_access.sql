@@ -131,6 +131,9 @@ begin
   select count(*) into v_count from public.content_reports;
   if v_count <> 0 then raise exception 'Users must not read another reporter private report'; end if;
 
+  perform public.submit_content_report('post','30000000-0000-0000-0000-000000000002','harassment','Private community post report');
+  perform public.submit_content_report('comment','40000000-0000-0000-0000-000000000002','spam','Private community comment report');
+
   insert into public.comments(post_id,user_id,content)
   values('30000000-0000-0000-0000-000000000002',auth.uid(),'Member private comment');
   insert into public.post_likes(post_id,user_id)
@@ -258,6 +261,104 @@ begin
   end;
   if not v_denied then raise exception 'Direct poll vote inserts must be denied'; end if;
 end $community_polls$;
+
+-- Only community moderators can read and act on reports for their own community.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+do $community_report_member$
+declare v_denied boolean := false;
+begin
+  begin
+    perform * from public.get_community_report_queue('20000000-0000-0000-0000-000000000002',30,null);
+  exception when raise_exception then
+    if sqlerrm = 'Community moderator access required' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Ordinary community member must not access moderation queue'; end if;
+end $community_report_member$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000007',false);
+do $community_report_scope$
+declare
+  v_report_id uuid;
+  v_denied boolean := false;
+begin
+  select report_id into v_report_id
+  from public.get_community_report_queue('10000000-0000-0000-0000-000000000001',30,null)
+  limit 1;
+  if v_report_id is null then raise exception 'Open-community moderator should see reports for their own community'; end if;
+  begin
+    perform public.review_community_content_report(
+      '20000000-0000-0000-0000-000000000002',v_report_id,'resolved','Cross-community action attempt'
+    );
+  exception when raise_exception then
+    if sqlerrm = 'Community moderator access required' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Moderator must not review reports from another community'; end if;
+end $community_report_scope$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
+do $community_report_moderator$
+declare
+  v_open_report uuid;
+  v_private_post_report uuid;
+  v_private_comment_report uuid;
+  v_count integer;
+  v_status text;
+begin
+  select count(*) into v_count
+  from public.get_community_report_queue('10000000-0000-0000-0000-000000000001',30,null);
+  if v_count <> 1 then raise exception 'Moderator should see only reports for the open community'; end if;
+
+  select count(*) into v_count
+  from public.get_community_report_queue('20000000-0000-0000-0000-000000000002',30,null);
+  if v_count <> 2 then raise exception 'Moderator should see private post and comment reports'; end if;
+
+  select report_id into v_open_report
+  from public.get_community_report_queue('10000000-0000-0000-0000-000000000001',30,null)
+  limit 1;
+  select report_id into v_private_post_report
+  from public.get_community_report_queue('20000000-0000-0000-0000-000000000002',30,null)
+  where target_type='post' limit 1;
+  select report_id into v_private_comment_report
+  from public.get_community_report_queue('20000000-0000-0000-0000-000000000002',30,null)
+  where target_type='comment' limit 1;
+
+  if v_open_report is null or v_private_post_report is null or v_private_comment_report is null then
+    raise exception 'Moderator queue should include report metadata without reporter identity';
+  end if;
+
+  begin
+    update public.content_reports set status='resolved' where id=v_private_post_report;
+    raise exception 'Direct report status updates must be denied';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  perform public.review_community_content_report(
+    '20000000-0000-0000-0000-000000000002',v_private_post_report,'reviewing','Review started'
+  );
+  perform public.review_community_content_report(
+    '20000000-0000-0000-0000-000000000002',v_private_post_report,'resolved','Handled by community moderators'
+  );
+  perform public.review_community_content_report(
+    '20000000-0000-0000-0000-000000000002',v_private_comment_report,'dismissed','No policy breach found'
+  );
+  perform public.review_community_content_report(
+    '10000000-0000-0000-0000-000000000001',v_open_report,'resolved','Handled by moderators'
+  );
+
+  select status into v_status from public.content_reports where id=v_private_post_report;
+  if v_status <> 'resolved' then raise exception 'Resolved report status was not persisted'; end if;
+  select count(*) into v_count from public.community_moderation_actions;
+  if v_count <> 4 then raise exception 'Every moderation decision should be recorded in the audit log'; end if;
+end $community_report_moderator$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $community_reporter_privacy$
+declare v_count integer;
+begin
+  select count(*) into v_count from public.content_reports;
+  if v_count <> 1 then raise exception 'Reporters should see only their own report after moderation'; end if;
+end $community_reporter_privacy$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
 do $$
