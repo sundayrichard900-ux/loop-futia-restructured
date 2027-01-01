@@ -20,6 +20,7 @@ on:
       - feature/production-frontend-refactor
       - feature/community-discussions
       - feature/community-management-tools
+      - feature/community-moderation-audit
       - main
     paths:
       - 'supabase/migrations/**'
