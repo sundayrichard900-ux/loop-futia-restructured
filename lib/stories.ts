@@ -6,7 +6,7 @@ export async function loadStories(userId: string): Promise<StoryGroup[]> {
   const { data, error } = await supabase.from('stories')
     .select('id,user_id,media,caption,created_at')
     .gt('expires_at', new Date().toISOString())
-    .order('created_at', { ascending: true }).limit(300);
+    .order('created_at', { ascending: false }).limit(300);
   if (error) throw error;
   const rows = data ?? [];
   if (!rows.length) return [];
@@ -19,14 +19,21 @@ export async function loadStories(userId: string): Promise<StoryGroup[]> {
   if (views.error) throw views.error;
   const profileMap = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
   const viewed = new Set((views.data ?? []).map(view => view.story_id));
-  const signedUrls = new Map<string,string>();
-  await Promise.all(rows.map(async row => {
+  const storyPaths = rows.map(row => {
     const media = Array.isArray(row.media) ? row.media[0] : row.media;
-    const path = media?.path ?? '';
-    if (!path) return;
-    const { data, error } = await supabase.storage.from('loop-stories').createSignedUrl(path,300);
-    if (!error && data?.signedUrl) signedUrls.set(row.id,data.signedUrl);
-  }));
+    return { storyId: row.id, path: media?.path ?? '' };
+  }).filter(item => item.path);
+  const signedUrls = new Map<string,string>();
+  if (storyPaths.length) {
+    const { data: signedResults, error: signedError } = await supabase.storage
+      .from('loop-stories')
+      .createSignedUrls(storyPaths.map(item => item.path), 300);
+    if (signedError) throw signedError;
+    for (let index = 0; index < storyPaths.length; index += 1) {
+      const signed = signedResults?.[index];
+      if (signed?.signedUrl) signedUrls.set(storyPaths[index].storyId, signed.signedUrl);
+    }
+  }
   const groups = new Map<string, StoryGroup>();
   for (const row of rows) {
     const profile = profileMap.get(row.user_id);
@@ -46,6 +53,9 @@ export async function loadStories(userId: string): Promise<StoryGroup[]> {
     groups.set(row.user_id, group);
   }
   const result = [...groups.values()];
+  for (const group of result) {
+    group.items.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  }
   return result.sort((a,b) => Number(b.own)-Number(a.own) || Number(b.hasUnseen)-Number(a.hasUnseen));
 }
 export async function createStory(uri: string, caption = '', communityId: string | null = null) {
