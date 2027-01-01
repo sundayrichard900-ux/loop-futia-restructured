@@ -92,7 +92,20 @@ begin
   if v_plan <> 'free' or v_status <> 'expired' or cardinality(v_features) <> 0 then
     raise exception 'Expired Premium entitlement did not fail closed';
   end if;
+
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+  select plan, status into v_plan, v_status from public.get_my_entitlements();
+  if v_plan <> 'free' or v_status <> 'inactive' then
+    raise exception 'Entitlement RPC exposed another account entitlement';
+  end if;
+
+  begin
+    perform public.mark_conversation_read('10000000-0000-0000-0000-000000000002');
+    raise exception 'Non-member unexpectedly marked a conversation read';
+  exception when others then
+    if sqlerrm <> 'Conversation membership required' then raise; end if;
+  end;
 end;
-$$;
+$;
 
 select 'LOOP inbox and entitlement RPC tests passed' as result;
