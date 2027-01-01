@@ -46,4 +46,25 @@ Audited the exact dependency graph in `package-lock.json` using Node.js 22 / npm
 - Do not apply broad npm overrides without verifying compatibility.
 - Do not merge or deploy dependency changes as part of this audit.
 
-The CI inventory step prints the advisory counts and package-level remediation signals on subsequent runs. No dependency versions or lockfile entries were changed as part of this assessment.
+## Remediation branch status
+
+A separate branch, `security/dependency-remediation`, has been created from the provider-routing work branch. It does not alter the provider-routing branch or its open pull request.
+
+The locked versions confirmed during dependency-path inspection include:
+
+| Package | Locked version |
+|---|---:|
+| `node-forge` | 1.4.5 |
+| `ws` | 7.5.14 |
+| `ua-parser-js` | 0.7.41 |
+| `@isaacs/nonrecursive-glob-match` | 1.1.10 |
+| `css-select` | 5.2.2 |
+| `css-what` | 6.2.2 |
+| `domutils` | 3.2.2 |
+| `minimatch` | 10.2.6 |
+| `@expo/fingerprint` | 0.22.0 |
+| `react-native-svg` | 15.16.0 |
+
+CI now prints `npm explain` dependency paths for the affected packages. Dependabot is configured to open grouped weekly patch/minor npm update PRs, providing a controlled route to compatible updates without forcing major framework changes.
+
+**Current state:** no dependency versions or lockfile entries have been changed yet. The next step is to review the actual dependency paths and proposed Dependabot updates, then test each compatible remediation in isolation. The CI workflow runs the vulnerability inventory and dependency-path report on this branch.
