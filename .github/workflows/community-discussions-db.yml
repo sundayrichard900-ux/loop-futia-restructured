@@ -14,6 +14,7 @@ on:
       - feature/community-invite-management
       - feature/community-events
       - feature/community-chat
+      - feature/community-chat
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/**'
@@ -22,6 +23,7 @@ on:
       - 'lib/polls.ts'
       - 'lib/community-moderation.ts'
       - 'lib/community-members.ts'
+      - 'lib/community-chat.ts'
       - 'src/components/CommunityModerationPanel.tsx'
       - 'src/components/CommunityMembersPanel.tsx'
       - 'src/components/CommunitySettingsModal.tsx'
@@ -103,6 +105,9 @@ jobs:
 
       - name: Apply community events migration
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101240000_add_community_events.sql
+
+      - name: Apply community group chat migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101250000_add_community_group_chat.sql
 
       - name: Apply community group chat migration
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101250000_add_community_group_chat.sql
