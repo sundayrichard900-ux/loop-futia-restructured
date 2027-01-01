@@ -11,14 +11,14 @@ stable
 security definer
 set search_path = pg_catalog, public
 set row_security = off
-as $
+as $function$
   select exists (
     select 1 from public.comments c
     where c.id::text = p_comment_id and c.post_id::text = p_post_id
   );
-$;
+$function$;
 revoke all on function private.comment_belongs_to_post(text,text) from public, anon;
-grant execute on function private.comment_belongs_to_post(uuid,uuid) to authenticated;
+grant execute on function private.comment_belongs_to_post(text,text) to authenticated;
 
 alter table public.comments enable row level security;
 alter table public.post_likes enable row level security;
