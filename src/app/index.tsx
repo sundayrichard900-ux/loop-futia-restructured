@@ -2591,6 +2591,15 @@ export default function HomeScreen() {
             profile={profile}
             colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primaryAction: c.primaryAction }}
             onClose={() => setActiveCommunity(null)}
+            onOpenChat={async conversationId => {
+              setActiveCommunity(null);
+              setSelectedChat(conversationId);
+              setActiveTab('Chats');
+              if (session?.user.id) {
+                try { setChatItems(await loadConversations(session.user.id)); }
+                catch (error) { setChatError(error instanceof Error ? error.message : 'Community chat could not be loaded.'); }
+              }
+            }}
             onCommunityUpdated={async () => {
               if (!session?.user.id) return;
               try {
