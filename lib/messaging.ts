@@ -18,7 +18,7 @@ export type ConversationSummary = {
 export type PersonResult = { id: string; username: string; displayName: string; avatarUrl: string | null };
 type MemberRow = {
   conversation_id: string; role: string; last_read_at: string | null; pinned_at: string | null;
-  conversations: { id: string; kind: 'direct' | 'group'; title: string | null; last_message_at: string; updated_at: string } | null;
+  conversations: { id: string; kind: 'direct' | 'group'; title: string | null; created_at: string; last_message_at: string; updated_at: string } | null;
 };
 
 export function createClientMessageId() {
@@ -51,7 +51,7 @@ export async function createConversation(kind: 'direct' | 'group', participantId
 
 export async function loadConversations(userId: string): Promise<ConversationSummary[]> {
   const { data, error } = await supabase.from('conversation_members')
-    .select('conversation_id,role,last_read_at,pinned_at,conversations!inner(id,kind,title,last_message_at,updated_at)')
+    .select('conversation_id,role,last_read_at,pinned_at,conversations!inner(id,kind,title,created_at,last_message_at,updated_at)')
     .eq('user_id', userId).is('archived_at', null).limit(100);
   if (error) throw error;
   const memberships = (data ?? []) as unknown as MemberRow[];
@@ -109,7 +109,7 @@ export async function loadConversations(userId: string): Promise<ConversationSum
       id: conversation.id, kind: conversation.kind, title,
       subtitle: conversation.kind === 'group' ? (members.length + 1) + ' members' : 'Direct message',
       avatarUrl: conversation.kind === 'direct' ? directPerson?.avatarUrl ?? null : null,
-      lastMessage: preview, lastMessageAt: latest?.latest_message_at ?? conversation.last_message_at,
+      lastMessage: preview, lastMessageAt: latest?.latest_message_at ?? conversation.created_at,
       unreadCount: Number(latest?.unread_count ?? 0), pinned: !!membership.pinned_at, members,
     };
   }).filter((item): item is ConversationSummary => item !== null).sort((a, b) => Number(b.pinned) - Number(a.pinned) || new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
