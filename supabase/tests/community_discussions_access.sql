@@ -1083,6 +1083,49 @@ begin
   if not v_denied then raise exception 'Non-member must not open private community chat'; end if;
 end $community_private_chat$;
 
+-- Community insights are aggregate-only and moderator-restricted.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
+do $community_insights_moderator$
+declare v_insights jsonb; v_denied boolean := false;
+begin
+  v_insights := public.get_community_insights(
+    '10000000-0000-0000-0000-000000000001',7
+  );
+  if (v_insights->>'period_days')::integer <> 7 then raise exception 'Analytics period should be returned'; end if;
+  if (v_insights->>'member_count')::integer <> 2 then raise exception 'Analytics should count only active members'; end if;
+  if (v_insights->>'posts')::integer < 1 then raise exception 'Community post count should include community posts'; end if;
+  if jsonb_array_length(v_insights->'daily_activity') <> 7 then
+    raise exception 'Daily activity should include every day in the requested period';
+  end if;
+  if v_insights ? 'user_ids' or v_insights ? 'member_names' then
+    raise exception 'Community insights must not expose member identities';
+  end if;
+
+  v_denied := false;
+  begin
+    perform public.get_community_insights(
+      '10000000-0000-0000-0000-000000000001',2
+    );
+  exception when raise_exception then
+    if sqlerrm='Analytics period must be between 7 and 90 days' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Analytics period must be bounded'; end if;
+end $community_insights_moderator$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+do $community_insights_member$
+declare v_denied boolean := false;
+begin
+  begin
+    perform public.get_community_insights(
+      '10000000-0000-0000-0000-000000000001',30
+    );
+  exception when raise_exception then
+    if sqlerrm='Community moderator permission required' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Ordinary or former members must not access moderator insights'; end if;
+end $community_insights_member$;
+
 select set_config('request.jwt.claim.sub','',false);
 do $anonymous$
 declare v_denied boolean := false;
