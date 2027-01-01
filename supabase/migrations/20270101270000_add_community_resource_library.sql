@@ -81,8 +81,7 @@ begin
     raise exception 'Resource title must be 3–100 characters';
   end if;
   if char_length(coalesce(p_description,''))>1000 then raise exception 'Resource description is too long'; end if;
-  if char_length(v_url) not between 8 and 1000 or v_url !~* '^https?://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?([/?#][^[:space:]]*)? then
-    raise exception 'Resource link must be a valid HTTP or HTTPS URL';
+  if char_length(v_url) not between 8 and 1000 or v_url !~* '^https?://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?([/?#][^[:space:]]*)?$'Resource link must be a valid HTTP or HTTPS URL';
   end if;
   if char_length(btrim(coalesce(p_category,'')))>40 then raise exception 'Resource category is too long'; end if;
 
