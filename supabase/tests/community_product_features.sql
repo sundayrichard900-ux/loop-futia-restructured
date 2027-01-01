@@ -20,6 +20,13 @@ begin
   exception when raise_exception then v_denied:=true;
   end;
   if not v_denied then raise exception 'Malformed event URLs must be rejected'; end if;
+  v_denied:=false;
+  begin
+    perform public.submit_community_resource(
+      '10000000-0000-0000-0000-000000000001','Bad URL resource','', 'https://','General');
+  exception when raise_exception then v_denied:=true;
+  end;
+  if not v_denied then raise exception 'Malformed resource URLs must be rejected'; end if;
 end $events_create$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
