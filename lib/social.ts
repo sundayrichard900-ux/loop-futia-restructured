@@ -343,60 +343,77 @@ export async function loadFeedPage(
       .maybeSingle();
     if (privacyError) throw privacyError;
 
-    if (privacyPreferences?.personalization_enabled && posts.length) {
-      const [interestResult, following, communityResult, likedResult, savedResult] = await Promise.all([
-        supabase.from('user_interests').select('interest').eq('user_id', viewerId),
-        loadFollowingIds(viewerId),
-        supabase.from('community_members').select('community_id').eq('user_id', viewerId).eq('status', 'active'),
-        supabase.from('post_likes').select('post_id').eq('user_id', viewerId).order('created_at', { ascending: false }).limit(100),
-        supabase.from('post_bookmarks').select('post_id').eq('user_id', viewerId).order('created_at', { ascending: false }).limit(100),
-      ]);
-      if (interestResult.error) throw interestResult.error;
-      if (communityResult.error) throw communityResult.error;
-      if (likedResult.error) throw likedResult.error;
-      if (savedResult.error) throw savedResult.error;
-      const historyIds = [...new Set([
-        ...(likedResult.data ?? []).map(row => row.post_id),
-        ...(savedResult.data ?? []).map(row => row.post_id),
-      ])].slice(0, 150);
-      let historyTerms: string[] = [];
-      if (historyIds.length) {
-        const { data: historyPosts, error: historyError } = await supabase
-          .from('posts').select('content,tag').in('id', historyIds);
-        if (historyError) throw historyError;
-        historyTerms = (historyPosts ?? []).flatMap(post => [
-          ...(post.tag ? [post.tag.toLowerCase()] : []),
-          ...(post.content.match(/#[\p{L}\p{N}_]{2,30}/gu) ?? []).map((tag: string) => tag.toLowerCase()),
-        ]);
-      }
-      const interests = (interestResult.data ?? []).map(row => row.interest.toLowerCase());
-      const followedSet = new Set(following);
-      const communitySet = new Set((communityResult.data ?? []).map(row => row.community_id));
-      const ranked = posts.map(post => {
-        const content = post.content.toLowerCase();
-        const tag = post.tag.toLowerCase();
-        const interestHits = interests.filter(interest => content.includes(interest) || tag.includes(interest)).length;
-        const interestScore = Math.min(30, interestHits * 10);
-        const relationshipScore = followedSet.has(post.userId) ? 20 : 0;
-        const communityScore = post.communityId && communitySet.has(post.communityId) ? 10 : 0;
-        const engagementScore = Math.min(20, Math.log1p(post.likes + post.commentCount * 2) * 5);
-        const ageHours = Math.max(0, (Date.now() - new Date(post.createdAt).getTime()) / 3_600_000);
-        const freshnessScore = 15 * Math.exp(-ageHours / 96);
-        const historyScore = historyTerms.some(term => term.length > 1 && (content.includes(term) || tag.includes(term))) ? 10 : 0;
-        const discoveryScore = followedSet.has(post.userId) ? 0 : 5;
-        const feedback = feedbackByPost.get(String(post.id));
-        const feedbackAdjustment = feedback === 'show_more' ? 12 : feedback === 'show_less' ? -25 : 0;
-        return { post, score: interestScore + relationshipScore + communityScore + engagementScore + freshnessScore + historyScore + discoveryScore + feedbackAdjustment };
-      }).sort((a, b) => b.score - a.score || new Date(b.post.createdAt).getTime() - new Date(a.post.createdAt).getTime());
-      posts = diversifyRankedPosts(ranked);
-    } else {
-      const ranked = posts.map(post => {
-        const ageHours = Math.max(0, (Date.now() - new Date(post.createdAt).getTime()) / 3_600_000);
-        return { post, score: Math.log1p(post.likes + post.commentCount * 2) * 5 + 15 * Math.exp(-ageHours / 96) };
-      }).sort((a, b) => b.score - a.score || new Date(b.post.createdAt).getTime() - new Date(a.post.createdAt).getTime());
-      posts = diversifyRankedPosts(ranked);
+    const personalized = !!privacyPreferences?.personalization_enabled;
+    const feedbackIds = [...feedbackByPost.keys()].filter(id => feedbackByPost.get(id) !== 'not_interested');
+    const [interestResult, following, communityResult, likedResult, savedResult] = personalized
+      ? await Promise.all([
+          supabase.from('user_interests').select('interest').eq('user_id', viewerId),
+          loadFollowingIds(viewerId),
+          supabase.from('community_members').select('community_id').eq('user_id', viewerId).eq('status', 'active'),
+          supabase.from('post_likes').select('post_id').eq('user_id', viewerId).order('created_at', { ascending: false }).limit(100),
+          supabase.from('post_bookmarks').select('post_id').eq('user_id', viewerId).order('created_at', { ascending: false }).limit(100),
+        ])
+      : [
+          { data: [], error: null },
+          [],
+          { data: [], error: null },
+          { data: [], error: null },
+          { data: [], error: null },
+        ];
+    if (interestResult.error) throw interestResult.error;
+    if (communityResult.error) throw communityResult.error;
+    if (likedResult.error) throw likedResult.error;
+    if (savedResult.error) throw savedResult.error;
+
+    const historyIds = [...new Set([
+      ...feedbackIds,
+      ...(likedResult.data ?? []).map(row => row.post_id),
+      ...(savedResult.data ?? []).map(row => row.post_id),
+    ])].slice(0, 150);
+    let historyPosts: Array<{ id: string; content: string; tag: string | null }> = [];
+    if (historyIds.length) {
+      const { data, error } = await supabase
+        .from('posts').select('id,content,tag').in('id', historyIds);
+      if (error) throw error;
+      historyPosts = (data ?? []) as Array<{ id: string; content: string; tag: string | null }>;
     }
-  }
+    const termsFor = (post: { content: string; tag: string | null }) => [
+      ...(post.tag ? [post.tag.toLowerCase()] : []),
+      ...(post.content.match(/#[\p{L}\p{N}_]{2,30}/gu) ?? []).map((tag: string) => tag.toLowerCase()),
+    ].filter(term => term.length > 1);
+    const positiveTerms = historyPosts
+      .filter(post => feedbackByPost.get(String(post.id)) === 'show_more')
+      .flatMap(termsFor);
+    const negativeTerms = historyPosts
+      .filter(post => feedbackByPost.get(String(post.id)) === 'show_less')
+      .flatMap(termsFor);
+    const historyTerms = historyPosts
+      .filter(post => feedbackByPost.get(String(post.id)) !== 'show_less' && feedbackByPost.get(String(post.id)) !== 'show_more')
+      .flatMap(termsFor);
+
+    const interests = (interestResult.data ?? []).map(row => row.interest.toLowerCase());
+    const followedSet = new Set(following);
+    const communitySet = new Set((communityResult.data ?? []).map(row => row.community_id));
+    const ranked = posts.map(post => {
+      const content = post.content.toLowerCase();
+      const tag = post.tag.toLowerCase();
+      const matches = (terms: string[]) => terms.some(term => content.includes(term) || tag.includes(term));
+      const interestHits = interests.filter(interest => content.includes(interest) || tag.includes(interest)).length;
+      const interestScore = personalized ? Math.min(30, interestHits * 10) : 0;
+      const relationshipScore = personalized && followedSet.has(post.userId) ? 20 : 0;
+      const communityScore = personalized && post.communityId && communitySet.has(post.communityId) ? 10 : 0;
+      const engagementScore = Math.min(20, Math.log1p(post.likes + post.commentCount * 2) * 5);
+      const ageHours = Math.max(0, (Date.now() - new Date(post.createdAt).getTime()) / 3_600_000);
+      const freshnessScore = 15 * Math.exp(-ageHours / 96);
+      const historyScore = personalized && matches(historyTerms) ? 10 : 0;
+      const discoveryScore = personalized && !followedSet.has(post.userId) ? 5 : 0;
+      const feedback = feedbackByPost.get(String(post.id));
+      const feedbackAdjustment = (feedback === 'show_more' ? 12 : feedback === 'show_less' ? -25 : 0)
+        + (matches(positiveTerms) ? 12 : 0)
+        - (matches(negativeTerms) ? 18 : 0);
+      return { post, score: interestScore + relationshipScore + communityScore + engagementScore + freshnessScore + historyScore + discoveryScore + feedbackAdjustment };
+    }).sort((a, b) => b.score - a.score || new Date(b.post.createdAt).getTime() - new Date(a.post.createdAt).getTime());
+    posts = diversifyRankedPosts(ranked);
 
   const last = pageRows.at(-1);
   return {
