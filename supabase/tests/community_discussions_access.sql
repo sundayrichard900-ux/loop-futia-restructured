@@ -125,6 +125,34 @@ begin
   if v_count <> 2 then raise exception 'Active member should be able to like in open community'; end if;
 end $$;
 
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',false);
+do $
+declare v_denied boolean := false; v_count integer;
+begin
+  insert into public.comments(post_id,user_id,parent_comment_id,content)
+  values(
+    '30000000-0000-0000-0000-000000000001',
+    auth.uid(),
+    '40000000-0000-0000-0000-000000000001',
+    'Valid reply to visible open-post comment'
+  );
+  select count(*) into v_count from public.comments
+  where post_id='30000000-0000-0000-0000-000000000001';
+  if v_count <> 2 then raise exception 'Reply to a comment on the same visible post should succeed'; end if;
+
+  begin
+    insert into public.comments(post_id,user_id,parent_comment_id,content)
+    values(
+      '30000000-0000-0000-0000-000000000001',
+      auth.uid(),
+      '40000000-0000-0000-0000-000000000002',
+      'Cross-post private parent attack'
+    );
+  exception when insufficient_privilege then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Cross-post reply to inaccessible private comment must be denied'; end if;
+end $;
+
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
 do $$
 declare v_denied boolean := false; v_count integer;
