@@ -7,21 +7,25 @@ declare
   v_provider text;
   v_outcome text;
   v_input_tokens integer;
+  v_first_id uuid;
+  v_second_id uuid;
+  v_budget_tokens bigint;
+  v_usage_confirmed boolean;
 begin
   if not has_function_privilege(
     'service_role',
-    'public.consume_loop_ai_quota(text,text,text,text,integer)',
+    'public.consume_loop_ai_quota(text,text,text,text,integer,integer)',
     'EXECUTE'
   ) then
     raise exception 'service_role must be able to consume LOOP AI quota';
   end if;
   if has_function_privilege(
     'anon',
-    'public.consume_loop_ai_quota(text,text,text,text,integer)',
+    'public.consume_loop_ai_quota(text,text,text,text,integer,integer)',
     'EXECUTE'
   ) or has_function_privilege(
     'authenticated',
-    'public.consume_loop_ai_quota(text,text,text,text,integer)',
+    'public.consume_loop_ai_quota(text,text,text,text,integer,integer)',
     'EXECUTE'
   ) then
     raise exception 'client roles must not be able to consume LOOP AI quota';
@@ -35,6 +39,7 @@ begin
       global_monthly_request_limit = 10,
       task_daily_request_limit = 5
   where singleton = true;
+  update private.loop_ai_provider_token_budgets set daily_token_limit=40000,monthly_token_limit=80000 where provider='groq';
 
   select * into v_result
   from public.consume_loop_ai_quota(
@@ -42,17 +47,23 @@ begin
     'synthetic_test',
     'groq',
     'synthetic-model',
-    120
+    120,
+    16384
   );
 
-  if not v_result.allowed or v_result.usage_event_id is null then
-    raise exception 'approved synthetic Groq request should consume quota';
-  end if;
+  if not v_result.allowed or v_result.usage_event_id is null then raise exception 'approved synthetic Groq request should consume quota'; end if;
+  v_first_id := v_result.usage_event_id;
+  select * into v_result from public.consume_loop_ai_quota('classify_public_content','synthetic_test','groq','synthetic-model',120,16384);
+  if not v_result.allowed then raise exception 'second reservation should fit'; end if;
+  v_second_id := v_result.usage_event_id;
+  select * into v_result from public.consume_loop_ai_quota('classify_public_content','synthetic_test','groq','synthetic-model',120,16384);
+  if v_result.allowed or v_result.reason <> 'provider_daily_token_budget_exhausted' then raise exception 'token budget must block over-reservation'; end if;
 
   if public.finish_loop_ai_usage(
-    v_result.usage_event_id,
+    v_first_id,
     'succeeded',
     25,
+    0,
     0,
     0,
     'cloudflare-workers-ai',
@@ -62,11 +73,12 @@ begin
   end if;
 
   if not public.finish_loop_ai_usage(
-    v_result.usage_event_id,
+    v_first_id,
     'succeeded',
     25,
     19,
     37,
+    56,
     'groq',
     'synthetic-model'
   ) then
@@ -75,11 +87,17 @@ begin
 
   select provider, outcome, input_tokens into v_provider, v_outcome, v_input_tokens
   from private.loop_ai_usage_events
-  where id = v_result.usage_event_id;
+  where id = v_first_id;
 
-  if v_provider <> 'groq' or v_outcome <> 'succeeded' or v_input_tokens <> 37 then
-    raise exception 'usage event must retain the actual approved provider and final outcome';
-  end if;
+  if v_provider <> 'groq' or v_outcome <> 'succeeded' or v_input_tokens <> 37 then raise exception 'usage event must retain actual provider usage'; end if;
+  select token_count into v_budget_tokens from private.loop_ai_quota_buckets
+   where bucket_period='day' and bucket_key=to_char(timezone('utc',now()),'YYYY-MM-DD') and task_key='groq';
+  if v_budget_tokens <> 16440 then raise exception 'confirmed usage must refund unused reservation'; end if;
+  if not public.finish_loop_ai_usage(v_second_id,'failed',25,0,0,null,'groq','synthetic-model') then raise exception 'unconfirmed usage event should close'; end if;
+  select usage_confirmed into v_usage_confirmed from private.loop_ai_usage_events where id=v_second_id;
+  if v_usage_confirmed then raise exception 'missing usage must not be marked confirmed'; end if;
+  select * into v_result from public.consume_loop_ai_quota('classify_public_content','synthetic_test','groq','synthetic-model',120,16384);
+  if not v_result.allowed then raise exception 'reconciled usage should release budget'; end if;
 
   select * into v_result
   from public.consume_loop_ai_quota(
@@ -87,7 +105,8 @@ begin
     'synthetic_test',
     'cloudflare-workers-ai',
     '@cf/test/model',
-    120
+    120,
+    16384
   );
 
   if v_result.allowed or v_result.reason <> 'provider_not_approved' then
@@ -100,7 +119,8 @@ begin
     'reported_public_post',
     'groq',
     'synthetic-model',
-    120
+    120,
+    16384
   );
 
   if v_result.allowed or v_result.reason <> 'synthetic_only' then

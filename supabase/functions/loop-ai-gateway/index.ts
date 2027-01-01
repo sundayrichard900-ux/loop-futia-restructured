@@ -5,6 +5,7 @@ import { classifyWithFallback } from "../_shared/ai/provider-router.ts";
 
 const MAX_BODY_BYTES = 8_192;
 const MAX_CONTENT_LENGTH = 3_000;
+const RESERVED_TOKENS_PER_REQUEST = 16_384; // conservative prompt + output reservation
 const ALLOWED_REPORT_REASONS = new Set([
   "spam", "harassment", "hate", "violence", "sexual_content",
   "misinformation", "impersonation", "other",
@@ -93,6 +94,7 @@ async function finishUsage(
   model: string,
   inputTokens: number,
   outputTokens: number,
+  actualTokens: number | null,
 ): Promise<boolean> {
   const { error } = await admin.rpc("finish_loop_ai_usage", {
     p_usage_event_id: usageEventId,
@@ -100,6 +102,7 @@ async function finishUsage(
     p_latency_ms: Math.max(0, Math.min(120_000, Math.round(performance.now() - startedAt))),
     p_output_tokens: outputTokens,
     p_input_tokens: inputTokens,
+    p_actual_tokens: actualTokens,
     p_provider: provider,
     p_model: model,
   });
@@ -164,6 +167,7 @@ Deno.serve(async (request) => {
     p_provider: provider.name,
     p_model: model,
     p_input_chars: input.content.length,
+    p_reserved_tokens: RESERVED_TOKENS_PER_REQUEST,
   });
 
   if (quotaError) return jsonResponse({ error: "AI quota controls are unavailable." }, 503);
@@ -194,7 +198,7 @@ Deno.serve(async (request) => {
     });
     let recorded = false;
     try {
-      recorded = await finishUsage(admin, usageEventId, "succeeded", startedAt, routed.provider, model, routed.usage?.inputTokens ?? 0, routed.usage?.outputTokens ?? 0);
+      recorded = await finishUsage(admin, usageEventId, "succeeded", startedAt, routed.provider, model, routed.usage?.inputTokens ?? 0, routed.usage?.outputTokens ?? 0, routed.usage ? routed.usage.inputTokens + routed.usage.outputTokens : null);
     } catch {
       recorded = false;
     }
@@ -212,7 +216,7 @@ Deno.serve(async (request) => {
       : error instanceof AIProviderError && error.code === "quota_exhausted" ? "quota_exhausted"
       : "failed";
     try {
-      await finishUsage(admin, usageEventId, outcome, startedAt, provider.name, model, provider.usage?.inputTokens ?? 0, provider.usage?.outputTokens ?? 0);
+      await finishUsage(admin, usageEventId, outcome, startedAt, provider.name, model, provider.usage?.inputTokens ?? 0, provider.usage?.outputTokens ?? 0, provider.usage ? provider.usage.inputTokens + provider.usage.outputTokens : null);
     } catch {
       // The usage event remains marked as started for later operational review.
     }
