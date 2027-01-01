@@ -41,6 +41,11 @@ jobs:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d loop_ai_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261231190000_add_loop_ai_private_controls_and_quota.sql
 
+      - name: Apply admin telemetry migration to disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d loop_ai_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270101000000_add_loop_ai_admin_telemetry.sql
+
       - name: Test quota controls and provider allowlist
         env:
           PGPASSWORD: postgres
