@@ -36,6 +36,27 @@ jobs:
 
       # Supabase Edge Functions use the Deno runtime and are checked separately.
       # Theme, auth, composer and route code are covered by this Expo TypeScript check.
+      - name: Inventory dependency vulnerabilities
+        run: |
+          npm audit --json > npm-audit.json || true
+          node <<'NODE'
+          const fs = require('node:fs');
+          const audit = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8'));
+          console.log('Vulnerability totals:', JSON.stringify(audit.metadata?.vulnerabilities ?? {}));
+          for (const [name, item] of Object.entries(audit.vulnerabilities ?? {})) {
+            console.log(JSON.stringify({
+              name,
+              severity: item.severity,
+              direct: item.isDirect,
+              range: item.range,
+              via: item.via.map(v => typeof v === 'string' ? v : {
+                name: v.name, title: v.title, range: v.range, url: v.url
+              }),
+              fixAvailable: item.fixAvailable
+            }));
+          }
+          NODE
+
       - name: Check Expo package compatibility
         run: npx expo install --check
       - name: Type-check
