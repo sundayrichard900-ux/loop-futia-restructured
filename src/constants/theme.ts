@@ -37,35 +37,31 @@ export const AccentThemes = {
 
 export type AccentTheme = keyof typeof AccentThemes;
 
-// Android and iOS system families with visibly distinct weights and styles.
-// The app applies these through its shared Text/TextInput primitives.
+// Real bundled Google Fonts. These are loaded once in the root navigator and
+// use identical family names on Android, iOS and web.
 export const FontThemes = {
-  system: { label: 'System', ios: 'System', android: 'sans-serif', web: 'system-ui', default: 'normal' },
-  thin: { label: 'Thin', ios: 'HelveticaNeue-Thin', android: 'sans-serif-thin', web: 'Arial, sans-serif', default: 'sans-serif-thin' },
-  light: { label: 'Light', ios: 'HelveticaNeue-Light', android: 'sans-serif-light', web: 'Helvetica Neue, sans-serif', default: 'sans-serif-light' },
-  regular: { label: 'Regular', ios: 'Helvetica Neue', android: 'sans-serif', web: 'Arial, sans-serif', default: 'sans-serif' },
-  medium: { label: 'Medium', ios: 'HelveticaNeue-Medium', android: 'sans-serif-medium', web: 'Arial, sans-serif', default: 'sans-serif-medium' },
-  bold: { label: 'Bold', ios: 'HelveticaNeue-Bold', android: 'sans-serif', web: 'Arial, sans-serif', default: 'sans-serif' },
-  black: { label: 'Black', ios: 'HelveticaNeue-CondensedBlack', android: 'sans-serif-black', web: 'Arial Black, sans-serif', default: 'sans-serif-black' },
-  condensed: { label: 'Condensed', ios: 'AvenirNextCondensed-Medium', android: 'sans-serif-condensed', web: 'Arial Narrow, sans-serif', default: 'sans-serif-condensed' },
-  serif: { label: 'Serif', ios: 'Georgia', android: 'serif', web: 'Georgia, serif', default: 'serif' },
-  display: { label: 'Display', ios: 'Didot', android: 'serif', web: 'Palatino Linotype, serif', default: 'serif' },
-  casual: { label: 'Casual', ios: 'Chalkboard SE', android: 'casual', web: 'Comic Sans MS, cursive', default: 'casual' },
-  script: { label: 'Script', ios: 'Snell Roundhand', android: 'cursive', web: 'Brush Script MT, cursive', default: 'cursive' },
-  mono: { label: 'Monospace', ios: 'Menlo', android: 'monospace', web: 'monospace', default: 'monospace' },
+  system: { label: 'System', family: 'System', group: 'Essentials' },
+  inter: { label: 'Inter', family: 'Inter_400Regular', group: 'Sans serif' },
+  interLight: { label: 'Inter Light', family: 'Inter_300Light', group: 'Sans serif' },
+  interSemiBold: { label: 'Inter SemiBold', family: 'Inter_600SemiBold', group: 'Sans serif' },
+  interBlack: { label: 'Inter Black', family: 'Inter_900Black', group: 'Sans serif' },
+  poppins: { label: 'Poppins', family: 'Poppins_400Regular', group: 'Sans serif' },
+  montserrat: { label: 'Montserrat', family: 'Montserrat_400Regular', group: 'Sans serif' },
+  raleway: { label: 'Raleway', family: 'Raleway_400Regular', group: 'Sans serif' },
+  oswald: { label: 'Oswald', family: 'Oswald_400Regular', group: 'Condensed' },
+  oswaldBold: { label: 'Oswald Bold', family: 'Oswald_700Bold', group: 'Condensed' },
+  playfair: { label: 'Playfair Display', family: 'PlayfairDisplay_400Regular', group: 'Serif' },
+  playfairBold: { label: 'Playfair Display Bold', family: 'PlayfairDisplay_700Bold', group: 'Serif' },
+  lora: { label: 'Lora', family: 'Lora_400Regular', group: 'Serif' },
+  merriweather: { label: 'Merriweather', family: 'Merriweather_400Regular', group: 'Serif' },
+  dancingScript: { label: 'Dancing Script', family: 'DancingScript_400Regular', group: 'Handwriting' },
+  pacifico: { label: 'Pacifico', family: 'Pacifico_400Regular', group: 'Handwriting' },
+  spaceMono: { label: 'Space Mono', family: 'SpaceMono_400Regular', group: 'Monospace' },
 } as const;
 
 export type FontTheme = keyof typeof FontThemes;
 export const FontFamilies = Object.fromEntries(
-  Object.entries(FontThemes).map(([key, preset]) => [
-    key,
-    Platform.select({
-      ios: preset.ios,
-      android: preset.android,
-      web: preset.web,
-      default: preset.default,
-    }) ?? 'sans-serif',
-  ]),
+  Object.entries(FontThemes).map(([key, preset]) => [key, preset.family]),
 ) as Record<FontTheme, string>;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
