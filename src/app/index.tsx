@@ -300,6 +300,7 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!session?.user.id) return;
     const invite = typeof routeParams.communityInvite === 'string' ? routeParams.communityInvite : '';
+    const communityId = typeof routeParams.communityId === 'string' ? routeParams.communityId : '';
     const conversationId = typeof routeParams.conversationId === 'string' ? routeParams.conversationId : '';
     const postId = typeof routeParams.postId === 'string' ? routeParams.postId : '';
     const profileId = typeof routeParams.profileId === 'string' ? routeParams.profileId : '';
@@ -309,12 +310,24 @@ export default function HomeScreen() {
     if (invite) {
       redeemCommunityInvite(invite).then(async () => {
         setActiveTab('Communities'); setCommunityScope('Joined');
-        setCommunityItems(await loadCommunities(session.user.id));
+        setCommunityItems(await loadCommunities(session.user.id, '', 'Joined'));
         Alert.alert('Community joined', 'You now have access to the invited community.');
         router.replace('/');
       }).catch(error => Alert.alert('Invite unavailable', error instanceof Error ? error.message : 'This invite link cannot be used.'));
+    } else if (communityId) {
+      loadCommunities(session.user.id, communityId, 'Joined').then(items => {
+        const community = items.find(item => item.id === communityId);
+        if (!community) {
+          Alert.alert('Community unavailable', 'This community link is invalid or the community is no longer available.');
+          return;
+        }
+        setCommunityItems(items);
+        setCommunityQuery(community.name);
+        setCommunityScope('Discover');
+        setActiveTab('Communities');
+      }).catch(error => Alert.alert('Community unavailable', error instanceof Error ? error.message : 'Could not open this community.'));
     }
-  }, [session?.user.id, routeParams.communityInvite, routeParams.conversationId, routeParams.postId, routeParams.profileId]);
+  }, [session?.user.id, routeParams.communityInvite, routeParams.communityId, routeParams.conversationId, routeParams.postId, routeParams.profileId]);
 
   useEffect(() => {
     const userId = session?.user.id;
@@ -2269,6 +2282,9 @@ export default function HomeScreen() {
                   <Text style={{ color: c.text, fontSize: 14, fontWeight: '800', flexShrink: 1 }}>{item.name}</Text>
                   <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>{item.category} · {memberLabel} · {item.privacy === 'open' ? 'Open' : 'Private'}</Text>
                   {item.description ? <Text style={{ color: c.muted, fontSize: 12, marginTop: 5, lineHeight: 17 }}>{item.description}</Text> : null}
+                  <Pressable onPress={() => Share.share({ message: 'Open ' + item.name + ' on LOOP: loop:///?communityId=' + item.id })} style={{ alignSelf: 'flex-start', marginTop: 6 }}>
+                    <Text style={{ color: c.primary, fontSize: 10, fontWeight: '700' }}>Share community link</Text>
+                  </Pressable>
                   {(item.privacy === 'open' || item.membership === 'active') ? (
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 }}>
                       <Pressable onPress={() => setActiveCommunity(item)} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border }}>
