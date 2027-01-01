@@ -68,13 +68,13 @@ import {
 } from '../../lib/social';
 
 function Text(props: TextProps) {
-  const { fontFamily } = useAppearance();
-  return <NativeText {...props} style={[props.style, { fontFamily }]} />;
+  const { fontFamily, fontWeight } = useAppearance();
+  return <NativeText {...props} style={[props.style, { fontFamily, ...(fontWeight ? { fontWeight } : {}) }]} />;
 }
 
 function TextInput(props: TextInputProps) {
-  const { fontFamily } = useAppearance();
-  return <NativeTextInput {...props} style={[props.style, { fontFamily }]} />;
+  const { fontFamily, fontWeight } = useAppearance();
+  return <NativeTextInput {...props} style={[props.style, { fontFamily, ...(fontWeight ? { fontWeight } : {}) }]} />;
 }
 
 type ProfileRecord = Profile;
