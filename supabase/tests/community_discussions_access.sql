@@ -126,7 +126,7 @@ begin
 end $$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',false);
-do $
+do $$
 declare v_denied boolean := false; v_count integer;
 begin
   insert into public.comments(post_id,user_id,parent_comment_id,content)
