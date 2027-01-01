@@ -322,6 +322,13 @@ begin
     raise exception 'Moderator queue should include report metadata without reporter identity';
   end if;
 
+  begin
+    update public.content_reports set status='resolved' where id=v_private_post_report;
+    raise exception 'Direct report status updates must be denied';
+  exception when insufficient_privilege then
+    null;
+  end;
+
   perform public.review_community_content_report(
     '20000000-0000-0000-0000-000000000002',v_private_post_report,'reviewing','Review started'
   );
