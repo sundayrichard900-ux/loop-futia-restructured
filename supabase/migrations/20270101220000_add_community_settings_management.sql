@@ -10,6 +10,8 @@ create table if not exists public.community_settings_audit (
 create index if not exists community_settings_audit_created_idx
   on public.community_settings_audit(community_id,created_at desc);
 
+revoke update on public.communities from public,anon,authenticated;
+
 alter table public.community_settings_audit enable row level security;
 revoke all on public.community_settings_audit from public,anon,authenticated;
 grant select on public.community_settings_audit to authenticated;
