@@ -5,7 +5,9 @@ on:
     branches:
       - feature/global-platform-privacy-trust-auth
       - feature/customizable-accent-themes
+      - feature/community-ownership-transfer
       - feature/production-frontend-refactor
+      - feature/notification-preferences
   pull_request:
     branches:
       - main
