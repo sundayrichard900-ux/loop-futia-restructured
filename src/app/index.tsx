@@ -9,7 +9,7 @@ import {
   setAudioModeAsync,
 } from 'expo-audio';
 import {
-  View, Text as NativeText, Image, ScrollView, Pressable, TextInput as NativeTextInput, Share, Modal, Alert, ActivityIndicator, AppState,
+  View, Text as NativeText, Image, ScrollView, Pressable, Dimensions, TextInput as NativeTextInput, Share, Modal, Alert, ActivityIndicator, AppState,
   StyleSheet, StatusBar, KeyboardAvoidingView, Platform, type TextProps, type TextInputProps,
 } from 'react-native';
 import ViewShot from 'react-native-view-shot';
@@ -51,6 +51,7 @@ import { supabase } from '../../lib/supabase';
 import {
   createComment,
   createTextPost,
+  deletePost,
   FEED_PAGE_SIZE,
   loadComments,
   loadFeedPage,
@@ -531,17 +532,37 @@ export default function HomeScreen() {
     ]);
   };
 
+  const removeOwnPost = async (post: Post) => {
+    if (!session?.user.id || post.userId !== session.user.id) return;
+    try {
+      await deletePost(post.id, session.user.id);
+      setPosts(current => current.filter(item => String(item.id) !== String(post.id)));
+      setProfilePosts(current => current.filter(item => String(item.id) !== String(post.id)));
+      setProfileStats(current => current ? { ...current, posts: Math.max(0, current.posts - 1) } : current);
+      setPolls(current => { const next = { ...current }; delete next[String(post.id)]; return next; });
+      setSelectedPostId(current => String(current) === String(post.id) ? null : current);
+      Alert.alert('Post deleted', 'Your post has been removed.');
+    } catch (error) {
+      Alert.alert('Could not delete post', error instanceof Error ? error.message : 'Please try again.');
+    }
+  };
+
   const showPostOptions = (post: Post) => {
+    const ownPost = !!session?.user.id && post.userId === session.user.id;
     Alert.alert('Post options', 'Choose an action.', [
+      ...(ownPost ? [{ text: 'Delete post', style: 'destructive' as const, onPress: () => Alert.alert('Delete this post?', 'This permanently removes the post and its attached media.', [
+        { text: 'Cancel', style: 'cancel' as const },
+        { text: 'Delete', style: 'destructive' as const, onPress: () => void removeOwnPost(post) },
+      ]) }] : []),
       { text: 'Report post', onPress: () => reportPost(post) },
-      { text: 'Mute author', onPress: () => Alert.alert('Mute this account?', 'Their posts will be hidden from your feed.', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Mute', style: 'destructive', onPress: () => void setMuted(post.userId, true).then(() => setPosts(current => current.filter(item => item.userId !== post.userId))).catch(error => Alert.alert('Mute failed', error.message)) },
-      ]) },
-      { text: 'Block author', style: 'destructive', onPress: () => Alert.alert('Block this account?', 'They will no longer be able to interact with you or appear in your feed.', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Block', style: 'destructive', onPress: () => void setBlocked(post.userId, true).then(() => setPosts(current => current.filter(item => item.userId !== post.userId))).catch(error => Alert.alert('Block failed', error.message)) },
-      ]) },
+      ...(!ownPost ? [{ text: 'Mute author', onPress: () => Alert.alert('Mute this account?', 'Their posts will be hidden from your feed.', [
+        { text: 'Cancel', style: 'cancel' as const },
+        { text: 'Mute', style: 'destructive' as const, onPress: () => void setMuted(post.userId, true).then(() => setPosts(current => current.filter(item => item.userId !== post.userId))).catch(error => Alert.alert('Mute failed', error.message)) },
+      ]) }] : []),
+      ...(!ownPost ? [{ text: 'Block author', style: 'destructive' as const, onPress: () => Alert.alert('Block this account?', 'They will no longer be able to interact with you or appear in your feed.', [
+        { text: 'Cancel', style: 'cancel' as const },
+        { text: 'Block', style: 'destructive' as const, onPress: () => void setBlocked(post.userId, true).then(() => setPosts(current => current.filter(item => item.userId !== post.userId))).catch(error => Alert.alert('Block failed', error.message)) },
+      ]) }] : []),
       { text: 'Cancel', style: 'cancel' },
     ]);
   };
@@ -1548,10 +1569,22 @@ export default function HomeScreen() {
           }}>{post.content}</Text>
           {post.media?.filter(item => item.kind === 'image' && item.url).length ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 9 }}>
-              {post.media.filter(item => item.kind === 'image' && item.url).map((item,index) => (
-                <Image key={item.path ?? index} source={{ uri: item.url }} resizeMode="cover"
-                  style={{ width: post.media.filter(value => value.kind === 'image' && value.url).length === 1 ? '100%' : '48%', aspectRatio: item.aspectRatio ?? (post.media.filter(value => value.kind === 'image' && value.url).length === 1 ? 1.55 : 1), borderRadius: 11 }} />
-              ))}
+              {post.media.filter(item => item.kind === 'image' && item.url).map((item,index) => {
+                const imageCount = post.media.filter(value => value.kind === 'image' && value.url).length;
+                const ratio = item.aspectRatio && Number.isFinite(item.aspectRatio) ? Math.max(0.55, Math.min(2.4, item.aspectRatio)) : 1.35;
+                const imageWidth = imageCount === 1 ? '100%' : '48%';
+                const imageHeight = Math.max(150, Math.min(440, (Dimensions.get('window').width - 58) / ratio));
+                return (
+                  <View key={item.path ?? index} style={{ width: imageWidth, height: imageHeight, borderRadius: 11, overflow: 'hidden', backgroundColor: c.surfaceAlt }}>
+                    <Image
+                      source={{ uri: item.url }}
+                      style={{ width: '100%', height: '100%' }}
+                      resizeMode="contain"
+                      onError={event => console.warn('Feed image failed to render:', item.path, event.nativeEvent.error)}
+                    />
+                  </View>
+                );
+              })}
             </View>
           ) : null}
           {post.media?.some(item => item.kind === 'audio') ? (
