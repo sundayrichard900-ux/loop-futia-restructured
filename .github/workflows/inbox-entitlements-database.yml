@@ -1,0 +1,68 @@
+name: LOOP inbox and entitlement database tests
+
+on:
+  push:
+    branches:
+      - feature/**
+  pull_request:
+    branches:
+      - feature/production-frontend-refactor
+
+permissions:
+  contents: read
+
+concurrency:
+  group: loop-rpc-database-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Start isolated Supabase PostgreSQL 17
+        run: |
+          docker run -d --name loop-rpc-db \
+            -e POSTGRES_PASSWORD=postgres \
+            -p 5432:5432 \
+            supabase/postgres:17.12.0.013 \
+            postgres -c config_file=/etc/postgresql/postgresql.conf
+
+          for attempt in {1..40}; do
+            if docker exec loop-rpc-db pg_isready -U supabase_admin -d postgres; then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          docker logs loop-rpc-db
+          exit 1
+
+      - name: Create isolated schema baseline
+        run: |
+          docker exec -i loop-rpc-db psql -U supabase_admin -d postgres \
+            -v ON_ERROR_STOP=1 -f - \
+            < supabase/tests/fixtures/loop_inbox_entitlements_baseline.sql
+
+      - name: Apply inbox and entitlement RPC migrations
+        run: |
+          for migration in \
+            supabase/migrations/20270101103000_add_conversation_inbox_summaries_rpc.sql \
+            supabase/migrations/20270101110000_add_server_managed_premium_entitlements.sql \
+            supabase/migrations/20270101120000_add_mark_conversation_read_rpc.sql; do
+            docker exec -i loop-rpc-db psql -U supabase_admin -d postgres \
+              -v ON_ERROR_STOP=1 -f - < "$migration"
+          done
+
+      - name: Run database assertions
+        run: |
+          docker exec -i loop-rpc-db psql -U supabase_admin -d postgres \
+            -v ON_ERROR_STOP=1 -f - \
+            < supabase/tests/loop_inbox_entitlements_rpc_test.sql
+
+      - name: Stop disposable database
+        if: always()
+        run: docker rm -f loop-rpc-db || true
