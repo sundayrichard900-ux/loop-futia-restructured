@@ -1203,8 +1203,7 @@ export default function HomeScreen() {
         mediaTypes: ['images'],
         allowsEditing: true,
         quality: 0.8,
-        copyToCacheDirectory: true,
-      });
+              });
       if (!result.canceled && result.assets?.[0]?.uri) {
         setPhotoUri(result.assets[0].uri);
         setPhotoMimeType(result.assets[0].mimeType ?? 'image/jpeg');
@@ -1996,7 +1995,7 @@ export default function HomeScreen() {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) throw new Error('Photo library permission is required.');
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.78, copyToCacheDirectory: true });
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.78 });
       if (result.canceled || !result.assets[0]) return;
       const ratio = result.assets[0].width && result.assets[0].height ? result.assets[0].width / result.assets[0].height : undefined;
       const uploaded = await uploadPostImage(result.assets[0].uri, ratio);
