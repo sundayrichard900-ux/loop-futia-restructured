@@ -62,6 +62,7 @@ import {
   setFollowing,
   setPostLiked,
   setCommentLiked,
+  setRecommendationFeedback,
   type FeedCursor,
   type FeedPage,
   type Profile,
@@ -580,10 +581,30 @@ export default function HomeScreen() {
     }
   };
 
+  const applyRecommendationFeedback = async (post: Post, feedback: 'not_interested' | 'show_less' | 'show_more') => {
+    if (!session?.user.id) return;
+    try {
+      await setRecommendationFeedback(String(post.id), session.user.id, feedback);
+      if (feedback === 'not_interested') {
+        setPosts(current => current.filter(item => String(item.id) !== String(post.id)));
+        Alert.alert('Recommendation updated', 'This post will no longer appear in your recommendations.');
+      } else {
+        Alert.alert('Recommendation updated', feedback === 'show_more'
+          ? 'LOOP will look for more posts like this.'
+          : 'LOOP will reduce similar recommendations.');
+      }
+    } catch (error) {
+      Alert.alert('Could not update recommendations', error instanceof Error ? error.message : 'Please try again.');
+    }
+  };
+
   const showPostOptions = (post: Post) => {
     const ownPost = !!session?.user.id && post.userId === session.user.id;
     Alert.alert('Post options', 'Choose an action.', [
       ...(ownPost ? [{ text: 'Edit post', onPress: () => openPostEditor(post) }] : []),
+      ...(!ownPost ? [{ text: 'Show more like this', onPress: () => void applyRecommendationFeedback(post, 'show_more') }] : []),
+      ...(!ownPost ? [{ text: 'Show less like this', onPress: () => void applyRecommendationFeedback(post, 'show_less') }] : []),
+      ...(!ownPost ? [{ text: 'Not interested', onPress: () => void applyRecommendationFeedback(post, 'not_interested') }] : []),
       ...(ownPost ? [{ text: 'Delete post', style: 'destructive' as const, onPress: () => Alert.alert('Delete this post?', 'This permanently removes the post and its attached media.', [
         { text: 'Cancel', style: 'cancel' as const },
         { text: 'Delete', style: 'destructive' as const, onPress: () => void removeOwnPost(post) },
@@ -1004,7 +1025,7 @@ export default function HomeScreen() {
   }, [activeTab, displayedProfile?.id, session?.user.id, profileTab]);
 
   useEffect(() => {
-    if (selectedPostId === null) return;
+    if (selectedPostId === null || !session?.user.id) return;
     const requestId = ++commentsRequestId.current;
     const key = String(selectedPostId);
     setCommentsLoading(true);
