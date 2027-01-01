@@ -314,6 +314,18 @@ export async function loadFeedPage(
   };
 }
 
+export async function searchPosts(query: string, viewerId: string, limit = 12): Promise<SocialPost[]> {
+  const term = query.trim().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').slice(0, 50);
+  if (term.length < 2) return [];
+  const { data, error } = await supabase.from('posts')
+    .select('id,user_id,content,tag,created_at,media,audience')
+    .ilike('content', '%' + term + '%')
+    .order('created_at', { ascending: false })
+    .limit(Math.max(1, Math.min(limit, 30)));
+  if (error) throw error;
+  return enrichPosts((data ?? []) as PostRow[], viewerId);
+}
+
 export async function createTextPost(
   content: string,
   tag: string,
