@@ -22,12 +22,11 @@ export async function submitContentReport(
   if (!reporterId) throw new Error('Sign in to submit a report.');
   if (!targetId) throw new Error('The reported item is unavailable.');
 
-  const { error } = await supabase.from('content_reports').insert({
-    reporter_id: reporterId,
-    target_type: targetType,
-    target_id: targetId,
-    reason,
-    details: details.trim().slice(0, 1000),
+  const { error } = await supabase.rpc('submit_content_report', {
+    p_target_type: targetType,
+    p_target_id: targetId,
+    p_reason: reason,
+    p_details: details.trim().slice(0, 1000),
   });
 
   if (error?.code === '23505') {
