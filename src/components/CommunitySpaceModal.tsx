@@ -1,0 +1,333 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, TextInput, View,
+} from 'react-native';
+import { ArrowLeft, Heart, MessageCircle, Send } from 'lucide-react-native';
+import { createComment, createCommunityPost, loadComments, loadCommunityFeed, setPostLiked, type Profile, type SocialComment, type SocialPost } from '../../lib/social';
+import { submitContentReport, type ContentReportReason } from '../../lib/reports';
+import type { Community } from '../../lib/communities';
+
+type CommunityColors = {
+  background: string; surface: string; text: string; muted: string;
+  border: string; primaryAction: string;
+};
+
+const REPORT_REASONS: Array<{ value: ContentReportReason; label: string }> = [
+  { value: 'spam', label: 'Spam' },
+  { value: 'harassment', label: 'Harassment' },
+  { value: 'hate', label: 'Hate or abuse' },
+  { value: 'violence', label: 'Violence' },
+  { value: 'sexual_content', label: 'Sexual content' },
+  { value: 'misinformation', label: 'Misinformation' },
+  { value: 'impersonation', label: 'Impersonation' },
+  { value: 'other', label: 'Other' },
+];
+
+type Props = {
+  visible: boolean;
+  community: Community | null;
+  userId: string;
+  profile: Profile | null;
+  colors: CommunityColors;
+  onClose: () => void;
+};
+
+export function CommunitySpaceModal({ visible, community, userId, profile, colors, onClose }: Props) {
+  const [posts, setPosts] = useState<SocialPost[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState('');
+  const [expandedPost, setExpandedPost] = useState<string | number | null>(null);
+  const [comments, setComments] = useState<Record<string, SocialComment[]>>({});
+  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const [commentBusy, setCommentBusy] = useState<string | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [replyingTo, setReplyingTo] = useState<string | number | null>(null);
+  const [replyBusy, setReplyBusy] = useState<string | null>(null);
+  const [reportingPostId, setReportingPostId] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState<ContentReportReason>('spam');
+  const [reportDetails, setReportDetails] = useState('');
+  const [reportBusy, setReportBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const communityId = community?.id;
+  const canParticipate = community?.membership === 'active';
+
+  const refresh = useCallback(async () => {
+    if (!communityId || !userId) return;
+    setLoading(true);
+    setError('');
+    try {
+      setPosts(await loadCommunityFeed(communityId, userId));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Community discussions could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
+  }, [communityId, userId]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const frame = requestAnimationFrame(() => { void refresh(); });
+    return () => cancelAnimationFrame(frame);
+  }, [visible, refresh]);
+
+  const publish = async () => {
+    const content = draft.trim();
+    if (!community || !content || publishing) return;
+    setPublishing(true);
+    setError('');
+    try {
+      const post = await createCommunityPost(community.id, content, userId, profile);
+      setPosts(current => [post, ...current]);
+      setDraft('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Your discussion could not be published.');
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const toggleLike = async (post: SocialPost) => {
+    const liked = !post.liked;
+    setPosts(current => current.map(item => item.id === post.id
+      ? { ...item, liked, likes: Math.max(0, item.likes + (liked ? 1 : -1)) } : item));
+    try {
+      await setPostLiked(post.id, userId, liked);
+    } catch (cause) {
+      setPosts(current => current.map(item => item.id === post.id
+        ? { ...item, liked: post.liked, likes: post.likes } : item));
+      setError(cause instanceof Error ? cause.message : 'Like could not be saved.');
+    }
+  };
+
+  const toggleComments = async (post: SocialPost) => {
+    if (expandedPost === post.id) {
+      setExpandedPost(null);
+      return;
+    }
+    setExpandedPost(post.id);
+    if (comments[String(post.id)]) return;
+    try {
+      const rows = await loadComments(post.id);
+      setComments(current => ({ ...current, [String(post.id)]: rows }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Comments could not be loaded.');
+    }
+  };
+
+  const sendComment = async (post: SocialPost) => {
+    const key = String(post.id);
+    const content = (commentDrafts[key] ?? '').trim();
+    if (!content || commentBusy || !userId) return;
+    setCommentBusy(key);
+    try {
+      await createComment(post.id, userId, content, null, profile);
+      const rows = await loadComments(post.id);
+      setComments(current => ({ ...current, [key]: rows }));
+      setPosts(current => current.map(item => item.id === post.id
+        ? { ...item, commentCount: item.commentCount + 1 } : item));
+      setCommentDrafts(current => ({ ...current, [key]: '' }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Comment could not be sent.');
+    } finally {
+      setCommentBusy(null);
+    }
+  };
+
+  const sendReport = async (post: SocialPost) => {
+    if (!userId || reportBusy) return;
+    setReportBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await submitContentReport(userId, 'post', String(post.id), reportReason, reportDetails);
+      setReportingPostId(null);
+      setReportDetails('');
+      setNotice('Report submitted for moderation review.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Your report could not be submitted.');
+    } finally {
+      setReportBusy(false);
+    }
+  };
+
+  const sendReply = async (post: SocialPost, parent: SocialComment) => {
+    const parentKey = String(parent.id);
+    const postKey = String(post.id);
+    const content = (replyDrafts[parentKey] ?? '').trim();
+    if (!content || replyBusy || !userId || !canParticipate) return;
+    setReplyBusy(parentKey);
+    try {
+      await createComment(post.id, userId, content, parent.id, profile);
+      const rows = await loadComments(post.id);
+      setComments(current => ({ ...current, [postKey]: rows }));
+      setPosts(current => current.map(item => item.id === post.id
+        ? { ...item, commentCount: item.commentCount + 1 } : item));
+      setReplyDrafts(current => ({ ...current, [parentKey]: '' }));
+      setReplyingTo(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Reply could not be sent.');
+    } finally {
+      setReplyBusy(null);
+    }
+  };
+
+  const renderComment = (post: SocialPost, comment: SocialComment, depth = 0): React.ReactNode => {
+    const commentKey = String(comment.id);
+    return (
+      <View key={commentKey} style={{ paddingVertical: 7, marginLeft: Math.min(depth, 4) * 12 }}>
+        <Text style={{ color: colors.text, fontSize: 12, fontWeight: '800' }}>{comment.author} <Text style={{ color: colors.muted, fontWeight: '400' }}>· {comment.time}</Text></Text>
+        <Text style={{ color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 3 }}>{comment.content}</Text>
+        {canParticipate ? (
+          <Pressable onPress={() => setReplyingTo(current => current === comment.id ? null : comment.id)}
+            style={{ alignSelf: 'flex-start', paddingVertical: 5 }}>
+            <Text style={{ color: colors.primaryAction, fontSize: 11, fontWeight: '700' }}>Reply</Text>
+          </Pressable>
+        ) : null}
+        {canParticipate && replyingTo === comment.id ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+            <TextInput value={replyDrafts[commentKey] ?? ''}
+              onChangeText={value => setReplyDrafts(current => ({ ...current, [commentKey]: value }))}
+              placeholder="Write a reply" placeholderTextColor={colors.muted}
+              style={{ flex: 1, minHeight: 38, color: colors.text, backgroundColor: colors.background, borderRadius: 9, paddingHorizontal: 10, fontSize: 12 }} />
+            <Pressable onPress={() => void sendReply(post, comment)}
+              disabled={!replyDrafts[commentKey]?.trim() || replyBusy === commentKey}>
+              {replyBusy === commentKey ? <ActivityIndicator size="small" color={colors.primaryAction} /> : <Send size={16} color={colors.primaryAction} />}
+            </Pressable>
+          </View>
+        ) : null}
+        {comment.replies.map(reply => renderComment(post, reply, depth + 1))}
+      </View>
+    );
+  };
+
+  if (!community) return null;
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}>
+        <View style={{ height: '94%', backgroundColor: colors.background, borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: 'hidden' }}>
+          <View style={{ paddingHorizontal: 18, paddingVertical: 15, backgroundColor: colors.surface, borderBottomWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close community">
+              <ArrowLeft size={21} color={colors.text} />
+            </Pressable>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>{community.name}</Text>
+              <Text style={{ color: colors.muted, fontSize: 11, marginTop: 3 }}>Community discussion</Text>
+            </View>
+            <Text style={{ color: colors.muted, fontSize: 11 }}>{community.memberCount} members</Text>
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 36 }}>
+            {community.membership === 'active' ? (
+              <View style={{ padding: 13, borderRadius: 13, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+                <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', marginBottom: 9 }}>Start a discussion</Text>
+                <TextInput value={draft} onChangeText={setDraft} multiline maxLength={3000}
+                  placeholder="Share something with this community..." placeholderTextColor={colors.muted}
+                  style={{ minHeight: 76, maxHeight: 150, color: colors.text, fontSize: 14, textAlignVertical: 'top' }} />
+                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 8 }}>
+                  <Pressable onPress={() => void publish()} disabled={!draft.trim() || publishing}
+                    style={{ backgroundColor: colors.primaryAction, borderRadius: 9, paddingHorizontal: 15, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 7, opacity: !draft.trim() || publishing ? 0.55 : 1 }}>
+                    {publishing ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Send size={14} color="#FFFFFF" />}
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Post</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : (
+              <View style={{ padding: 13, borderRadius: 13, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+                <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>Join to participate</Text>
+                <Text style={{ color: colors.muted, fontSize: 12, marginTop: 5 }}>You can read this open community. Join it to publish, like and comment.</Text>
+              </View>
+            )}
+            {error ? <Text accessibilityRole="alert" style={{ color: '#D94848', fontSize: 12, marginTop: 12 }}>{error}</Text> : null}
+            {notice ? <Text accessibilityRole="status" style={{ color: colors.primaryAction, fontSize: 12, marginTop: 12 }}>{notice}</Text> : null}
+            {loading ? <ActivityIndicator color={colors.primaryAction} style={{ marginTop: 28 }} /> : null}
+            {!loading && posts.length === 0 ? (
+              <View style={{ paddingVertical: 38, alignItems: 'center' }}>
+                <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700' }}>No discussions yet</Text>
+                <Text style={{ color: colors.muted, fontSize: 12, marginTop: 6 }}>Start the first conversation in this community.</Text>
+              </View>
+            ) : null}
+            {posts.map(post => {
+              const key = String(post.id);
+              return (
+                <View key={key} style={{ marginTop: 13, padding: 14, borderRadius: 13, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+                  <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800' }}>{post.author} <Text style={{ color: colors.muted, fontWeight: '500' }}>{post.handle} · {post.time}</Text></Text>
+                  {post.content ? <Text style={{ color: colors.text, fontSize: 14, lineHeight: 21, marginTop: 9 }}>{post.content}</Text> : null}
+                  {post.media.filter(item => item.kind === 'image' && item.url).map((item, index) => (
+                    <Image key={item.path ?? String(index)} source={{ uri: item.url }} resizeMode="cover"
+                      style={{ width: '100%', aspectRatio: Math.max(0.7, Math.min(2, item.aspectRatio ?? 1.4)), borderRadius: 10, marginTop: 10 }} />
+                  ))}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20, marginTop: 13 }}>
+                    {canParticipate ? (
+                      <Pressable onPress={() => void toggleLike(post)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Heart size={17} color={post.liked ? '#E34F67' : colors.muted} fill={post.liked ? '#E34F67' : 'transparent'} />
+                        <Text style={{ color: colors.muted, fontSize: 12 }}>{post.likes}</Text>
+                      </Pressable>
+                    ) : (
+                      <Text style={{ color: colors.muted, fontSize: 12 }}>{post.likes} likes</Text>
+                    )}
+                    <Pressable onPress={() => void toggleComments(post)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <MessageCircle size={17} color={colors.muted} />
+                      <Text style={{ color: colors.muted, fontSize: 12 }}>{post.commentCount}</Text>
+                    </Pressable>
+                  </View>
+                  {post.userId !== userId ? (
+                    <Pressable onPress={() => {
+                      setReportingPostId(current => current === key ? null : key);
+                      setReportReason('spam');
+                      setReportDetails('');
+                      setError('');
+                    }} style={{ alignSelf: 'flex-start', paddingVertical: 7 }}>
+                      <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '700' }}>Report</Text>
+                    </Pressable>
+                  ) : null}
+                  {reportingPostId === key ? (
+                    <View style={{ marginTop: 7, padding: 11, borderRadius: 10, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }}>
+                      <Text style={{ color: colors.text, fontSize: 12, fontWeight: '800', marginBottom: 8 }}>Why are you reporting this discussion?</Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                        {REPORT_REASONS.map(reason => (
+                          <Pressable key={reason.value} onPress={() => setReportReason(reason.value)}
+                            style={{ paddingHorizontal: 9, paddingVertical: 7, borderRadius: 8, backgroundColor: reportReason === reason.value ? colors.primaryAction : colors.surface, borderWidth: 1, borderColor: reportReason === reason.value ? colors.primaryAction : colors.border }}>
+                            <Text style={{ color: reportReason === reason.value ? '#FFFFFF' : colors.text, fontSize: 10, fontWeight: '700' }}>{reason.label}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                      <TextInput value={reportDetails} onChangeText={setReportDetails} multiline maxLength={1000}
+                        placeholder="Additional details (optional)" placeholderTextColor={colors.muted}
+                        style={{ minHeight: 54, marginTop: 9, color: colors.text, fontSize: 12, textAlignVertical: 'top' }} />
+                      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 14, marginTop: 7 }}>
+                        <Pressable onPress={() => setReportingPostId(null)} disabled={reportBusy}>
+                          <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '700' }}>Cancel</Text>
+                        </Pressable>
+                        <Pressable onPress={() => void sendReport(post)} disabled={reportBusy}>
+                          {reportBusy ? <ActivityIndicator size="small" color={colors.primaryAction} /> : <Text style={{ color: colors.primaryAction, fontSize: 11, fontWeight: '800' }}>Submit report</Text>}
+                        </Pressable>
+                      </View>
+                    </View>
+                  ) : null}
+                  {expandedPost === post.id ? (
+                    <View style={{ marginTop: 12, borderTopWidth: 1, borderColor: colors.border, paddingTop: 10 }}>
+                      {(comments[key] ?? []).map(comment => renderComment(post, comment))}
+                      {canParticipate ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                          <TextInput value={commentDrafts[key] ?? ''} onChangeText={value => setCommentDrafts(current => ({ ...current, [key]: value }))}
+                            placeholder="Write a comment" placeholderTextColor={colors.muted}
+                            style={{ flex: 1, minHeight: 40, color: colors.text, backgroundColor: colors.background, borderRadius: 9, paddingHorizontal: 11, fontSize: 12 }} />
+                          <Pressable onPress={() => void sendComment(post)} disabled={!commentDrafts[key]?.trim() || commentBusy === key}>
+                            {commentBusy === key ? <ActivityIndicator size="small" color={colors.primaryAction} /> : <Send size={17} color={colors.primaryAction} />}
+                          </Pressable>
+                        </View>
+                      ) : (
+                        <Text style={{ color: colors.muted, fontSize: 11, marginTop: 8 }}>Join this community to comment.</Text>
+                      )}
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}

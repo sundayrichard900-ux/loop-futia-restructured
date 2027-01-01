@@ -1,0 +1,153 @@
+-- Minimal disposable PostgreSQL fixture for community discussions and interactions.
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+end $$;
+
+create schema if not exists auth;
+create or replace function auth.uid()
+returns uuid language sql stable
+as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+grant usage on schema auth to anon, authenticated;
+grant execute on function auth.uid() to anon, authenticated;
+
+create schema if not exists private;
+grant usage on schema private to authenticated;
+
+create table public.communities (
+  id uuid primary key,
+  privacy text not null check (privacy in ('open','private'))
+);
+create table public.community_members (
+  community_id uuid not null references public.communities(id),
+  user_id uuid not null,
+  status text not null check (status in ('pending','active','declined','banned')),
+  role text not null default 'member',
+  primary key (community_id,user_id)
+);
+create table public.follows (follower_id uuid, following_id uuid);
+create table public.posts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null,
+  content text not null,
+  tag text not null default 'General',
+  community_id uuid references public.communities(id),
+  audience text not null default 'everyone'
+);
+create table public.comments (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.posts(id),
+  user_id uuid not null,
+  parent_comment_id uuid references public.comments(id),
+  content text not null,
+  created_at timestamptz not null default now()
+);
+create table public.post_likes (
+  post_id uuid not null references public.posts(id),
+  user_id uuid not null,
+  primary key (post_id,user_id)
+);
+create table public.content_reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid not null,
+  target_type text not null check (target_type in ('post','comment','profile','message','community')),
+  target_id uuid not null,
+  reason text not null check (reason in ('spam','harassment','hate','violence','sexual_content','misinformation','impersonation','other')),
+  details text not null default '' check (char_length(details) <= 1000),
+  status text not null default 'open',
+  created_at timestamptz not null default now(),
+  unique(reporter_id,target_type,target_id)
+);
+
+create or replace function private.is_community_member(p_community_id uuid)
+returns boolean language sql stable security definer
+set search_path = pg_catalog, public, auth
+as $$
+  select exists (
+    select 1 from public.community_members cm
+    where cm.community_id=p_community_id
+      and cm.user_id=(select auth.uid())
+      and cm.status='active'
+  );
+$$;
+create or replace function private.is_community_moderator(p_community_id uuid)
+returns boolean language sql stable security definer
+set search_path = pg_catalog, public, auth
+as $$
+  select exists (
+    select 1 from public.community_members cm
+    where cm.community_id=p_community_id
+      and cm.user_id=(select auth.uid())
+      and cm.status='active'
+      and cm.role in ('owner','moderator')
+  );
+$$;
+create or replace function private.is_blocked(p_other_user_id uuid)
+returns boolean language sql stable security definer
+set search_path = pg_catalog, public, auth
+as $helper$ select false $helper$;
+create or replace function private.is_muted(p_other_user_id uuid)
+returns boolean language sql stable security definer
+set search_path = pg_catalog, public, auth
+as $helper$ select false $helper$;
+
+grant execute on all functions in schema private to authenticated;
+
+alter table public.posts enable row level security;
+create policy "Users create own posts" on public.posts
+for insert to authenticated with check (user_id=(select auth.uid()));
+create policy "Authenticated users can view allowed posts" on public.posts
+for select to authenticated using (
+  not private.is_blocked(user_id)
+  and (
+    community_id is null
+    or exists(select 1 from public.communities c where c.id=community_id and (
+      c.privacy='open' or private.is_community_member(c.id) or private.is_community_moderator(c.id)
+    ))
+  )
+  and (
+    audience='everyone'
+    or user_id=(select auth.uid())
+    or (audience='followers' and exists(
+      select 1 from public.follows f where f.follower_id=(select auth.uid()) and f.following_id=user_id
+    ))
+    or (audience='community' and community_id is not null and private.is_community_member(community_id))
+  )
+);
+grant select on public.communities, public.follows to authenticated;
+grant select,insert on public.posts to authenticated;
+
+-- Simulate the existing broad permissive policies; the migration's restrictive
+-- policies must narrow them using the parent post's RLS visibility.
+alter table public.comments enable row level security;
+alter table public.post_likes enable row level security;
+alter table public.content_reports enable row level security;
+create policy "Fixture baseline reports access" on public.content_reports
+for all to authenticated using (reporter_id=(select auth.uid())) with check (reporter_id=(select auth.uid()));
+grant select,insert on public.content_reports to authenticated;
+create policy "Fixture baseline comments access" on public.comments
+for all to authenticated using (true) with check (true);
+create policy "Fixture baseline likes access" on public.post_likes
+for all to authenticated using (true) with check (true);
+grant select,insert,update,delete on public.comments,public.post_likes to authenticated;
+
+insert into public.communities(id,privacy) values
+('10000000-0000-0000-0000-000000000001','open'),
+('20000000-0000-0000-0000-000000000002','private');
+insert into public.community_members(community_id,user_id,status,role) values
+('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','active','member'),
+('20000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','active','member'),
+('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000004','active','member'),
+('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000005','active','member'),
+('20000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000004','active','member'),
+('20000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003','pending','member');
+insert into public.posts(id,user_id,content,community_id,audience) values
+('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','Open discussion seed','10000000-0000-0000-0000-000000000001','everyone'),
+('30000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','Private discussion seed','20000000-0000-0000-0000-000000000002','everyone');
+insert into public.comments(id,post_id,user_id,content) values
+('40000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','Open comment seed'),
+('40000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','Private comment seed');
+insert into public.post_likes(post_id,user_id) values
+('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001'),
+('30000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001');

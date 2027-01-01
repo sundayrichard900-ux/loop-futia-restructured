@@ -1,0 +1,77 @@
+name: Community discussion database tests
+
+on:
+  push:
+    branches:
+      - feature/community-discussions
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/**'
+      - '.github/workflows/community-discussions-db.yml'
+      - 'lib/social.ts'
+      - 'src/components/CommunitySpaceModal.tsx'
+      - 'src/app/index.tsx'
+      - 'package.json'
+      - 'package-lock.json'
+  pull_request:
+    branches:
+      - feature/production-frontend-refactor
+      - main
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/**'
+      - '.github/workflows/community-discussions-db.yml'
+
+jobs:
+  postgres-access-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: loop_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d loop_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/loop_test
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Prepare isolated schema and policies
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_discussions_bootstrap.sql
+
+      - name: Apply community publishing migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101140000_add_community_discussion_publishing.sql
+
+      - name: Apply community interaction privacy migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101150000_harden_community_post_interactions.sql
+
+      - name: Verify member access, private visibility and interaction restrictions
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_discussions_access.sql
+
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Check Expo package compatibility
+        run: npx expo install --check
+      - name: Type-check
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npm run lint
