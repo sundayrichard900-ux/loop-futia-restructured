@@ -76,11 +76,11 @@ export default function AiOperationsScreen() {
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    setError("");
     try {
       const { data: response, error: invokeError } =
         await supabase.functions.invoke<MetricsResponse>("loop-ai-admin-telemetry");
       if (invokeError) throw invokeError;
+      setError("");
       if (!response || !Array.isArray(response.providerBudgets) ||
           !Array.isArray(response.quotaBuckets) || !Array.isArray(response.recentUsage)) {
         throw new Error("The AI operations endpoint returned an invalid response.");
