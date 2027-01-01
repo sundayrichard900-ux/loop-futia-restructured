@@ -1571,16 +1571,14 @@ export default function HomeScreen() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 9 }}>
               {post.media.filter(item => item.kind === 'image' && item.url).map((item,index) => {
                 const imageCount = post.media.filter(value => value.kind === 'image' && value.url).length;
-                const ratio = item.aspectRatio && Number.isFinite(item.aspectRatio) ? Math.max(0.55, Math.min(2.4, item.aspectRatio)) : 1.35;
+                const ratio = item.aspectRatio && Number.isFinite(item.aspectRatio) ? Math.max(0.35, Math.min(3.2, item.aspectRatio)) : 1.35;
                 const imageWidth = imageCount === 1 ? '100%' : '48%';
-                const availableWidth = Dimensions.get('window').width - 58;
-                const imageHeight = Math.max(140, Math.min(440, (imageCount === 1 ? availableWidth : availableWidth * 0.48) / ratio));
                 return (
-                  <View key={item.path ?? index} style={{ width: imageWidth, height: imageHeight, borderRadius: 11, overflow: 'hidden', backgroundColor: c.surfaceAlt }}>
+                  <View key={item.path ?? index} style={{ width: imageWidth, overflow: 'hidden', borderRadius: 11 }}>
                     <Image
                       source={{ uri: item.url }}
-                      style={{ width: '100%', height: '100%' }}
-                      resizeMode="contain"
+                      style={{ width: '100%', aspectRatio: ratio }}
+                      resizeMode="cover"
                       onError={event => console.warn('Feed image failed to render:', item.path, event.nativeEvent.error)}
                     />
                   </View>
