@@ -8,6 +8,8 @@
 
 - A provider-neutral classification contract with strict output validation.
 - A Groq adapter behind the shared provider interface.
+- A provider-routing primitive that supports ordered, explicitly configured fallback and reports which provider produced the classification.
+- Automated routing tests proving fallback occurs only after transient provider unavailability/timeouts; quota, rate-limit, configuration and malformed-output errors fail closed.
 - Request timeout, bounded input/output, structured JSON response handling and normalized provider errors.
 - An internal Edge Function endpoint protected by a server-side token for synthetic tests only.
 - A separate authenticated moderator-check endpoint that verifies the Supabase user session and checks a server-managed platform moderator registry.
@@ -42,7 +44,7 @@ The moderator-registry migration has been applied to the live Supabase project. 
 
 The AI quota control includes a global kill switch, synthetic-only mode, approved-provider allowlist, global daily/monthly request ceilings, a task-level daily ceiling and metadata-only usage events. The counters are serialized through a locked control row to avoid concurrent requests exceeding configured limits.
 
-Provider fallback is not implemented. A real-content pilot also requires a reviewed report-to-public-post lookup, moderator review queue, human decision workflow, abuse-resistant rate limiting, provider privacy review and a second approved free provider.
+Provider fallback routing is implemented as a tested, provider-neutral primitive, but it is not connected to the gateway and no second provider is configured. The gateway remains synthetic-test-only and uses the existing Groq adapter directly. A real provider chain must be explicitly configured only after each provider's privacy/retention terms and free-tier limits are reviewed. A real-content pilot also requires a reviewed report-to-public-post lookup, moderator review queue, human decision workflow, abuse-resistant rate limiting, provider privacy review and a second approved free provider.
 
 ## Data boundary
 
@@ -57,6 +59,6 @@ Do not deploy these functions or apply either migration until the provider's cur
 1. Complete CI verification of moderator authorization changes.
 2. Review both SQL migrations and run Supabase security advisors against a disposable/staging database.
 3. Confirm the platform owner account and preserve the audited initial admin assignment; any future moderator assignments must use a trusted server-side process.
-4. Add an approved second free provider and safe fallback behavior.
+4. Review a second free provider's current privacy/retention terms and account-specific limits, then add its adapter and wire the tested routing primitive into quota-aware gateway accounting.
 5. Implement and verify the reported-public-post lookup and human review queue; explicitly exclude private messages and community/private or follower-only posts.
 6. Keep AI recommendations advisory; moderators make the final decision.
