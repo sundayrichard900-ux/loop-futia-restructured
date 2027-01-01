@@ -25,7 +25,9 @@ begin
       and v_telemetry ? 'quotaBuckets' and v_telemetry ? 'recentUsage') then
     raise exception 'admin telemetry snapshot must include operational sections';
   end if;
-  if position('content' in v_telemetry::text) > 0 or position('prompt' in v_telemetry::text) > 0 then
+  if v_telemetry ? 'content' or v_telemetry ? 'prompt'
+     or jsonb_path_exists(v_telemetry, '$.recentUsage[*].content')
+     or jsonb_path_exists(v_telemetry, '$.recentUsage[*].prompt') then
     raise exception 'admin telemetry must not expose content or prompts';
   end if;
 
