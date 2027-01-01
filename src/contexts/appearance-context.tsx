@@ -138,7 +138,7 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
     };
   }, [mode, accentTheme]);
   const fontFamily = FontFamilies[fontTheme];
-  const fontWeight = ({ thin: '200', light: '300', regular: '400', medium: '500', bold: '700', black: '900' } as const)[fontTheme as 'thin' | 'light' | 'regular' | 'medium' | 'bold' | 'black'];
+  const fontWeight: undefined = undefined; // Bundled font files already encode their selected weight.
   const value = useMemo(() => ({
     appearanceMode, mode, accentTheme, fontTheme, fontFamily, fontWeight, colors,
     setAppearanceMode, setAccentTheme, setFontTheme,
