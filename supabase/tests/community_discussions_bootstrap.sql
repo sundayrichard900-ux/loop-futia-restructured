@@ -34,8 +34,19 @@ create table public.community_members (
   user_id uuid not null,
   status text not null check (status in ('pending','active','declined','banned')),
   role text not null default 'member',
+  joined_at timestamptz,
   created_at timestamptz not null default now(),
   primary key (community_id,user_id)
+);
+create table public.community_invites (
+  id uuid primary key default gen_random_uuid(),
+  community_id uuid not null references public.communities(id) on delete cascade,
+  created_by uuid not null references public.profiles(id),
+  token text not null unique,
+  max_uses integer,
+  uses integer not null default 0,
+  expires_at timestamptz,
+  created_at timestamptz not null default now()
 );
 create table public.follows (follower_id uuid, following_id uuid);
 create table public.posts (
@@ -125,6 +136,13 @@ set search_path = pg_catalog, public, auth
 as $helper$ select false $helper$;
 
 grant execute on all functions in schema private to authenticated;
+
+alter table public.community_invites enable row level security;
+create policy "Fixture moderators manage invites" on public.community_invites
+for all to authenticated
+using (private.is_community_moderator(community_id))
+with check (created_by=(select auth.uid()) and private.is_community_moderator(community_id));
+grant select,insert,update,delete on public.community_invites to authenticated;
 
 alter table public.posts enable row level security;
 create policy "Users create own posts" on public.posts

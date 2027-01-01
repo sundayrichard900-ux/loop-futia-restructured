@@ -75,12 +75,49 @@ export async function loadCommunityRequests(communityId: string): Promise<Commun
     };
   });
 }
-export async function createCommunityInvite(communityId: string, maxUses: number | null = null) {
+export async function createCommunityInvite(
+  communityId: string,
+  maxUses: number | null = null,
+  expiresAt: string | null = null
+) {
   const { data, error } = await supabase.rpc('create_community_invite', {
-    p_community_id: communityId, p_max_uses: maxUses, p_expires_at: null,
+    p_community_id: communityId, p_max_uses: maxUses, p_expires_at: expiresAt,
   });
   if (error) throw error;
   return data as string;
+}
+
+export type CommunityInvite = {
+  id: string;
+  createdBy: string;
+  maxUses: number | null;
+  uses: number;
+  expiresAt: string | null;
+  isExpired: boolean;
+  createdAt: string;
+};
+
+export async function loadCommunityInvites(communityId: string): Promise<CommunityInvite[]> {
+  const { data, error } = await supabase.from('community_invites')
+    .select('id,created_by,max_uses,uses,expires_at,created_at')
+    .eq('community_id', communityId)
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return (data ?? []).map(row => ({
+    id: row.id,
+    createdBy: row.created_by,
+    maxUses: row.max_uses,
+    uses: row.uses,
+    expiresAt: row.expires_at,
+    isExpired: !!row.expires_at && new Date(row.expires_at).getTime() <= Date.now(),
+    createdAt: row.created_at,
+  }));
+}
+
+export async function revokeCommunityInvite(inviteId: string) {
+  const { error } = await supabase.rpc('revoke_community_invite', { p_invite_id: inviteId });
+  if (error) throw error;
 }
 export async function redeemCommunityInvite(token: string) {
   const { data, error } = await supabase.rpc('redeem_community_invite', { p_token: token });
