@@ -53,7 +53,7 @@ export async function pickAndUploadImages(maxSelection = 4): Promise<UploadedMed
   if (!permission.granted) throw new Error('Photo library permission is required to select images.');
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: maxSelection,
-    quality: 0.78, orderedSelection: true,
+    quality: 0.78, orderedSelection: true, copyToCacheDirectory: true,
   });
   if (result.canceled) return [];
   const uploads: UploadedMedia[] = [];
