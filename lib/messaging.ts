@@ -1,5 +1,6 @@
 import { dispatchPushForEvent } from './notifications';
 import { supabase } from './supabase';
+import { listQueuedMessages, removeQueuedMessage, updateQueuedMessageFailure } from './offline-cache';
 
 export type MessageType = 'text' | 'image' | 'audio' | 'file';
 export type ChatMessage = {
@@ -183,6 +184,32 @@ export async function sendMessage(input: {
     replyToId: row.reply_to_id, createdAt: row.created_at, editedAt: row.edited_at,
     deletedAt: row.deleted_at, status: 'sent', readAt: null,
   };
+}
+
+export async function flushQueuedMessages(userId: string, conversationId?: string): Promise<{ sent: number; remaining: number }> {
+  const queued = await listQueuedMessages(userId, conversationId);
+  let sent = 0;
+  for (const item of queued) {
+    try {
+      const payload = JSON.parse(item.payload) as {
+        body?: string; type?: MessageType; media?: ChatMessage['media']; replyToId?: string | null;
+      };
+      await sendMessage({
+        conversationId: item.conversation_id,
+        body: payload.body ?? '',
+        type: payload.type ?? 'text',
+        media: payload.media ?? [],
+        replyToId: payload.replyToId ?? null,
+        clientMessageId: item.client_message_id,
+      });
+      await removeQueuedMessage(item.client_message_id);
+      sent += 1;
+    } catch (error) {
+      await updateQueuedMessageFailure(item.client_message_id, error instanceof Error ? error.message : 'Retry failed');
+    }
+  }
+  const remaining = (await listQueuedMessages(userId, conversationId)).length;
+  return { sent, remaining };
 }
 
 export async function markConversationRead(conversationId: string) {
