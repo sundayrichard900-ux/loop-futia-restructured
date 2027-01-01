@@ -3,7 +3,7 @@ import {
   ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View,
 } from "react-native";
 import { router } from "expo-router";
-import { ArrowLeft, Cpu, RefreshCw, ShieldAlert } from "lucide-react-native";
+import { ArrowLeft, Cpu, ShieldAlert } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppearance } from "@/contexts/appearance-context";
 import { supabase } from "../../lib/supabase";
