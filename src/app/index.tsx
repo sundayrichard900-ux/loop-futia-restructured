@@ -2438,7 +2438,7 @@ export default function HomeScreen() {
         const retryMessage = (message: ChatMessage) => { void sendChatMessage(message); };
         return (
           <View style={{ paddingTop: 12, minHeight: 480 }}>
-            <Pressable onPress={() => { setSelectedChat(null); setChatReplyTo(null); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Back to all chats" onPress={() => { setSelectedChat(null); setChatReplyTo(null); setEditingChatMessage(null); setChatDraft(''); }} hitSlop={6} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 4 }}>
               <ArrowLeft size={19} color={c.text} />
               <Text style={{ color: c.text, fontWeight: '700' }}>All chats</Text>
             </Pressable>
@@ -2480,10 +2480,10 @@ export default function HomeScreen() {
               })}
               {chatTypingIds.length > 0 ? <Text style={{ color: c.muted, fontSize: 11 }}>Someone is typing…</Text> : null}
             </ScrollView>
-            {editingChatMessage ? <View style={{ flexDirection: 'row', alignItems: 'center', padding: 9, backgroundColor: c.surfaceAlt, borderRadius: 9, marginBottom: 8 }}><Text style={{ color: c.primary, flex: 1, fontSize: 11, fontWeight: '800' }}>Editing message</Text><Pressable onPress={() => { setEditingChatMessage(null); setChatDraft(''); }}><X size={17} color={c.muted} /></Pressable></View> : null}
+            {editingChatMessage ? <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 7, backgroundColor: c.surfaceAlt, borderRadius: 9, marginBottom: 8, borderWidth: 1, borderColor: c.border }}><Text style={{ color: c.primary, flex: 1, fontSize: 11, fontWeight: '800' }}>Editing message</Text><Pressable accessibilityRole="button" accessibilityLabel="Cancel message edit" onPress={() => { setEditingChatMessage(null); setChatDraft(''); }} hitSlop={6} style={{ minWidth: 44, minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}><X size={17} color={c.text} /><Text style={{ color: c.text, fontSize: 11, fontWeight: '700' }}>Cancel</Text></Pressable></View> : null>
             {chatReplyTo ? <View style={{ flexDirection: 'row', alignItems: 'center', padding: 9, backgroundColor: c.surfaceAlt, borderRadius: 9, marginBottom: 8 }}>
               <View style={{ flex: 1 }}><Text style={{ color: c.primary, fontSize: 10, fontWeight: '800' }}>Replying to {chatReplyTo.senderName}</Text><Text numberOfLines={1} style={{ color: c.muted, fontSize: 11 }}>{chatReplyTo.body || 'Attachment'}</Text></View>
-              <Pressable onPress={() => setChatReplyTo(null)}><X size={17} color={c.muted} /></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Cancel reply" onPress={() => setChatReplyTo(null)} hitSlop={6} style={{ minWidth: 44, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}><X size={17} color={c.text} /></Pressable>
             </View> : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, borderTopWidth: 1, borderColor: c.border, paddingTop: 10 }}>
               <Pressable accessibilityLabel="Attach photo" onPress={() => void sendChatImage()} disabled={chatSending} style={{ width: 38, height: 44, alignItems: 'center', justifyContent: 'center' }}>
