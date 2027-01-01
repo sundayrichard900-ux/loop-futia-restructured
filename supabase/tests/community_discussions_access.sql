@@ -137,8 +137,8 @@ begin
     'Valid reply to visible open-post comment'
   );
   select count(*) into v_count from public.comments
-  where post_id='30000000-0000-0000-0000-000000000001';
-  if v_count <> 2 then raise exception 'Reply to a comment on the same visible post should succeed'; end if;
+  where post_id='30000000-0000-0000-0000-000000000001' and user_id=auth.uid();
+  if v_count <> 1 then raise exception 'Reply to a comment on the same visible post should succeed'; end if;
 
   begin
     insert into public.comments(post_id,user_id,parent_comment_id,content)
