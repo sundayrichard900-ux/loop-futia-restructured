@@ -99,9 +99,6 @@ jobs:
       - name: Apply community invite token hardening migration
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101230000_harden_community_invite_tokens_and_lifecycle.sql
 
-      - name: Apply community invite token hardening migration
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101230000_harden_community_invite_tokens_and_lifecycle.sql
-
       - name: Verify member access, private visibility and interaction restrictions
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_discussions_access.sql
 
