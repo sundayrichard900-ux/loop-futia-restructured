@@ -38,6 +38,27 @@ create table public.community_members (
   created_at timestamptz not null default now(),
   primary key (community_id,user_id)
 );
+create table public.conversations (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('direct','group')),
+  title text,
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now()
+);
+create table public.conversation_members (
+  conversation_id uuid not null references public.conversations(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  role text not null default 'member' check (role in ('owner','admin','member')),
+  joined_at timestamptz not null default now(),
+  primary key(conversation_id,user_id)
+);
+create table public.messages (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references public.conversations(id) on delete cascade,
+  sender_id uuid not null references public.profiles(id),
+  body text not null default '',
+  created_at timestamptz not null default now()
+);
 create table public.community_invites (
   id uuid primary key default gen_random_uuid(),
   community_id uuid not null references public.communities(id) on delete cascade,
@@ -103,6 +124,14 @@ create table public.content_reports (
   unique(reporter_id,target_type,target_id)
 );
 
+create or replace function private.is_conversation_member(p_conversation_id uuid)
+returns boolean language sql stable security definer
+set search_path = pg_catalog, public, auth
+as $ select exists(
+  select 1 from public.conversation_members cm
+  where cm.conversation_id=p_conversation_id and cm.user_id=(select auth.uid())
+) $;
+
 create or replace function private.is_community_member(p_community_id uuid)
 returns boolean language sql stable security definer
 set search_path = pg_catalog, public, auth
@@ -136,6 +165,20 @@ set search_path = pg_catalog, public, auth
 as $helper$ select false $helper$;
 
 grant execute on all functions in schema private to authenticated;
+
+alter table public.conversations enable row level security;
+alter table public.conversation_members enable row level security;
+alter table public.messages enable row level security;
+create policy "Fixture conversation members read conversations" on public.conversations
+for select to authenticated using (private.is_conversation_member(id));
+create policy "Fixture conversation members read memberships" on public.conversation_members
+for select to authenticated using (private.is_conversation_member(conversation_id));
+create policy "Fixture conversation members read messages" on public.messages
+for select to authenticated using (private.is_conversation_member(conversation_id));
+create policy "Fixture conversation members send messages" on public.messages
+for insert to authenticated with check (sender_id=(select auth.uid()) and private.is_conversation_member(conversation_id));
+grant select on public.conversations,public.conversation_members,public.messages to authenticated;
+grant insert on public.messages to authenticated;
 
 alter table public.community_invites enable row level security;
 create policy "Fixture moderators manage invites" on public.community_invites
