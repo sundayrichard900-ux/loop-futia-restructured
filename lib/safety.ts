@@ -67,3 +67,44 @@ export async function loadBlockedUserIds() {
   if (error) throw error;
   return new Set((data ?? []).map(row => row.blocked_id));
 }
+
+
+export type SafetyAccount = {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+};
+
+export async function loadSafetyAccounts(): Promise<{ blocked: SafetyAccount[]; muted: SafetyAccount[] }> {
+  const user = (await supabase.auth.getUser()).data.user;
+  if (!user) throw new Error('Sign in to manage your safety settings.');
+
+  const [blockedResult, mutedResult] = await Promise.all([
+    supabase.from('user_blocks')
+      .select('blocked_id, profile:profiles!user_blocks_blocked_id_fkey(id,username,display_name,avatar_url)')
+      .eq('blocker_id', user.id),
+    supabase.from('user_mutes')
+      .select('muted_id, profile:profiles!user_mutes_muted_id_fkey(id,username,display_name,avatar_url)')
+      .eq('muter_id', user.id),
+  ]);
+
+  if (blockedResult.error) throw blockedResult.error;
+  if (mutedResult.error) throw mutedResult.error;
+
+  const toAccount = (profile: any): SafetyAccount | null => {
+    const value = Array.isArray(profile) ? profile[0] : profile;
+    if (!value?.id) return null;
+    return {
+      id: value.id,
+      username: value.username ?? '',
+      displayName: value.display_name ?? 'LOOP member',
+      avatarUrl: value.avatar_url ?? null,
+    };
+  };
+
+  return {
+    blocked: (blockedResult.data ?? []).map(row => toAccount(row.profile)).filter((item): item is SafetyAccount => !!item),
+    muted: (mutedResult.data ?? []).map(row => toAccount(row.profile)).filter((item): item is SafetyAccount => !!item),
+  };
+}
