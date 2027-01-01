@@ -212,6 +212,30 @@ export async function flushQueuedMessages(userId: string, conversationId?: strin
   return { sent, remaining };
 }
 
+export async function editMessage(messageId: string, body: string): Promise<void> {
+  const user = (await supabase.auth.getUser()).data.user;
+  if (!user) throw new Error('Sign in to edit messages.');
+  const cleanBody = body.trim();
+  if (!cleanBody) throw new Error('A message cannot be empty.');
+  const { data, error } = await supabase.from('messages')
+    .update({ body: cleanBody, edited_at: new Date().toISOString() })
+    .eq('id', messageId).eq('sender_id', user.id).is('deleted_at', null)
+    .select('id').maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Message not found or you no longer have permission to edit it.');
+}
+
+export async function deleteMessage(messageId: string): Promise<void> {
+  const user = (await supabase.auth.getUser()).data.user;
+  if (!user) throw new Error('Sign in to delete messages.');
+  const { data, error } = await supabase.from('messages')
+    .update({ body: '', media: [], deleted_at: new Date().toISOString() })
+    .eq('id', messageId).eq('sender_id', user.id).is('deleted_at', null)
+    .select('id').maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Message not found or you no longer have permission to delete it.');
+}
+
 export async function markConversationRead(conversationId: string) {
   const { error } = await supabase.rpc('mark_conversation_read', {
     p_conversation_id: conversationId,
