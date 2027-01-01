@@ -15,6 +15,7 @@ type PreferenceValues = {
 type AppearanceContextValue = PreferenceValues & {
   mode: ResolvedMode;
   fontFamily: string;
+  fontWeight?: '200' | '300' | '400' | '500' | '700' | '900';
   colors: Palette;
   setAppearanceMode: (value: AppearanceMode) => Promise<void>;
   setAccentTheme: (value: AccentTheme) => Promise<void>;
@@ -130,10 +131,11 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
     };
   }, [mode, accentTheme]);
   const fontFamily = FontFamilies[fontTheme];
+  const fontWeight = ({ thin: '200', light: '300', regular: '400', medium: '500', bold: '700', black: '900' } as const)[fontTheme as 'thin' | 'light' | 'regular' | 'medium' | 'bold' | 'black'];
   const value = useMemo(() => ({
-    appearanceMode, mode, accentTheme, fontTheme, fontFamily, colors,
+    appearanceMode, mode, accentTheme, fontTheme, fontFamily, fontWeight, colors,
     setAppearanceMode, setAccentTheme, setFontTheme,
-  }), [appearanceMode, mode, accentTheme, fontTheme, fontFamily, colors, setAppearanceMode, setAccentTheme, setFontTheme]);
+  }), [appearanceMode, mode, accentTheme, fontTheme, fontFamily, fontWeight, colors, setAppearanceMode, setAccentTheme, setFontTheme]);
 
   return <AppearanceContext.Provider value={value}>{children}</AppearanceContext.Provider>;
 }
