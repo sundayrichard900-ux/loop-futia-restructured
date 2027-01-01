@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import React, { useState, useRef, useEffect } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -8,102 +9,46 @@ import {
   setAudioModeAsync,
 } from 'expo-audio';
 import {
-  View, Text, Image, ScrollView, Pressable, TextInput, Share, Modal, Alert,
+  View, Text, Image, ScrollView, Pressable, TextInput, Share, Modal, Alert, ActivityIndicator,
   StyleSheet, StatusBar, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import {
   Search, Bell, Users, MessageCircle, UserRound, Plus,
-  Send, Settings, Sun, Moon, ShieldCheck, ArrowLeft,
-  ChevronRight, ImagePlus, Mic, X, Camera, Heart,
-  Repeat2, Share2, House,
+  Send, Settings, Sun, Moon, ArrowLeft,
+  ChevronRight, ImagePlus, Mic, X, Heart,
+  Share2, House, LogOut,
 } from 'lucide-react-native';
 import { Colors } from '@/constants/theme';
+import { PRIVACY_POLICY_VERSION } from '@/constants/legalDocuments';
+import { useAppearance } from '@/contexts/appearance-context';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
+import {
+  createComment,
+  createTextPost,
+  FEED_PAGE_SIZE,
+  loadComments,
+  loadFeedPage,
+  loadProfileStats,
+  setFollowing,
+  setPostLiked,
+  type FeedCursor,
+  type Profile,
+  type ProfileStats,
+  type SocialComment,
+  type SocialPost,
+} from '../../lib/social';
 
-type ProfileRecord = {
-  id: string;
-  username: string;
-  display_name: string;
-  department: string | null;
-  avatar_url: string | null;
-};
+type ProfileRecord = Profile;
 
 type ProfileStatus = 'loading' | 'empty' | 'error' | 'offline' | 'populated';
 
-type Comment = {
-  id: number;
-  author: string;
-  content: string;
-  time: string;
-  likes: number;
-  liked: boolean;
-  replies: Comment[];
-};
+type Comment = SocialComment;
+type Post = SocialPost;
 
-type Post = {
-  id: number;
-  author: string;
-  handle: string;
-  department: string;
-  time: string;
-  content: string;
-  likes: number;
-  liked: boolean;
-  tag: string;
-  commentCount: number;
-  reposts: number;
-  imageUri?: string;
-  audioUri?: string;
-  audience?: string;
-  communityId?: string;
-  poll?: { question: string; options: string[] };
-};
-
-const initialPosts: Post[] = [
-  {
-    id: 1,
-    author: 'Adaeze Okafor',
-    handle: '@ada_cs',
-    department: '200L CS',
-    time: '14m',
-    content: 'Abeg who has a working extension box around the main library right now? Life is hard 😭',
-    likes: 42,
-    liked: false,
-    tag: 'HELP',
-    commentCount: 11,
-    reposts: 3,
-  },
-  {
-    id: 2,
-    author: 'Tobi Adeyemi',
-    handle: '@tobi_ee',
-    department: '300L Elect/Elect',
-    time: '1h',
-    content: "Small tech meetup & pitch feedback behind engineering block by 4pm today. Pull up if you're free!",
-    likes: 28,
-    liked: false,
-    tag: 'EVENT',
-    commentCount: 7,
-    reposts: 5,
-  },
-  {
-    id: 3,
-    author: 'Chidi Nwosu',
-    handle: '@chidi_j',
-    department: '200L',
-    time: '3h',
-    content: "Chelsea vs Arsenal watch-along tonight — where's the best spot on campus?",
-    likes: 36,
-    liked: false,
-    tag: 'GIST',
-    commentCount: 14,
-    reposts: 2,
-  },
-];
 
 const themes = {
   light: {
@@ -114,12 +59,15 @@ const themes = {
     muted: Colors.light.textSecondary,
     border: Colors.light.border,
     primary: Colors.light.primary,
+    primaryAction: Colors.light.primaryAction,
     nav: Colors.light.backgroundElement,
-    tag: Colors.light.primaryTint,
+    tag: Colors.light.skyTint,
     primaryTint: Colors.light.primaryTint,
-    tagText: '#0F766E',
+    tagText: '#1765A8',
     input: Colors.light.text,
     success: Colors.light.success,
+    sky: Colors.light.sky,
+    chatBubble: Colors.light.chatBubble,
   },
   dark: {
     bg: Colors.dark.background,
@@ -129,37 +77,58 @@ const themes = {
     muted: Colors.dark.textSecondary,
     border: Colors.dark.border,
     primary: Colors.dark.primary,
+    primaryAction: Colors.dark.primaryAction,
     nav: Colors.dark.backgroundElement,
-    tag: Colors.dark.primaryTint,
+    tag: Colors.dark.skyTint,
     primaryTint: Colors.dark.primaryTint,
-    tagText: '#5CC8B8',
+    tagText: '#9AD8FF',
     input: Colors.dark.text,
     success: Colors.dark.success,
+    sky: Colors.dark.sky,
+    chatBubble: Colors.dark.chatBubble,
   },
 };
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const [mode, setMode] = useState<'light' | 'dark'>('dark');
-  const [posts, setPosts] = useState(initialPosts);
+  const { appearanceMode, mode, setAppearanceMode } = useAppearance();
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [feedLoading, setFeedLoading] = useState(true);
+  const [feedError, setFeedError] = useState('');
+  const [feedHasMore, setFeedHasMore] = useState(false);
+  const [feedLoadingMore, setFeedLoadingMore] = useState(false);
+  const [feedCursor, setFeedCursor] = useState<FeedCursor | null>(null);
+  const [feedReloadKey, setFeedReloadKey] = useState(0);
+  const feedRequestId = useRef(0);
+  const feedMoreBusy = useRef(false);
+  const commentsRequestId = useRef(0);
+  const busyLikeIds = useRef(new Set<string | number>());
+  const [likeBusyIds, setLikeBusyIds] = useState<Record<string, boolean>>({});
+  const busyCommentActions = useRef(false);
+  const busyFollowing = useRef(false);
+  const posting = useRef(false);
   const [activeFilter, setActiveFilter] = useState('For you');
   const [activeTab, setActiveTab] = useState('Home');
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [draft, setDraft] = useState('');
-  const [comments, setComments] = useState<Record<number, Comment[]>>({});
+  const [comments, setComments] = useState<Record<string, Comment[]>>({});
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentsError, setCommentsError] = useState('');
+  const [commentsReloadKey, setCommentsReloadKey] = useState(0);
+  const [commentBusy, setCommentBusy] = useState(false);
+  const [likeErrors, setLikeErrors] = useState<Record<string, string>>({});
   const [commentDraft, setCommentDraft] = useState('');
-  const [selectedPostId, setSelectedPostId] = useState<number | null>(null);
-  const [replyingTo, setReplyingTo] = useState<number | null>(null);
+  const [selectedPostId, setSelectedPostId] = useState<string | number | null>(null);
+  const [replyingTo, setReplyingTo] = useState<string | number | null>(null);
   const [replyDraft, setReplyDraft] = useState('');
   const [sharePost, setSharePost] = useState<Post | null>(null);
   const shareCardRef = useRef<any>(null);
   const [communityQuery, setCommunityQuery] = useState('');
   const [communityFilter, setCommunityFilter] = useState('All');
-  const [joinedCommunities, setJoinedCommunities] = useState<Record<string, boolean>>({});
 
   const [composerReturnTab, setComposerReturnTab] = useState('Home');
-  const [audience, setAudience] = useState('Campus');
+  const [audience, setAudience] = useState('Everyone');
   const [audienceOpen, setAudienceOpen] = useState(false);
   const [postCategory, setPostCategory] = useState('Gist');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -179,19 +148,278 @@ export default function HomeScreen() {
   const [profileTab, setProfileTab] = useState('Posts');
   const [showSettings, setShowSettings] = useState(false);
   const [dataSaver, setDataSaver] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+  const signOutInProgress = useRef(false);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
+  const [deleteAccountConfirmation, setDeleteAccountConfirmation] = useState('');
+  const [deleteAccountPassword, setDeleteAccountPassword] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState('');
+  const [privacyPreferencesOpen, setPrivacyPreferencesOpen] = useState(false);
+  const [privacyPreferencesLoading, setPrivacyPreferencesLoading] = useState(false);
+  const [privacyPreferencesSaving, setPrivacyPreferencesSaving] = useState(false);
+  const [privacyPreferencesError, setPrivacyPreferencesError] = useState('');
+  const [privacyPreferencesSaved, setPrivacyPreferencesSaved] = useState(false);
+  const [privacyPreferences, setPrivacyPreferences] = useState({
+    analytics_enabled: false,
+    personalization_enabled: false,
+    marketing_enabled: false,
+  });
 
-  const { session, loading: authLoading } = useAuth();
+  const { session, loading: authLoading, signOut } = useAuth();
+
+  const chooseAppearance = async (value: 'light' | 'dark' | 'system') => {
+    try {
+      await setAppearanceMode(value);
+    } catch (error) {
+      console.warn('Appearance preference could not be saved:', error);
+      Alert.alert('Theme not saved', 'Your appearance changed on this device, but the account preference could not be saved. Please try again.');
+    }
+  };
+
   const [profile, setProfile] = useState<ProfileRecord | null>(null);
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>('loading');
   const [profileReloadKey, setProfileReloadKey] = useState(0);
-  const [serverPostCount, setServerPostCount] = useState<number | null>(null);
+  const [viewProfile, setViewProfile] = useState<Profile | null>(null);
+  const [profileStats, setProfileStats] = useState<ProfileStats | null>(null);
+  const [profileStatsLoading, setProfileStatsLoading] = useState(false);
+  const [profileStatsError, setProfileStatsError] = useState('');
+  const [profileStatsReloadKey, setProfileStatsReloadKey] = useState(0);
+  const [followBusy, setFollowBusy] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [editDisplayName, setEditDisplayName] = useState('');
   const [editUsername, setEditUsername] = useState('');
   const [profileSaving, setProfileSaving] = useState(false);
+  const [postBusy, setPostBusy] = useState(false);
 
-  // Verification is intentionally unavailable until a real server flow exists.
-  const isStudentVerified = false;
+  const displayedProfile = viewProfile ?? profile;
+  const followingFeed = activeFilter === 'Following';
+
+  const performSignOut = async () => {
+    if (signOutInProgress.current) return;
+    signOutInProgress.current = true;
+    setSigningOut(true);
+    setSignOutError('');
+    try {
+      await signOut();
+      setShowSettings(false);
+    } catch (error) {
+      setSignOutError(error instanceof Error ? error.message : 'Please try again.');
+    } finally {
+      signOutInProgress.current = false;
+      setSigningOut(false);
+    }
+  };
+
+  const confirmSignOut = () => {
+    setSignOutError('');
+    if (Platform.OS === 'web') {
+      if (globalThis.confirm('Are you sure you want to sign out?')) {
+        void performSignOut();
+      }
+      return;
+    }
+
+    Alert.alert('Sign out?', 'Are you sure you want to sign out of LOOP?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: () => void performSignOut() },
+    ]);
+  };
+
+  const deleteAccount = async () => {
+    if (deleteAccountConfirmation.trim() !== 'DELETE') {
+      setDeleteAccountError('Type DELETE exactly to confirm account deletion.');
+      return;
+    }
+    if (!session?.user?.id || !session.user.email || !deleteAccountPassword || deletingAccount) {
+      setDeleteAccountError('Enter your current password to verify your identity.');
+      return;
+    }
+
+    setDeletingAccount(true);
+    setDeleteAccountError('');
+    try {
+      const { error: reauthenticationError } = await supabase.auth.signInWithPassword({
+        email: session.user.email,
+        password: deleteAccountPassword,
+      });
+      if (reauthenticationError) throw new Error('Password confirmation failed. Check your password and try again.');
+
+      const { error } = await supabase.functions.invoke('delete-account', {
+        body: { confirmation: 'DELETE' },
+      });
+      if (error) throw error;
+
+      setDeleteAccountOpen(false);
+      setDeleteAccountPassword('');
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+      router.replace('/(auth)/sign-in');
+    } catch (error) {
+      setDeleteAccountError(error instanceof Error ? error.message : 'Account deletion failed. Please contact privacy support.');
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
+
+  const openPrivacyPreferences = async () => {
+    setPrivacyPreferencesOpen(true);
+    setPrivacyPreferencesLoading(true);
+    setPrivacyPreferencesError('');
+    setPrivacyPreferencesSaved(false);
+
+    try {
+      if (!session?.user?.id) throw new Error('Sign in again to manage your privacy preferences.');
+      const { data, error } = await supabase
+        .from('user_privacy_preferences')
+        .select('analytics_enabled, personalization_enabled, marketing_enabled')
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+
+      if (error) throw error;
+      setPrivacyPreferences(data ?? {
+        analytics_enabled: false,
+        personalization_enabled: false,
+        marketing_enabled: false,
+      });
+    } catch (error) {
+      setPrivacyPreferencesError(error instanceof Error ? error.message : 'Privacy preferences could not be loaded.');
+    } finally {
+      setPrivacyPreferencesLoading(false);
+    }
+  };
+
+  const savePrivacyPreferences = async () => {
+    if (!session?.user?.id || privacyPreferencesSaving) return;
+    setPrivacyPreferencesSaving(true);
+    setPrivacyPreferencesError('');
+    setPrivacyPreferencesSaved(false);
+
+    try {
+      const { error } = await supabase.rpc('save_my_privacy_preferences', {
+        p_analytics_enabled: privacyPreferences.analytics_enabled,
+        p_personalization_enabled: privacyPreferences.personalization_enabled,
+        p_marketing_enabled: privacyPreferences.marketing_enabled,
+        p_policy_version: PRIVACY_POLICY_VERSION,
+      });
+      if (error) throw error;
+      setPrivacyPreferencesSaved(true);
+    } catch (error) {
+      setPrivacyPreferencesError(error instanceof Error ? error.message : 'Privacy preferences could not be saved.');
+    } finally {
+      setPrivacyPreferencesSaving(false);
+    }
+  };
+
+  const loadMorePosts = async () => {
+    if (!session?.user.id || !feedCursor || feedMoreBusy.current) return;
+    feedMoreBusy.current = true;
+    const requestId = feedRequestId.current;
+    setFeedLoadingMore(true);
+    setFeedError('');
+    try {
+      const page = await loadFeedPage(
+        session.user.id,
+        activeFilter === 'Following',
+        feedCursor,
+        FEED_PAGE_SIZE
+      );
+      if (requestId !== feedRequestId.current) return;
+      setPosts(current => {
+        const existing = new Set(current.map(post => post.id));
+        return [...current, ...page.posts.filter(post => !existing.has(post.id))];
+      });
+      setFeedCursor(page.nextCursor);
+      setFeedHasMore(page.hasMore);
+    } catch (error) {
+      if (requestId !== feedRequestId.current) return;
+      console.warn('Loading more feed posts failed:', error);
+      setFeedError(error instanceof Error ? error.message : 'More posts could not be loaded.');
+    } finally {
+      feedMoreBusy.current = false;
+      if (requestId === feedRequestId.current) setFeedLoadingMore(false);
+    }
+  };
+
+  useEffect(() => {
+    if (authLoading || !session?.user.id) return;
+
+    const requestId = ++feedRequestId.current;
+    setFeedLoading(true);
+    setFeedError('');
+    setFeedHasMore(false);
+    setFeedCursor(null);
+    setFeedLoadingMore(false);
+    feedMoreBusy.current = false;
+    setPosts([]);
+
+    loadFeedPage(session.user.id, followingFeed, null, FEED_PAGE_SIZE)
+      .then(page => {
+        if (requestId !== feedRequestId.current) return;
+        setPosts(page.posts);
+        setFeedCursor(page.nextCursor);
+        setFeedHasMore(page.hasMore);
+      })
+      .catch(error => {
+        if (requestId !== feedRequestId.current) return;
+        console.warn('Feed loading failed:', error);
+        setFeedError(error instanceof Error ? error.message : 'The feed could not be loaded.');
+      })
+      .finally(() => {
+        if (requestId === feedRequestId.current) setFeedLoading(false);
+      });
+
+    return () => {
+      feedRequestId.current += 1;
+    };
+  }, [session?.user.id, authLoading, followingFeed, feedReloadKey]);
+
+  useEffect(() => {
+    if (activeTab !== 'Profile' || !session?.user.id || !displayedProfile?.id) return;
+    let active = true;
+    setProfileStatsLoading(true);
+    setProfileStatsError('');
+    setProfileStats(null);
+    loadProfileStats(displayedProfile.id, session.user.id)
+      .then(stats => {
+        if (active) setProfileStats(stats);
+      })
+      .catch(error => {
+        if (!active) return;
+        console.warn('Profile social stats loading failed:', error);
+        setProfileStatsError(error instanceof Error ? error.message : 'Profile counts could not be loaded.');
+      })
+      .finally(() => {
+        if (active) setProfileStatsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab, displayedProfile?.id, session?.user.id, profileStatsReloadKey]);
+
+  useEffect(() => {
+    if (selectedPostId === null) return;
+    const requestId = ++commentsRequestId.current;
+    const key = String(selectedPostId);
+    setCommentsLoading(true);
+    setCommentsError('');
+    loadComments(selectedPostId)
+      .then(thread => {
+        if (requestId !== commentsRequestId.current) return;
+        setComments(current => ({ ...current, [key]: thread }));
+      })
+      .catch(error => {
+        if (requestId !== commentsRequestId.current) return;
+        console.warn('Comment loading failed:', error);
+        setCommentsError(error instanceof Error ? error.message : 'Comments could not be loaded.');
+      })
+      .finally(() => {
+        if (requestId === commentsRequestId.current) setCommentsLoading(false);
+      });
+    return () => {
+      commentsRequestId.current += 1;
+    };
+  }, [selectedPostId, commentsReloadKey]);
 
   useEffect(() => {
     let active = true;
@@ -202,7 +430,6 @@ export default function HomeScreen() {
       if (!session?.user?.id) {
         if (active) {
           setProfile(null);
-          setServerPostCount(null);
           setProfileStatus('empty');
         }
         return;
@@ -211,24 +438,17 @@ export default function HomeScreen() {
       if (active) setProfileStatus('loading');
 
       try {
-        const [profileResult, postsResult] = await Promise.all([
-          supabase
-            .from('profiles')
-            .select('id, username, display_name, department, avatar_url')
-            .eq('id', session.user.id)
-            .maybeSingle(),
-          supabase
-            .from('posts')
-            .select('id', { count: 'exact', head: true })
-            .eq('user_id', session.user.id),
-        ]);
+        const profileResult = await supabase
+          .from('profiles')
+          .select('id, username, display_name, avatar_url')
+          .eq('id', session.user.id)
+          .maybeSingle();
 
         if (!active) return;
 
         if (profileResult.error) throw profileResult.error;
 
         setProfile(profileResult.data as ProfileRecord | null);
-        setServerPostCount(postsResult.error ? null : postsResult.count ?? 0);
         setProfileStatus(profileResult.data ? 'populated' : 'empty');
       } catch (error) {
         if (!active) return;
@@ -273,9 +493,13 @@ export default function HomeScreen() {
         display_name: displayName,
         username,
       };
+      const updateValues = {
+        display_name: displayName,
+        username,
+      };
 
       const result = profile
-        ? await supabase.from('profiles').update(values).eq('id', session.user.id)
+        ? await supabase.from('profiles').update(updateValues).eq('id', session.user.id)
         : await supabase.from('profiles').insert(values);
 
       if (result.error) {
@@ -287,7 +511,7 @@ export default function HomeScreen() {
 
       const refreshed = await supabase
         .from('profiles')
-        .select('id, username, display_name, department, avatar_url')
+        .select('id, username, display_name, avatar_url')
         .eq('id', session.user.id)
         .single();
 
@@ -304,19 +528,12 @@ export default function HomeScreen() {
     }
   };
 
-  const showVerificationUnavailable = () => {
-    Alert.alert(
-      'Verification unavailable',
-      'FUTIA student email and OTP verification have not been connected yet. Your account remains unverified.'
-    );
-  };
-
   const c = themes[mode];
 
   const shareAsText = async () => {
     if (!sharePost) return;
     await Share.share({
-      message: `${sharePost.content}\n\n— ${sharePost.author} · ${sharePost.department}\n\nLOOP — Stay in the loop.\nJoin the student community for FUTIA.`,
+      message: `${sharePost.content}\n\n— ${sharePost.author}\n\nLOOP — Stay in the loop.`,
       title: 'Share from LOOP',
     });
     setSharePost(null);
@@ -337,82 +554,58 @@ export default function HomeScreen() {
     }
   };
 
-  const addComment = (postId: number) => {
+  const addComment = async (postId: string | number) => {
+    if (!session?.user.id || busyCommentActions.current) return;
     const content = commentDraft.trim();
     if (!content) return;
 
-    const newComment: Comment = {
-      id: Date.now(),
-      author: 'You',
-      content,
-      time: 'Just now',
-      likes: 0,
-      liked: false,
-      replies: [],
-    };
-
-    setComments(current => ({
-      ...current,
-      [postId]: [...(current[postId] || []), newComment],
-    }));
-    setCommentDraft('');
+    busyCommentActions.current = true;
+    setCommentBusy(true);
+    setCommentsError('');
+    try {
+      await createComment(postId, session.user.id, content, null, profile);
+      setPosts(current => current.map(post => post.id === postId
+        ? { ...post, commentCount: post.commentCount + 1 }
+        : post));
+      setCommentsReloadKey(value => value + 1);
+      setCommentDraft('');
+    } catch (error) {
+      console.warn('Comment publishing failed:', error);
+      setCommentsError(error instanceof Error ? error.message : 'The comment could not be sent.');
+    } finally {
+      busyCommentActions.current = false;
+      setCommentBusy(false);
+    }
   };
 
-  const updateCommentTree = (
-    items: Comment[],
-    commentId: number,
-    update: (comment: Comment) => Comment
-  ): Comment[] => items.map(comment => {
-    if (comment.id === commentId) return update(comment);
-    return {
-      ...comment,
-      replies: updateCommentTree(comment.replies, commentId, update),
-    };
-  });
-
-  const toggleCommentLike = (postId: number, commentId: number) => {
-    setComments(current => ({
-      ...current,
-      [postId]: updateCommentTree(current[postId] || [], commentId, comment => ({
-        ...comment,
-        liked: !comment.liked,
-        likes: comment.likes + (comment.liked ? -1 : 1),
-      })),
-    }));
-  };
-
-  const addReply = (postId: number, commentId: number) => {
+  const addReply = async (postId: string | number, commentId: string | number) => {
+    if (!session?.user.id || busyCommentActions.current) return;
     const content = replyDraft.trim();
     if (!content) return;
 
-    const reply: Comment = {
-      id: Date.now(),
-      author: 'You',
-      content,
-      time: 'Just now',
-      likes: 0,
-      liked: false,
-      replies: [],
-    };
-
-    setComments(current => ({
-      ...current,
-      [postId]: updateCommentTree(current[postId] || [], commentId, comment => ({
-        ...comment,
-        replies: [...comment.replies, reply],
-      })),
-    }));
-
-    setReplyDraft('');
-    setReplyingTo(null);
+    busyCommentActions.current = true;
+    setCommentBusy(true);
+    setCommentsError('');
+    try {
+      await createComment(postId, session.user.id, content, commentId, profile);
+      setPosts(current => current.map(post => post.id === postId
+        ? { ...post, commentCount: post.commentCount + 1 }
+        : post));
+      setCommentsReloadKey(value => value + 1);
+      setReplyDraft('');
+      setReplyingTo(null);
+    } catch (error) {
+      console.warn('Reply publishing failed:', error);
+      setCommentsError(error instanceof Error ? error.message : 'The reply could not be sent.');
+    } finally {
+      busyCommentActions.current = false;
+      setCommentBusy(false);
+    }
   };
-
-  const countComments = (items: Comment[]): number =>
-    items.reduce((total, item) => total + 1 + countComments(item.replies), 0);
 
   const openComposer = () => {
     setComposerReturnTab(activeTab);
-    setAudience('Campus');
+    setAudience('Everyone');
     setActiveTab('Create');
   };
 
@@ -469,109 +662,129 @@ export default function HomeScreen() {
     }
   };
 
-  const publishPost = () => {
-    if (!isStudentVerified) {
+  const publishPost = async () => {
+    if (posting.current) return;
+    if (!session) {
       Alert.alert(
-        'Student verification required',
-        'You can browse and edit your profile, but publishing is restricted until FUTIA student verification is available and complete.'
+        'Sign in required',
+        'Sign in to publish to the LOOP community.'
       );
       return;
     }
 
     const content = draft.trim();
-    const validPoll = pollOpen && pollQuestion.trim() &&
-      pollOptionOne.trim() && pollOptionTwo.trim();
+    if (photoUri || voiceUri || pollOpen) {
+      Alert.alert(
+        'Text posts only',
+        'Images, voice notes and polls are not supported by the current backend. Your post draft and attachments are being kept; remove the unsupported items to publish text.'
+      );
+      return;
+    }
+    if (content.length < 1 || content.length > 3000) {
+      Alert.alert('Post length', 'Text posts must contain 1–3000 characters.');
+      return;
+    }
+    if (!content) return;
 
-    if (!content && !photoUri && !voiceUri && !validPoll) return;
-
-    const selectedCommunity = communityItems.find(item => item.name === audience);
-    const newPost: Post = {
-      id: Date.now(),
-      author: 'You',
-      handle: '@you',
-      department: 'FUTIA student',
-      time: 'Just now',
-      content,
-      likes: 0,
-      liked: false,
-      tag: postCategory.toUpperCase(),
-      commentCount: 0,
-      reposts: 0,
-      imageUri: photoUri ?? undefined,
-      audioUri: voiceUri ?? undefined,
-      audience,
-      communityId: selectedCommunity?.id,
-      poll: validPoll ? {
-        question: pollQuestion.trim(),
-        options: [pollOptionOne.trim(), pollOptionTwo.trim()],
-      } : undefined,
-    };
-
-    setPosts(current => [newPost, ...current]);
-    setDraft('');
-    setPhotoUri(null);
-    setVoiceUri(null);
-    setPollOpen(false);
-    setPollQuestion('');
-    setPollOptionOne('');
-    setPollOptionTwo('');
-    setAudience('Campus');
-    setActiveTab('Home');
-    setToast('Posted!');
-    setTimeout(() => setToast(''), 2200);
+    posting.current = true;
+    setPostBusy(true);
+    try {
+      const newPost = await createTextPost(session.user.id, content, postCategory, profile);
+      if (activeFilter === 'For you') {
+        setPosts(current => [newPost, ...current.filter(post => post.id !== newPost.id)]);
+      } else {
+        setActiveFilter('For you');
+      }
+      setProfileStats(current => current && newPost.userId === session.user.id
+        ? { ...current, posts: current.posts + 1 }
+        : current);
+      setDraft('');
+      setAudience('Everyone');
+      setActiveTab('Home');
+      setToast('Posted!');
+      setTimeout(() => setToast(''), 2200);
+    } catch (error) {
+      console.warn('Post publishing failed:', error);
+      Alert.alert('Post not published', error instanceof Error ? error.message : 'The post could not be saved. Your draft is still here.');
+    } finally {
+      posting.current = false;
+      setPostBusy(false);
+    }
   };
 
 
-  const toggleLike = (id: number) => {
-    setPosts(current => current.map(post =>
-      post.id === id ? {
-        ...post,
-        liked: !post.liked,
-        likes: post.likes + (post.liked ? -1 : 1),
-      } : post
-    ));
+  const toggleLike = async (id: string | number) => {
+    if (!session?.user.id || busyLikeIds.current.has(id)) return;
+    const existing = posts.find(post => post.id === id);
+    if (!existing) return;
+    const nextLiked = !existing.liked;
+    busyLikeIds.current.add(id);
+    setLikeBusyIds(current => ({ ...current, [String(id)]: true }));
+    setLikeErrors(current => ({ ...current, [String(id)]: '' }));
+    setPosts(current => current.map(post => post.id === id
+      ? { ...post, liked: nextLiked, likes: Math.max(0, post.likes + (nextLiked ? 1 : -1)) }
+      : post));
+
+    try {
+      await setPostLiked(id, session.user.id, nextLiked);
+    } catch (error) {
+      console.warn('Post like update failed:', error);
+      setPosts(current => current.map(post => post.id === id
+        ? { ...post, liked: existing.liked, likes: existing.likes }
+        : post));
+      setLikeErrors(current => ({
+        ...current,
+        [String(id)]: error instanceof Error ? error.message : 'Like could not be updated.',
+      }));
+    } finally {
+      busyLikeIds.current.delete(id);
+      setLikeBusyIds(current => ({ ...current, [String(id)]: false }));
+    }
   };
 
-  const composer = (
-    <View style={[s.composer, { backgroundColor: c.surface, borderColor: c.border }]}>
-      <View style={s.composerTop}>
-        <View style={[s.avatar, { backgroundColor: c.tag }]}>
-          <Text style={[s.avatarText, { color: c.primary }]}>Y</Text>
-        </View>
-        <Text style={[s.composerTitle, { color: c.text }]}>What’s on your mind?</Text>
-      </View>
-      <TextInput
-        style={[s.input, { color: c.input }]}
-        placeholder="Ask a question, share an idea or start a discussion..."
-        placeholderTextColor={c.muted}
-        multiline
-        value={draft}
-        onChangeText={setDraft}
-        maxLength={1000}
-      />
-      <View style={[s.composerBottom, { borderColor: c.border }]}>
-        <Text style={[s.charCount, { color: c.muted }]}>{draft.length}/1000</Text>
-        <Pressable
-          onPress={publishPost}
-          disabled={!draft.trim()}
-          style={[s.postButton, { backgroundColor: '#E05A2B' }, !draft.trim() && { opacity: 0.4 }]}
-        >
-          <Text style={s.postButtonText}>Post</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
+  const openProfile = (userProfile: Profile | null, userId: string) => {
+    if (userId === session?.user.id) {
+      setViewProfile(null);
+    } else if (userProfile) {
+      setViewProfile(userProfile);
+    } else {
+      return;
+    }
+    setActiveTab('Profile');
+  };
 
-  const filteredPosts = activeFilter === 'For you'
+  const toggleFollow = async () => {
+    if (!session?.user.id || !displayedProfile || displayedProfile.id === session.user.id || !profileStats || busyFollowing.current) return;
+    const oldStats = profileStats;
+    const nextFollowing = !oldStats.isFollowing;
+    busyFollowing.current = true;
+    setFollowBusy(true);
+    setProfileStats({
+      ...oldStats,
+      isFollowing: nextFollowing,
+      followers: Math.max(0, oldStats.followers + (nextFollowing ? 1 : -1)),
+    });
+    try {
+      await setFollowing(session.user.id, displayedProfile.id, nextFollowing);
+      if (activeFilter === 'Following') setFeedReloadKey(value => value + 1);
+    } catch (error) {
+      console.warn('Follow update failed:', error);
+      setProfileStats(oldStats);
+      Alert.alert('Follow not updated', error instanceof Error ? error.message : 'The relationship could not be changed.');
+    } finally {
+      busyFollowing.current = false;
+      setFollowBusy(false);
+    }
+  };
+
+  const filteredPosts = activeFilter === 'Latest'
     ? posts
-    : activeFilter === 'Campus'
-      ? posts.filter(post => post.tag !== 'GIST')
-      : activeFilter === 'Gist'
-        ? posts.filter(post => post.tag === 'GIST')
-        : [];
+    : activeFilter === 'Gist'
+      ? posts.filter(post => post.tag === 'GIST')
+      : posts;
 
   const visiblePosts = filteredPosts.filter(post =>
-    !searchQuery.trim() || `${post.author} ${post.handle} ${post.department} ${post.content}`
+    !searchQuery.trim() || `${post.author} ${post.handle} ${post.content}`
       .toLowerCase().includes(searchQuery.trim().toLowerCase())
   );
 
@@ -609,7 +822,7 @@ export default function HomeScreen() {
                 height: 57,
                 borderRadius: 29,
                 borderWidth: 2,
-                borderColor: item.own ? c.border : ['#F05A28', '#F59E0B', '#E8795C'][index % 3],
+                borderColor: item.own ? c.border : [c.primary, c.sky, c.border][index % 3],
                 padding: 3,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -654,13 +867,13 @@ export default function HomeScreen() {
       >
         <View style={{
           width: 29, height: 29, borderRadius: 15,
-          backgroundColor: '#F05A28',
+          backgroundColor: c.primaryAction,
           alignItems: 'center', justifyContent: 'center',
         }}>
           <Plus size={17} color="#FFFFFF" />
         </View>
         <Text style={{ color: c.muted, fontSize: 13, flex: 1 }}>
-          What's happening at FUTIA?
+          What&apos;s happening on LOOP?
         </Text>
         <ImagePlus size={19} color={c.muted} />
       </Pressable>
@@ -672,7 +885,7 @@ export default function HomeScreen() {
         borderColor: c.border,
         marginBottom: 2,
       }}>
-        {['For you', 'Campus', 'Gist', 'Following'].map(filter => (
+        {['For you', 'Latest', 'Gist', 'Following'].map(filter => (
           <Pressable
             key={filter}
             onPress={() => setActiveFilter(filter)}
@@ -681,7 +894,7 @@ export default function HomeScreen() {
               alignItems: 'center',
               paddingVertical: 13,
               borderBottomWidth: activeFilter === filter ? 2 : 0,
-              borderBottomColor: '#F05A28',
+              borderBottomColor: c.primary,
             }}
           >
             <Text style={{
@@ -693,11 +906,24 @@ export default function HomeScreen() {
         ))}
       </View>
 
-      {visiblePosts.length === 0 ? (
+      {feedLoading && posts.length === 0 ? (
+        <View accessibilityRole="progressbar" style={{ padding: 30, alignItems: 'center' }}>
+          <Text style={{ color: c.muted }}>Loading posts…</Text>
+        </View>
+      ) : feedError && posts.length === 0 ? (
+        <View style={{ padding: 24 }}>
+          <Text accessibilityRole="alert" style={{ color: c.text, fontSize: 14 }}>
+            {feedError}
+          </Text>
+          <Pressable onPress={() => setFeedReloadKey(current => current + 1)} style={{ marginTop: 12 }}>
+            <Text style={{ color: c.primary, fontWeight: '700' }}>Retry</Text>
+          </Pressable>
+        </View>
+      ) : visiblePosts.length === 0 ? (
         <View style={{ padding: 24 }}>
           <Text style={{ color: c.text, fontSize: 15, fontWeight: '700' }}>
             {activeFilter === 'Following'
-              ? 'Your followed conversations will appear here.'
+              ? 'No posts from people you follow yet.'
               : 'No posts in this feed yet.'}
           </Text>
           <Text style={{ color: c.muted, fontSize: 12, marginTop: 7, lineHeight: 19 }}>
@@ -728,15 +954,17 @@ export default function HomeScreen() {
             </View>
 
             <View style={s.authorInfo}>
+              <Pressable accessibilityRole="button" onPress={() => openProfile(post.profile, post.userId)}>
               <Text style={[s.author, { color: c.text }]}>
                 {post.author}
               </Text>
+              </Pressable>
               <Text style={[s.postMeta, { color: c.muted }]}>
-                {post.handle} · {post.department} · {post.time}
+                {post.handle} · {post.time}
               </Text>
             </View>
 
-            {post.tag !== 'CAMPUS' && (
+            {true && (
               <View style={{
                 paddingHorizontal: 8,
                 paddingVertical: 4,
@@ -761,76 +989,6 @@ export default function HomeScreen() {
             marginBottom: 13,
           }}>{post.content}</Text>
 
-          {post.imageUri && (
-            <Image
-              source={{ uri: post.imageUri }}
-              style={{
-                width: '100%',
-                height: 230,
-                borderRadius: 16,
-                marginBottom: 13,
-                backgroundColor: '#1E293B',
-              }}
-              resizeMode="cover"
-            />
-          )}
-
-          {post.audioUri && (
-            <View style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 10,
-              padding: 13,
-              borderRadius: 14,
-              backgroundColor: '#172033',
-              marginBottom: 13,
-            }}>
-              <Mic size={19} color="#F05A28" />
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: '#F8FAFC', fontSize: 12, fontWeight: '700' }}>
-                  Voice note
-                </Text>
-                <Text style={{ color: '#94A3B8', fontSize: 10, marginTop: 3 }}>
-                  Audio attachment
-                </Text>
-              </View>
-            </View>
-          )}
-
-          {post.poll && (
-            <View style={{
-              padding: 14,
-              borderRadius: 14,
-              borderWidth: 1,
-              borderColor: '#334155',
-              marginBottom: 13,
-              gap: 9,
-            }}>
-              <Text style={{ color: '#F8FAFC', fontSize: 14, fontWeight: '700' }}>
-                {post.poll.question}
-              </Text>
-              {post.poll.options.map((option, index) => (
-                <View
-                  key={`${post.id}-poll-${index}`}
-                  style={{
-                    padding: 12,
-                    borderRadius: 10,
-                    borderWidth: 1,
-                    borderColor: '#475569',
-                    backgroundColor: '#172033',
-                  }}
-                >
-                  <Text style={{ color: '#E2E8F0', fontSize: 12 }}>
-                    {option}
-                  </Text>
-                </View>
-              ))}
-              <Text style={{ color: '#94A3B8', fontSize: 10 }}>
-                Poll · Voting will be available when posts are connected to the server.
-              </Text>
-            </View>
-          )}
-
           <View style={{
             flexDirection: 'row',
             alignItems: 'center',
@@ -840,17 +998,23 @@ export default function HomeScreen() {
             <Pressable
               accessibilityLabel="Like post"
               onPress={() => toggleLike(post.id)}
+              disabled={!session || !!likeBusyIds[String(post.id)]}
               style={{ minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 6 }}
             >
               <Heart
                 size={19}
-                color={post.liked ? '#F05A28' : c.muted}
-                fill={post.liked ? '#F05A28' : 'transparent'}
+                color={post.liked ? c.primary : c.muted}
+                fill={post.liked ? c.primary : 'transparent'}
               />
               <Text style={{ color: c.muted, fontSize: 11 }}>
                 {post.likes}
               </Text>
             </Pressable>
+            {!!likeErrors[String(post.id)] && (
+              <Text accessibilityRole="alert" style={{ color: c.primary, fontSize: 10, flex: 1 }}>
+                {likeErrors[String(post.id)]}
+              </Text>
+            )}
 
             <Pressable
               accessibilityLabel="Comment on post"
@@ -864,19 +1028,8 @@ export default function HomeScreen() {
             >
               <MessageCircle size={19} color={c.muted} />
               <Text style={{ color: c.muted, fontSize: 11 }}>
-                {post.commentCount + countComments(comments[post.id] || [])}
+                {post.commentCount}
               </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityLabel="Repost"
-              onPress={() => setPosts(current => current.map(item =>
-                item.id === post.id ? { ...item, reposts: item.reposts + 1 } : item
-              ))}
-              style={{ minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 6 }}
-            >
-              <Repeat2 size={19} color={c.muted} />
-              <Text style={{ color: c.muted, fontSize: 11 }}>{post.reposts}</Text>
             </Pressable>
 
             <Pressable
@@ -891,20 +1044,30 @@ export default function HomeScreen() {
         </View>
       ))}
 
-      <Text style={{
-        color: c.muted,
-        fontSize: 10,
-        textAlign: 'center',
-        lineHeight: 16,
-        paddingHorizontal: 20,
-        paddingVertical: 18,
-      }}>
-        Illustrative sample posts and engagement · Not actual student accounts or live activity.
-      </Text>
+      {!!feedError && posts.length > 0 && (
+        <View style={{ padding: 18 }}>
+          <Text accessibilityRole="alert" style={{ color: c.muted }}>{feedError}</Text>
+          <Pressable onPress={loadMorePosts} style={{ marginTop: 8 }}>
+            <Text style={{ color: c.primary, fontWeight: '700' }}>Retry</Text>
+          </Pressable>
+        </View>
+      )}
+      {feedHasMore && (
+        <Pressable
+          accessibilityRole="button"
+          disabled={feedLoadingMore}
+          onPress={loadMorePosts}
+          style={{ paddingVertical: 16, alignItems: 'center' }}
+        >
+          <Text style={{ color: c.primary, fontWeight: '700' }}>
+            {feedLoadingMore ? 'Loading…' : 'Load more posts'}
+          </Text>
+        </Pressable>
+      )}
     </>
   );
 
-  const renderComment = (comment: Comment, postId: number, parentAuthor?: string): React.ReactNode => (
+  const renderComment = (comment: Comment, postId: string | number, parentAuthor?: string): React.ReactNode => (
     <React.Fragment key={comment.id}>
       <View style={s.threadComment}>
         <View style={[s.commentAvatar, { backgroundColor: c.tag }]}>
@@ -928,12 +1091,6 @@ export default function HomeScreen() {
           <Text style={[s.commentContent, { color: c.text }]}>{comment.content}</Text>
 
           <View style={s.commentActions}>
-            <Pressable style={s.commentActionButton} onPress={() => toggleCommentLike(postId, comment.id)}>
-              <Text style={[s.commentActionText, { color: comment.liked ? c.primary : c.muted }]}>
-                {comment.liked ? '♥' : '♡'} {comment.likes}
-              </Text>
-            </Pressable>
-
             <Pressable style={s.commentActionButton} onPress={() => {
               setReplyingTo(replyingTo === comment.id ? null : comment.id);
               setReplyDraft('');
@@ -957,9 +1114,9 @@ export default function HomeScreen() {
                 maxLength={500}
               />
               <Pressable
-                onPress={() => addReply(postId, comment.id)}
-                disabled={!replyDraft.trim()}
-                style={[s.commentSend, { backgroundColor: c.primary },
+                onPress={() => void addReply(postId, comment.id)}
+                disabled={!replyDraft.trim() || commentBusy}
+                style={[s.commentSend, { backgroundColor: c.primaryAction },
                   !replyDraft.trim() && { opacity: 0.4 }]}
               >
                 <Text style={s.commentSendText}>Send</Text>
@@ -994,7 +1151,7 @@ export default function HomeScreen() {
           </View>
           <View style={s.authorInfo}>
             <Text style={[s.author, { color: c.text }]}>{selectedPost.author}</Text>
-            <Text style={[s.postMeta, { color: c.muted }]}>{selectedPost.department} · {selectedPost.time}</Text>
+            <Text style={[s.postMeta, { color: c.muted }]}>{selectedPost.time}</Text>
           </View>
           <View style={[s.tag, { backgroundColor: c.tag }]}>
             <Text style={[s.postTag, { color: c.tagText }]}>{selectedPost.tag}</Text>
@@ -1002,27 +1159,36 @@ export default function HomeScreen() {
         </View>
         <Text style={[s.postContent, { color: c.text }]}>{selectedPost.content}</Text>
         <View style={[s.postActions, { borderColor: c.border }]}>
-          <Pressable onPress={() => toggleLike(selectedPost.id)}>
+          <Pressable onPress={() => void toggleLike(selectedPost.id)} disabled={!!likeBusyIds[String(selectedPost.id)]}>
             <Text style={[s.actionText, { color: selectedPost.liked ? c.primary : c.muted }]}>
               {selectedPost.liked ? '♥' : '♡'}  {selectedPost.likes} Likes
             </Text>
           </Pressable>
           <Text style={[s.actionText, { color: c.muted }]}>
-            {countComments(comments[selectedPost.id] || [])} Comments
+            {selectedPost.commentCount} Comments
           </Text>
         </View>
       </View>
 
       <Text style={[s.discussionCount, { color: c.text }]}>
-        Replies ({countComments(comments[selectedPost.id] || [])})
+        Replies ({selectedPost.commentCount})
       </Text>
 
-      {(comments[selectedPost.id] || []).length === 0 ? (
+      {commentsLoading && (comments[String(selectedPost.id)] || []).length === 0 ? (
+        <Text style={[s.emptyDescription, { color: c.muted }]}>Loading comments…</Text>
+      ) : commentsError ? (
+        <View style={{ paddingVertical: 12 }}>
+          <Text accessibilityRole="alert" style={[s.emptyDescription, { color: c.muted }]}>{commentsError}</Text>
+          <Pressable onPress={() => setCommentsReloadKey(value => value + 1)}>
+            <Text style={{ color: c.primary, fontWeight: '700' }}>Retry</Text>
+          </Pressable>
+        </View>
+      ) : (comments[String(selectedPost.id)] || []).length === 0 ? (
         <Text style={[s.emptyDescription, { color: c.muted }]}>
           No comments yet. Start the conversation.
         </Text>
       ) : (
-        (comments[selectedPost.id] || []).map(comment =>
+        (comments[String(selectedPost.id)] || []).map(comment =>
           renderComment(comment, selectedPost.id)
         )
       )}
@@ -1042,12 +1208,12 @@ export default function HomeScreen() {
           multiline
         />
         <Pressable
-          onPress={() => addComment(selectedPost.id)}
-          disabled={!commentDraft.trim()}
-          style={[s.commentSend, { backgroundColor: c.primary },
+          onPress={() => void addComment(selectedPost.id)}
+          disabled={!commentDraft.trim() || commentBusy}
+          style={[s.commentSend, { backgroundColor: c.primaryAction },
             !commentDraft.trim() && { opacity: 0.4 }]}
         >
-          <Text style={s.commentSendText}>Send</Text>
+          <Text style={s.commentSendText}>{commentBusy ? 'Sending…' : 'Send'}</Text>
         </Pressable>
       </View>
     </View>
@@ -1055,18 +1221,18 @@ export default function HomeScreen() {
 
 
   const communityItems = [
-    { id: 'cyber', name: 'Cyber Security', type: 'Department', members: '300L · FUTIA', description: 'Course discussions, lab updates and security projects.' },
-    { id: 'software', name: 'Software Engineering', type: 'Department', members: 'Department community', description: 'Build projects, share resources and find teammates.' },
-    { id: 'sug', name: 'FUTIA Student Union', type: 'Campus', members: 'Campus community', description: 'Student announcements, representation and campus issues.' },
-    { id: 'tech', name: 'FUTIA Developers', type: 'Interest', members: 'Student group', description: 'Programming, product ideas and peer learning.' },
-    { id: 'football', name: 'Campus Football', type: 'Interest', members: 'Student group', description: 'Fixtures, teams and campus sports conversations.' },
-    { id: 'business', name: 'Student Entrepreneurs', type: 'Interest', members: 'Student group', description: 'Ideas, opportunities and student-led businesses.' },
+    { id: 'cyber', name: 'Cyber Security', type: 'Interest', members: 'Open community', description: 'Security research, practical learning and industry discussions.' },
+    { id: 'software', name: 'Software Builders', type: 'Interest', members: 'Open community', description: 'Build projects, share resources and find collaborators.' },
+    { id: 'creative', name: 'Creative Circle', type: 'Interest', members: 'Open community', description: 'Design, photography, writing and creative projects.' },
+    { id: 'tech', name: 'Tech & Startups', type: 'Interest', members: 'Open community', description: 'Programming, product ideas and building businesses.' },
+    { id: 'football', name: 'Football', type: 'Interest', members: 'Open community', description: 'Fixtures, teams and football conversations from everywhere.' },
+    { id: 'business', name: 'Entrepreneurs & Founders', type: 'Interest', members: 'Open community', description: 'Ideas, opportunities and business-building conversations.' },
   ];
 
   const chatItems = [
-    { id: 'ada', name: 'Ada Eze', detail: 'Cyber Security · 300L', preview: 'Are you joining the study group?', time: '2m' },
-    { id: 'daniel', name: 'Daniel', detail: 'Software Engineering', preview: 'I shared the project notes.', time: '18m' },
-    { id: 'devs', name: 'FUTIA Devs Squad', detail: 'Group · 8 members', preview: 'Mira: Anyone free to review this?', time: '1h' },
+    { id: 'ada', name: 'Ada Eze', detail: 'Cyber Security', preview: 'Are you joining the study group?', time: '2m' },
+    { id: 'daniel', name: 'Daniel', detail: 'Software developer', preview: 'I shared the project notes.', time: '18m' },
+    { id: 'devs', name: 'Builders Circle', detail: 'Group · 8 members', preview: 'Mira: Anyone free to review this?', time: '1h' },
   ];
 
   const sendChatMessage = () => {
@@ -1093,10 +1259,10 @@ export default function HomeScreen() {
         <View style={{ paddingTop: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, gap: 10 }}>
             <View>
-              <Text style={[s.eyebrow, { color: '#F05A28' }]}>FUTIA NETWORK</Text>
+              <Text style={[s.eyebrow, { color: c.primary }]}>DISCOVER COMMUNITIES</Text>
               <Text style={{ color: c.text, fontSize: 25, fontWeight: '800', marginTop: 5 }}>Communities</Text>
             </View>
-            <Pressable onPress={() => setCommunityFilter('Interest')} style={{ backgroundColor: '#F05A28', paddingHorizontal: 13, paddingVertical: 11, borderRadius: 9, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Pressable onPress={() => setCommunityFilter('Interest')} style={{ backgroundColor: c.primaryAction, paddingHorizontal: 13, paddingVertical: 11, borderRadius: 9, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Plus size={16} color="#FFFFFF" />
               <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Start group</Text>
             </Pressable>
@@ -1113,8 +1279,8 @@ export default function HomeScreen() {
             style={{ marginHorizontal: -16, maxHeight: 44, marginBottom: 0 }}
             contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
           >
-            {['All', 'Department', 'Campus', 'Interest'].map(item => (
-              <Pressable key={item} onPress={() => setCommunityFilter(item)} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: communityFilter === item ? '#F05A28' : c.surfaceAlt }}>
+            {['All', 'Interest'].map(item => (
+              <Pressable key={item} onPress={() => setCommunityFilter(item)} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: communityFilter === item ? c.primaryAction : c.surfaceAlt }}>
                 <Text style={{ color: communityFilter === item ? '#FFFFFF' : c.muted, fontWeight: '700', fontSize: 12 }}>{item}</Text>
               </Pressable>
             ))}
@@ -1124,7 +1290,7 @@ export default function HomeScreen() {
           {filtered.map(item => (
             <View key={item.id} style={{ paddingVertical: 14, paddingHorizontal: 16, marginHorizontal: -16, borderBottomWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 12, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
-                <Users size={21} color="#F05A28" />
+                <Users size={21} color={c.primary} />
               </View>
               <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
                 <Text style={{ color: c.text, fontSize: 14, fontWeight: '800', flexShrink: 1 }}>{item.name}</Text>
@@ -1132,21 +1298,17 @@ export default function HomeScreen() {
                 <Text style={{ color: c.muted, fontSize: 12, marginTop: 5, lineHeight: 17 }}>{item.description}</Text>
               </View>
               <Pressable onPress={() => {
-                  if (!isStudentVerified) {
-                    Alert.alert(
-                      'Student verification required',
-                      'Joining communities is restricted until FUTIA student verification is complete.'
-                    );
-                    return;
-                  }
-                  setJoinedCommunities(current => ({ ...current, [item.id]: !current[item.id] }));
-                }} style={{ flexShrink: 0, borderWidth: 1, borderColor: joinedCommunities[item.id] ? '#F05A28' : c.border, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8 }}>
-                <Text style={{ color: joinedCommunities[item.id] ? '#F05A28' : c.text, fontSize: 11, fontWeight: '700' }}>{joinedCommunities[item.id] ? 'Joined' : 'Join'}</Text>
+                  Alert.alert(
+                    'Community joining is coming soon',
+                    'LOOP communities will be open to everyone. Membership is not connected in this preview yet.'
+                  );
+                }} style={{ flexShrink: 0, borderWidth: 1, borderColor: c.border, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8 }}>
+                <Text style={{ color: c.text, fontSize: 11, fontWeight: '700' }}>Request</Text>
               </Pressable>
             </View>
           ))}
           {filtered.length === 0 && <Text style={{ color: c.muted, paddingVertical: 25 }}>No matching communities.</Text>}
-          <Text style={{ color: c.muted, fontSize: 10, marginTop: 20, lineHeight: 16 }}>Preview communities and memberships are stored locally on this device. Group creation and membership sync are not connected to the server yet.</Text>
+          <Text style={{ color: c.muted, fontSize: 10, marginTop: 20, lineHeight: 16 }}>Membership is open to everyone. Community sync and group creation are still in development.</Text>
         </View>
       );
     }
@@ -1163,7 +1325,7 @@ export default function HomeScreen() {
             </Pressable>
             <View style={{ paddingVertical: 14, borderBottomWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center', gap: 11 }}>
               <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
-                <UserRound size={20} color="#F05A28" />
+                <UserRound size={20} color={c.primary} />
               </View>
               <View>
                 <Text style={{ color: c.text, fontSize: 15, fontWeight: '800' }}>{chat?.name || 'Conversation'}</Text>
@@ -1173,7 +1335,7 @@ export default function HomeScreen() {
             <View style={{ flex: 1, paddingVertical: 18, gap: 10 }}>
               <Text style={{ color: c.muted, textAlign: 'center', fontSize: 10, marginBottom: 12 }}>DEMO CONVERSATION · NOT SENT TO A SERVER</Text>
               {messages.length === 0 ? <Text style={{ color: c.muted, textAlign: 'center', marginTop: 30 }}>This conversation is empty. Send a message to begin.</Text> : messages.map(message => (
-                <View key={message.id} style={{ alignSelf: message.mine ? 'flex-end' : 'flex-start', maxWidth: '84%', backgroundColor: message.mine ? '#F05A28' : c.surfaceAlt, padding: 12, borderRadius: 13 }}>
+                <View key={message.id} style={{ alignSelf: message.mine ? 'flex-end' : 'flex-start', maxWidth: '84%', backgroundColor: message.mine ? c.primaryAction : c.chatBubble, padding: 12, borderRadius: 13 }}>
                   <Text style={{ color: message.mine ? '#FFFFFF' : c.text, fontSize: 14, lineHeight: 20 }}>{message.text}</Text>
                   <Text style={{ color: message.mine ? '#FFFFFFBB' : c.muted, fontSize: 9, marginTop: 5, textAlign: 'right' }}>{message.time}</Text>
                 </View>
@@ -1181,7 +1343,7 @@ export default function HomeScreen() {
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, borderTopWidth: 1, borderColor: c.border, paddingTop: 12 }}>
               <TextInput value={chatDraft} onChangeText={setChatDraft} placeholder="Write a message..." placeholderTextColor={c.muted} multiline style={{ flex: 1, minHeight: 44, maxHeight: 100, color: c.text, backgroundColor: c.surfaceAlt, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10 }} />
-              <Pressable onPress={sendChatMessage} disabled={!chatDraft.trim()} style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F05A28', opacity: chatDraft.trim() ? 1 : 0.45 }}>
+              <Pressable onPress={sendChatMessage} disabled={!chatDraft.trim()} style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primaryAction, opacity: chatDraft.trim() ? 1 : 0.45 }}>
                 <Send size={18} color="#FFFFFF" />
               </Pressable>
             </View>
@@ -1194,10 +1356,10 @@ export default function HomeScreen() {
         <View style={{ paddingTop: 22 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <View>
-              <Text style={[s.eyebrow, { color: '#F05A28' }]}>YOUR INBOX</Text>
+              <Text style={[s.eyebrow, { color: c.primary }]}>YOUR INBOX</Text>
               <Text style={{ color: c.text, fontSize: 25, fontWeight: '800', marginTop: 5 }}>Chats</Text>
             </View>
-            <Pressable onPress={() => setSelectedChat('ada')} style={{ backgroundColor: '#F05A28', width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable onPress={() => setSelectedChat('ada')} style={{ backgroundColor: c.primaryAction, width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}>
               <Plus size={20} color="#FFFFFF" />
             </Pressable>
           </View>
@@ -1208,7 +1370,7 @@ export default function HomeScreen() {
           {visibleChats.map(item => (
             <Pressable key={item.id} onPress={() => setSelectedChat(item.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 17, borderBottomWidth: 1, borderColor: c.border }}>
               <View style={{ width: 47, height: 47, borderRadius: 24, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
-                {item.id === 'devs' ? <Users size={20} color="#F05A28" /> : <UserRound size={21} color="#F05A28" />}
+                {item.id === 'devs' ? <Users size={20} color={c.primary} /> : <UserRound size={21} color={c.primary} />}
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: c.text, fontWeight: '800', fontSize: 14 }}>{item.name}</Text>
@@ -1219,21 +1381,21 @@ export default function HomeScreen() {
               <ChevronRight size={16} color={c.muted} />
             </Pressable>
           ))}
-          <Text style={{ color: c.muted, fontSize: 10, marginTop: 20, lineHeight: 16 }}>Sample conversations are for interface testing. Messages are local only and are not delivered to other students.</Text>
+          <Text style={{ color: c.muted, fontSize: 10, marginTop: 20, lineHeight: 16 }}>Sample conversations are for interface testing. Messages are local only and are not delivered.</Text>
         </View>
       );
     }
 
     if (activeTab === 'Profile') {
-      const unavailable = 'Unavailable until verified';
+      const viewingOwnProfile = !viewProfile || viewProfile.id === session?.user.id;
 
       return (
         <View style={{ paddingTop: 22, paddingBottom: 24 }}>
-          {profileStatus === 'loading' ? (
+          {viewingOwnProfile && profileStatus === 'loading' ? (
             <View accessibilityRole="progressbar" style={{ paddingVertical: 45, alignItems: 'center' }}>
               <Text style={{ color: c.muted }}>Loading your profile…</Text>
             </View>
-          ) : profileStatus === 'offline' ? (
+          ) : viewingOwnProfile && profileStatus === 'offline' ? (
             <View style={{ paddingVertical: 35, alignItems: 'center' }}>
               <Text style={{ color: c.text, fontSize: 17, fontWeight: '800' }}>Profile unavailable</Text>
               <Text style={{ color: c.muted, marginTop: 8, textAlign: 'center' }}>
@@ -1242,7 +1404,7 @@ export default function HomeScreen() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setProfileReloadKey(current => current + 1)}
-                style={{ marginTop: 16, padding: 12, backgroundColor: '#F05A28', borderRadius: 9 }}
+                style={{ marginTop: 16, padding: 12, backgroundColor: c.primaryAction, borderRadius: 9 }}
               >
                 <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Retry</Text>
               </Pressable>
@@ -1256,6 +1418,20 @@ export default function HomeScreen() {
               <Text style={{ color: c.muted, textAlign: 'center', marginTop: 7 }}>
                 Your profile details will appear here after you sign in.
               </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/(auth)/sign-in')}
+                style={{ marginTop: 18, minHeight: 46, paddingHorizontal: 22, borderRadius: 9, backgroundColor: c.primaryAction, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Sign in</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/(auth)/sign-up')}
+                style={{ marginTop: 10, minHeight: 44, paddingHorizontal: 22, borderRadius: 9, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text style={{ color: c.text, fontWeight: '700' }}>Create an account</Text>
+              </Pressable>
             </View>
           ) : (
             <>
@@ -1265,78 +1441,77 @@ export default function HomeScreen() {
                   backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center',
                   overflow: 'hidden',
                 }}>
-                  {profile?.avatar_url ? (
-                    <Image source={{ uri: profile.avatar_url }} style={{ width: 84, height: 84 }} />
+                  {displayedProfile?.avatar_url ? (
+                    <Image source={{ uri: displayedProfile.avatar_url }} style={{ width: 84, height: 84 }} />
                   ) : (
-                    <UserRound size={35} color="#F05A28" />
+                    <UserRound size={35} color={c.primary} />
                   )}
                 </View>
 
                 <Text style={{ color: c.text, fontSize: 21, fontWeight: '800', marginTop: 13 }}>
-                  {profile?.display_name ?? 'Complete your profile'}
+                  {displayedProfile?.display_name ?? 'Complete your profile'}
                 </Text>
-                {!!profile?.username && (
+                {!!displayedProfile?.username && (
                   <Text style={{ color: c.muted, fontSize: 12, marginTop: 5 }}>
-                    @{profile.username}
+                    @{displayedProfile.username}
                   </Text>
                 )}
-                {!!profile?.department && (
-                  <Text style={{ color: c.muted, fontSize: 12, marginTop: 4 }}>
-                    {profile.department}
-                  </Text>
+                {viewingOwnProfile ? (
+                  <>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={openProfileEditor}
+                      style={{
+                        marginTop: 17, minHeight: 44, paddingHorizontal: 20,
+                        justifyContent: 'center', borderRadius: 9,
+                        borderWidth: 1, borderColor: c.border,
+                      }}
+                    >
+                      <Text style={{ color: c.text, fontWeight: '700', fontSize: 13 }}>Edit profile</Text>
+                    </Pressable>
+                  </>
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: followBusy || profileStatsLoading }}
+                    disabled={followBusy || profileStatsLoading || !!profileStatsError}
+                    onPress={toggleFollow}
+                    style={{
+                      marginTop: 17, minHeight: 44, paddingHorizontal: 24,
+                      justifyContent: 'center', borderRadius: 9,
+                      backgroundColor: profileStats?.isFollowing ? c.surfaceAlt : c.primaryAction,
+                      borderWidth: profileStats?.isFollowing ? 1 : 0,
+                      borderColor: c.border,
+                    }}
+                  >
+                    <Text style={{ color: profileStats?.isFollowing ? c.text : '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
+                      {followBusy ? 'Updating…' : profileStats?.isFollowing ? 'Following' : 'Follow'}
+                    </Text>
+                  </Pressable>
                 )}
-
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
-                  <ShieldCheck size={15} color="#F05A28" />
-                  <Text style={{ color: c.muted, fontSize: 11 }}>
-                    {isStudentVerified ? 'Verified FUTIA student' : 'Not yet student-verified'}
-                  </Text>
-                </View>
-
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={openProfileEditor}
-                  style={{
-                    marginTop: 17, minHeight: 44, paddingHorizontal: 20,
-                    justifyContent: 'center', borderRadius: 9,
-                    borderWidth: 1, borderColor: c.border,
-                  }}
-                >
-                  <Text style={{ color: c.text, fontWeight: '700', fontSize: 13 }}>
-                    Edit profile
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={showVerificationUnavailable}
-                  style={{
-                    marginTop: 10, minHeight: 44, paddingHorizontal: 20,
-                    justifyContent: 'center', borderRadius: 9,
-                    backgroundColor: '#F05A28',
-                  }}
-                >
-                  <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
-                    Verify FUTIA student status
-                  </Text>
-                </Pressable>
               </View>
+
+              {profileStatsError ? (
+                <View style={{ paddingVertical: 10, alignItems: 'center' }}>
+                  <Text accessibilityRole="alert" style={{ color: c.muted, textAlign: 'center' }}>{profileStatsError}</Text>
+                  <Pressable onPress={() => setProfileStatsReloadKey(value => value + 1)} style={{ padding: 10 }}>
+                    <Text style={{ color: c.primary, fontWeight: '700' }}>Retry</Text>
+                  </Pressable>
+                </View>
+              ) : null}
 
               <View style={{
                 flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1,
                 borderColor: c.border, paddingVertical: 17,
               }}>
                 {[
-                  ['Posts', serverPostCount === null ? '—' : String(serverPostCount)],
-                  ['Communities', '—'],
-                  ['Connections', '—'],
+                  ['Posts', profileStats?.posts],
+                  ['Followers', profileStats?.followers],
+                  ['Following', profileStats?.following],
                 ].map(([label, value]) => (
                   <View key={label} style={{ flex: 1, alignItems: 'center' }}>
-                    <Text
-                      accessibilityLabel={value === '—' ? unavailable : undefined}
-                      style={{ color: c.text, fontSize: 18, fontWeight: '800' }}
-                    >
-                      {value}
+                    <Text style={{ color: c.text, fontSize: 18, fontWeight: '800' }}>
+                      {profileStatsLoading ? '…' : value ?? '—'}
                     </Text>
                     <Text style={{ color: c.muted, fontSize: 11, marginTop: 4 }}>{label}</Text>
                   </View>
@@ -1353,11 +1528,11 @@ export default function HomeScreen() {
                     style={{
                       flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center',
                       borderBottomWidth: profileTab === item ? 2 : 0,
-                      borderColor: '#F05A28',
+                      borderColor: c.primary,
                     }}
                   >
                     <Text style={{
-                      color: profileTab === item ? '#F05A28' : c.muted,
+                      color: profileTab === item ? c.primary : c.muted,
                       fontWeight: '700', fontSize: 12,
                     }}>{item}</Text>
                   </Pressable>
@@ -1367,21 +1542,21 @@ export default function HomeScreen() {
               {profileTab === 'Posts' ? (
                 <View style={{ paddingVertical: 22 }}>
                   <Text style={{ color: c.muted, textAlign: 'center', lineHeight: 20 }}>
-                    {serverPostCount === 0
-                      ? 'You have not published any posts yet.'
-                      : 'Your server posts will appear here. The current home feed is a local preview.'}
+                    {profileStats?.posts === 0
+                      ? 'No posts yet.'
+                      : `${profileStats?.posts ?? '—'} posts on LOOP.`}
                   </Text>
-                  <Pressable
+                  {viewingOwnProfile && <Pressable
                     accessibilityRole="button"
                     onPress={() => setActiveTab('Create')}
                     style={{
                       alignSelf: 'center', marginTop: 15, minHeight: 44,
                       justifyContent: 'center', paddingHorizontal: 18,
-                      borderRadius: 9, backgroundColor: '#F05A28',
+                      borderRadius: 9, backgroundColor: c.primaryAction,
                     }}
                   >
                     <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Create a post</Text>
-                  </Pressable>
+                  </Pressable>}
                 </View>
               ) : (
                 <Text style={{ color: c.muted, paddingVertical: 22, textAlign: 'center' }}>
@@ -1393,7 +1568,7 @@ export default function HomeScreen() {
             </>
           )}
 
-          <Pressable
+          {viewingOwnProfile && <Pressable
             accessibilityRole="button"
             onPress={() => setShowSettings(true)}
             style={{
@@ -1407,14 +1582,14 @@ export default function HomeScreen() {
               <Text style={{ color: c.text, fontWeight: '700' }}>Settings and preferences</Text>
             </View>
             <ChevronRight size={17} color={c.muted} />
-          </Pressable>
+          </Pressable>}
 
-          <Modal
-            visible={editProfileOpen}
-            transparent
-            animationType="slide"
-            onRequestClose={() => setEditProfileOpen(false)}
-          >
+          {viewingOwnProfile && <Modal
+              visible={editProfileOpen}
+              transparent
+              animationType="slide"
+              onRequestClose={() => setEditProfileOpen(false)}
+            >
             <KeyboardAvoidingView
               behavior={Platform.OS === 'ios' ? 'padding' : undefined}
               style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' }}
@@ -1454,6 +1629,9 @@ export default function HomeScreen() {
                     backgroundColor: c.surfaceAlt, borderRadius: 9, marginBottom: 15,
                   }}
                 />
+                <Text style={{ color: c.muted, fontSize: 11, marginTop: 8, lineHeight: 17 }}>
+                  Text posts are supported. Image, voice and poll attachments are drafts only and cannot be published yet.
+                </Text>
 
                 <Text style={{ color: c.muted, fontSize: 12, marginBottom: 7 }}>Username</Text>
                 <TextInput
@@ -1480,7 +1658,7 @@ export default function HomeScreen() {
                   onPress={saveProfile}
                   style={{
                     minHeight: 48, alignItems: 'center', justifyContent: 'center',
-                    backgroundColor: '#F05A28', borderRadius: 9, marginTop: 20,
+                    backgroundColor: c.primaryAction, borderRadius: 9, marginTop: 20,
                     opacity: profileSaving ? 0.6 : 1,
                   }}
                 >
@@ -1490,7 +1668,7 @@ export default function HomeScreen() {
                 </Pressable>
               </View>
             </KeyboardAvoidingView>
-          </Modal>
+          </Modal>}
 
           <Modal visible={showSettings} transparent animationType="slide" onRequestClose={() => setShowSettings(false)}>
             <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}>
@@ -1507,16 +1685,31 @@ export default function HomeScreen() {
                     <X size={20} color={c.text} />
                   </Pressable>
                 </View>
-                <Pressable
-                  onPress={() => setMode(mode === 'light' ? 'dark' : 'light')}
-                  style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderColor: c.border }}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    {mode === 'light' ? <Moon size={18} color={c.text} /> : <Sun size={18} color={c.text} />}
-                    <Text style={{ color: c.text, fontWeight: '600' }}>Appearance</Text>
+                <View style={{ paddingVertical: 14, borderBottomWidth: 1, borderColor: c.border }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 12 }}>
+                    {mode === 'light' ? <Sun size={18} color={c.primary} /> : <Moon size={18} color={c.primary} />}
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: c.text, fontWeight: '700' }}>Appearance</Text>
+                      <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>Choose how LOOP looks on this device</Text>
+                    </View>
                   </View>
-                  <Text style={{ color: c.muted, fontSize: 12 }}>{mode === 'light' ? 'Light' : 'Dark'}</Text>
-                </Pressable>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    {(['light', 'dark', 'system'] as const).map(option => {
+                      const selected = appearanceMode === option;
+                      return (
+                        <Pressable
+                          key={option}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected }}
+                          onPress={() => { void chooseAppearance(option); }}
+                          style={{ flex: 1, minHeight: 40, borderRadius: 10, borderWidth: 1, borderColor: selected ? c.primary : c.border, backgroundColor: selected ? c.primaryTint : c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}
+                        >
+                          <Text style={{ color: selected ? c.primary : c.muted, fontSize: 12, fontWeight: selected ? '800' : '600', textTransform: 'capitalize' }}>{option}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
                 <Pressable
                   onPress={() => setDataSaver(value => !value)}
                   style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
@@ -1525,13 +1718,235 @@ export default function HomeScreen() {
                     <Text style={{ color: c.text, fontWeight: '600' }}>Data saver / Lite mode</Text>
                     <Text style={{ color: c.muted, fontSize: 11, marginTop: 4 }}>Reduce media use when supported</Text>
                   </View>
-                  <Text style={{ color: dataSaver ? '#F05A28' : c.muted, fontWeight: '700', fontSize: 12 }}>
+                  <Text style={{ color: dataSaver ? c.primary : c.muted, fontWeight: '700', fontSize: 12 }}>
                     {dataSaver ? 'ON' : 'OFF'}
                   </Text>
                 </Pressable>
                 <Text style={{ color: c.muted, fontSize: 10, lineHeight: 16, marginTop: 8 }}>
-                  Account verification, privacy and notification settings require backend integration.
+                  Optional privacy preferences are saved to your account. Analytics, personalised recommendations and marketing delivery are not active in this preview.
                 </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push('/privacy-policy')}
+                  style={{ minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: c.border, marginTop: 8 }}
+                >
+                  <Text style={{ color: c.text, fontWeight: '600' }}>Privacy Policy (draft)</Text>
+                  <ChevronRight size={17} color={c.muted} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push('/terms-of-service')}
+                  style={{ minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: c.border }}
+                >
+                  <Text style={{ color: c.text, fontWeight: '600' }}>Terms of Service (draft)</Text>
+                  <ChevronRight size={17} color={c.muted} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => { void openPrivacyPreferences(); }}
+                  style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: c.border, marginTop: 8 }}
+                >
+                  <View>
+                    <Text style={{ color: c.text, fontWeight: '700' }}>Privacy & consent preferences</Text>
+                    <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>Manage optional data use</Text>
+                  </View>
+                  <ChevronRight size={17} color={c.muted} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setDeleteAccountConfirmation('');
+                    setDeleteAccountError('');
+                    setDeleteAccountOpen(true);
+                  }}
+                  style={{ minHeight: 50, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderColor: c.border, marginTop: 12 }}
+                >
+                  <Text style={{ color: '#B42318', fontWeight: '700' }}>Delete account</Text>
+                </Pressable>
+                {signOutError ? (
+                  <Text accessibilityRole="alert" style={{ color: '#B42318', fontSize: 12, lineHeight: 18, marginTop: 12 }}>
+                    Could not sign out: {signOutError}
+                  </Text>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={confirmSignOut}
+                  disabled={signingOut}
+                  style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, borderTopWidth: 1, borderColor: c.border, marginTop: 14, opacity: signingOut ? 0.65 : 1 }}
+                >
+                  {signingOut ? (
+                    <ActivityIndicator color="#B42318" />
+                  ) : (
+                    <LogOut size={18} color="#B42318" />
+                  )}
+                  <Text style={{ color: '#B42318', fontWeight: '700' }}>
+                    {signingOut ? 'Signing out…' : 'Sign out'}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          </Modal>
+
+          <Modal
+            visible={privacyPreferencesOpen}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setPrivacyPreferencesOpen(false)}
+          >
+            <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}>
+              <View style={{ backgroundColor: c.surface, maxHeight: '88%', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 22 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                  <Text style={{ color: c.text, fontSize: 19, fontWeight: '800' }}>Privacy preferences</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Close privacy preferences"
+                    onPress={() => setPrivacyPreferencesOpen(false)}
+                    style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <X size={20} color={c.text} />
+                  </Pressable>
+                </View>
+                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 16 }}>
+                  <Text style={{ color: c.muted, fontSize: 12, lineHeight: 19, marginBottom: 12 }}>
+                    Optional choices are off by default. You can change them at any time. Essential account, security and service processing is not controlled by these switches.
+                  </Text>
+                  {privacyPreferencesLoading ? (
+                    <View accessibilityRole="progressbar" style={{ paddingVertical: 28, alignItems: 'center' }}>
+                      <ActivityIndicator color={c.primary} />
+                      <Text style={{ color: c.muted, fontSize: 12, marginTop: 10 }}>Loading your preferences…</Text>
+                    </View>
+                  ) : (
+                    <>
+                      {([
+                        ['analytics_enabled', 'Product analytics', 'Allow optional usage analytics to help improve LOOP. Analytics collection is not active in this preview.'],
+                        ['personalization_enabled', 'Personalised recommendations', 'Allow your activity to be used to personalise feed recommendations when this feature is introduced.'],
+                        ['marketing_enabled', 'Product updates and offers', 'Allow LOOP to send optional product announcements and promotional messages.'],
+                      ] as const).map(([key, label, description]) => (
+                        <Pressable
+                          key={key}
+                          accessibilityRole="switch"
+                          accessibilityLabel={label}
+                          accessibilityState={{ checked: privacyPreferences[key] }}
+                          onPress={() => {
+                            setPrivacyPreferences(current => ({ ...current, [key]: !current[key] }));
+                            setPrivacyPreferencesSaved(false);
+                            setPrivacyPreferencesError('');
+                          }}
+                          style={{ minHeight: 76, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, borderBottomWidth: 1, borderColor: c.border, paddingVertical: 12 }}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ color: c.text, fontSize: 13, fontWeight: '700' }}>{label}</Text>
+                            <Text style={{ color: c.muted, fontSize: 11, lineHeight: 16, marginTop: 4 }}>{description}</Text>
+                          </View>
+                          <View style={{ width: 46, height: 27, borderRadius: 14, padding: 3, backgroundColor: privacyPreferences[key] ? c.primary : c.border, justifyContent: 'center' }}>
+                            <View style={{ width: 21, height: 21, borderRadius: 11, backgroundColor: '#FFFFFF', alignSelf: privacyPreferences[key] ? 'flex-end' : 'flex-start' }} />
+                          </View>
+                        </Pressable>
+                      ))}
+                    </>
+                  )}
+                  {!!privacyPreferencesError && (
+                    <Text accessibilityRole="alert" style={{ color: '#B42318', fontSize: 12, lineHeight: 18, marginTop: 12 }}>
+                      {privacyPreferencesError}
+                    </Text>
+                  )}
+                  {privacyPreferencesSaved && (
+                    <Text accessibilityRole="alert" style={{ color: c.success, fontSize: 12, fontWeight: '700', marginTop: 12 }}>
+                      Your preferences have been saved.
+                    </Text>
+                  )}
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={privacyPreferencesLoading || privacyPreferencesSaving}
+                    onPress={savePrivacyPreferences}
+                    style={{ minHeight: 50, backgroundColor: c.primaryAction, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 18, opacity: privacyPreferencesLoading || privacyPreferencesSaving ? 0.6 : 1 }}
+                  >
+                    {privacyPreferencesSaving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Save preferences</Text>}
+                  </Pressable>
+                </ScrollView>
+              </View>
+            </View>
+          </Modal>
+
+          <Modal
+            visible={deleteAccountOpen}
+            transparent
+            animationType="fade"
+            onRequestClose={() => {
+              if (!deletingAccount) {
+                setDeleteAccountOpen(false);
+                setDeleteAccountConfirmation('');
+                setDeleteAccountPassword('');
+                setDeleteAccountError('');
+              }
+            }}
+          >
+            <View style={{ flex: 1, justifyContent: 'center', backgroundColor: '#0009', padding: 20 }}>
+              <View style={{ backgroundColor: c.surface, borderRadius: 18, padding: 22 }}>
+                <Text style={{ color: c.text, fontSize: 19, fontWeight: '800' }}>Delete your account?</Text>
+                <Text style={{ color: c.muted, fontSize: 13, lineHeight: 20, marginTop: 10 }}>
+                  This permanently deletes your LOOP account and its current account-linked records, including your profile, posts, comments, likes, follows, age declaration, privacy preferences and consent history. For security, you must confirm your current password as well as type DELETE. This cannot be undone.
+                </Text>
+                <Text style={{ color: c.text, fontSize: 12, fontWeight: '700', marginTop: 18, marginBottom: 7 }}>
+                  Current password
+                </Text>
+                <TextInput
+                  value={deleteAccountPassword}
+                  onChangeText={setDeleteAccountPassword}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  editable={!deletingAccount}
+                  placeholder="Current password"
+                  placeholderTextColor={c.muted}
+                  accessibilityLabel="Current password for account deletion"
+                  style={{ minHeight: 48, borderWidth: 1, borderColor: c.border, borderRadius: 9, paddingHorizontal: 13, color: c.text, marginBottom: 14 }}
+                />
+                <Text style={{ color: c.text, fontSize: 12, fontWeight: '700', marginTop: 4, marginBottom: 7 }}>
+                  Type DELETE to confirm
+                </Text>
+                <TextInput
+                  value={deleteAccountConfirmation}
+                  onChangeText={value => {
+                    setDeleteAccountConfirmation(value);
+                    setDeleteAccountError('');
+                  }}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  editable={!deletingAccount}
+                  placeholder="DELETE"
+                  placeholderTextColor={c.muted}
+                  accessibilityLabel="Type DELETE to confirm account deletion"
+                  style={{ minHeight: 48, borderWidth: 1, borderColor: c.border, borderRadius: 9, paddingHorizontal: 13, color: c.text }}
+                />
+                {!!deleteAccountError && (
+                  <Text accessibilityRole="alert" style={{ color: '#B42318', fontSize: 12, lineHeight: 18, marginTop: 10 }}>
+                    {deleteAccountError}
+                  </Text>
+                )}
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={deletingAccount}
+                    onPress={() => {
+                      setDeleteAccountOpen(false);
+                      setDeleteAccountConfirmation('');
+                      setDeleteAccountPassword('');
+                      setDeleteAccountError('');
+                    }}
+                    style={{ flex: 1, minHeight: 48, borderWidth: 1, borderColor: c.border, borderRadius: 9, alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <Text style={{ color: c.text, fontWeight: '700' }}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={deletingAccount || deleteAccountConfirmation.trim() !== 'DELETE' || !deleteAccountPassword}
+                    onPress={deleteAccount}
+                    style={{ flex: 1, minHeight: 48, backgroundColor: '#B42318', borderRadius: 9, alignItems: 'center', justifyContent: 'center', opacity: deletingAccount || deleteAccountConfirmation.trim() !== 'DELETE' || !deleteAccountPassword ? 0.55 : 1 }}
+                  >
+                    {deletingAccount ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Delete account</Text>}
+                  </Pressable>
+                </View>
               </View>
             </View>
           </Modal>
@@ -1547,10 +1962,7 @@ export default function HomeScreen() {
       );
 
       const audienceOptions = [
-        'Campus',
-        ...communityItems
-          .filter(item => joinedCommunities[item.id])
-          .map(item => item.name),
+        'Everyone',
       ];
 
       const seconds = Math.floor(recorderState.durationMillis / 1000);
@@ -1560,7 +1972,7 @@ export default function HomeScreen() {
         <View style={{
           flex: 1,
           minHeight: 620,
-          backgroundColor: '#0B1120',
+          backgroundColor: c.bg,
           marginHorizontal: -16,
           marginTop: -8,
           paddingTop: Math.max(insets.top, 12),
@@ -1573,24 +1985,24 @@ export default function HomeScreen() {
             justifyContent: 'space-between',
           }}>
             <Pressable onPress={closeComposer} hitSlop={12} style={{ width: 65 }}>
-              <X size={23} color="#F8FAFC" />
+              <X size={23} color={c.text} />
             </Pressable>
-            <Text style={{ color: '#F8FAFC', fontSize: 16, fontWeight: '700' }}>
+            <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>
               New Post
             </Text>
             <Pressable
               onPress={publishPost}
-              disabled={!canPost}
+              disabled={!canPost || postBusy}
               style={{
-                backgroundColor: canPost ? '#F05A28' : '#263247',
+                backgroundColor: canPost && !postBusy ? c.primaryAction : '#263247',
                 paddingHorizontal: 17,
                 paddingVertical: 9,
                 borderRadius: 22,
-                opacity: canPost ? 1 : 0.65,
+                opacity: canPost && !postBusy ? 1 : 0.65,
               }}
             >
-              <Text style={{ color: canPost ? '#FFFFFF' : '#94A3B8', fontWeight: '700', fontSize: 13 }}>
-                Post
+              <Text style={{ color: canPost && !postBusy ? '#FFFFFF' : '#94A3B8', fontWeight: '700', fontSize: 13 }}>
+                {postBusy ? 'Posting…' : 'Post'}
               </Text>
             </Pressable>
           </View>
@@ -1603,23 +2015,23 @@ export default function HomeScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 18, marginBottom: 20 }}>
               <View style={{
                 width: 40, height: 40, borderRadius: 20,
-                backgroundColor: '#F05A28',
+                backgroundColor: c.primaryAction,
                 alignItems: 'center', justifyContent: 'center',
               }}>
                 <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>Y</Text>
               </View>
               <View style={{ marginLeft: 11, flex: 1 }}>
-                <Text style={{ color: '#F8FAFC', fontSize: 14, fontWeight: '700' }}>You</Text>
+                <Text style={{ color: c.text, fontSize: 14, fontWeight: '700' }}>You</Text>
                 <Pressable
                   onPress={() => setAudienceOpen(value => !value)}
                   style={{
                     flexDirection: 'row', alignItems: 'center',
                     alignSelf: 'flex-start', marginTop: 4,
-                    backgroundColor: '#1B2638', borderRadius: 15,
+                    backgroundColor: c.surfaceAlt, borderRadius: 15,
                     paddingHorizontal: 9, paddingVertical: 5,
                   }}
                 >
-                  <Text style={{ color: '#CBD5E1', fontSize: 11 }}>
+                  <Text style={{ color: c.muted, fontSize: 11 }}>
                     Posting to: {audience}  ▾
                   </Text>
                 </Pressable>
@@ -1628,9 +2040,9 @@ export default function HomeScreen() {
 
             {audienceOpen && (
               <View style={{
-                backgroundColor: '#172235', borderRadius: 12,
+                backgroundColor: c.surfaceAlt, borderRadius: 12,
                 padding: 7, marginBottom: 14,
-                borderWidth: 1, borderColor: '#334155',
+                borderWidth: 1, borderColor: c.border,
               }}>
                 {audienceOptions.map(option => (
                   <Pressable
@@ -1642,34 +2054,32 @@ export default function HomeScreen() {
                     style={{
                       paddingVertical: 11, paddingHorizontal: 10,
                       borderRadius: 8,
-                      backgroundColor: audience === option ? '#29364A' : 'transparent',
+                      backgroundColor: audience === option ? c.primaryTint : 'transparent',
                     }}
                   >
-                    <Text style={{ color: '#F8FAFC', fontSize: 13 }}>
-                      {option === 'Campus' ? 'General Campus' : option}
+                    <Text style={{ color: c.text, fontSize: 13 }}>
+                      {option}
                       {audience === option ? '  ✓' : ''}
                     </Text>
                   </Pressable>
                 ))}
-                {audienceOptions.length === 1 && (
-                  <Text style={{ color: '#94A3B8', fontSize: 11, padding: 9 }}>
-                    Join a community first to post directly to it.
-                  </Text>
-                )}
+                <Text style={{ color: '#94A3B8', fontSize: 11, padding: 9 }}>
+                  Community-specific posting will be enabled when community membership sync is connected.
+                </Text>
               </View>
             )}
 
             <TextInput
               value={draft}
               onChangeText={setDraft}
-              placeholder="What's happening at FUTIA?"
-              placeholderTextColor="#64748B"
+              placeholder="What's happening on LOOP?"
+              placeholderTextColor={c.muted}
               multiline
               autoFocus
-              maxLength={1000}
+              maxLength={3000}
               textAlignVertical="top"
               style={{
-                color: '#F8FAFC',
+                color: c.text,
                 fontSize: 19,
                 lineHeight: 28,
                 minHeight: 190,
@@ -1688,7 +2098,7 @@ export default function HomeScreen() {
                   onPress={() => setPhotoUri(null)}
                   style={{
                     position: 'absolute', right: 7, top: 7,
-                    backgroundColor: '#0B1120', borderRadius: 14, padding: 5,
+                    backgroundColor: c.surfaceAlt, borderRadius: 14, padding: 5,
                   }}
                 >
                   <X size={15} color="#FFFFFF" />
@@ -1699,21 +2109,21 @@ export default function HomeScreen() {
             {recorderState.isRecording && (
               <View style={{
                 marginTop: 15, padding: 14, borderRadius: 12,
-                backgroundColor: '#172235',
+                backgroundColor: c.surfaceAlt,
                 flexDirection: 'row', alignItems: 'center',
               }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flex: 1 }}>
                   {[10, 19, 14, 24, 12, 20, 15, 25, 11, 18].map((height, index) => (
                     <View key={index} style={{
-                      width: 3, height, borderRadius: 3, backgroundColor: '#F05A28',
+                      width: 3, height, borderRadius: 3, backgroundColor: c.primaryAction,
                     }} />
                   ))}
-                  <Text style={{ color: '#F8FAFC', fontSize: 12, marginLeft: 9 }}>
+                  <Text style={{ color: c.text, fontSize: 12, marginLeft: 9 }}>
                     {timer}
                   </Text>
                 </View>
                 <Pressable onPress={stopVoice} style={{
-                  backgroundColor: '#F05A28', borderRadius: 18,
+                  backgroundColor: c.primaryAction, borderRadius: 18,
                   paddingHorizontal: 13, paddingVertical: 8,
                 }}>
                   <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>Stop</Text>
@@ -1723,16 +2133,16 @@ export default function HomeScreen() {
 
             {voiceUri && !recorderState.isRecording && (
               <View style={{
-                marginTop: 12, backgroundColor: '#172235',
+                marginTop: 12, backgroundColor: c.surfaceAlt,
                 borderRadius: 11, padding: 12,
                 flexDirection: 'row', alignItems: 'center',
               }}>
-                <Mic size={18} color="#F05A28" />
-                <Text style={{ color: '#F8FAFC', marginLeft: 9, flex: 1, fontSize: 12 }}>
+                <Mic size={18} color={c.primary} />
+                <Text style={{ color: c.text, marginLeft: 9, flex: 1, fontSize: 12 }}>
                   Voice note attached
                 </Text>
                 <Pressable onPress={() => setVoiceUri(null)}>
-                  <X size={18} color="#94A3B8" />
+                  <X size={18} color={c.muted} />
                 </Pressable>
               </View>
             )}
@@ -1740,11 +2150,11 @@ export default function HomeScreen() {
             {pollOpen && (
               <View style={{
                 marginTop: 16, padding: 13, borderRadius: 12,
-                backgroundColor: '#172235',
-                borderWidth: 1, borderColor: '#334155',
+                backgroundColor: c.surfaceAlt,
+                borderWidth: 1, borderColor: c.border,
               }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>
-                  <Text style={{ color: '#F8FAFC', fontWeight: '700', fontSize: 13 }}>Create a poll</Text>
+                  <Text style={{ color: c.text, fontWeight: '700', fontSize: 13 }}>Create a poll</Text>
                   <Pressable onPress={() => setPollOpen(false)}>
                     <X size={18} color="#94A3B8" />
                   </Pressable>
@@ -1757,7 +2167,7 @@ export default function HomeScreen() {
                     placeholder={['Ask a question...', 'Option 1', 'Option 2'][index]}
                     placeholderTextColor="#64748B"
                     style={{
-                      color: '#F8FAFC', backgroundColor: '#0B1120',
+                      color: c.text, backgroundColor: c.surfaceAlt,
                       borderRadius: 8, paddingHorizontal: 11,
                       paddingVertical: 10, marginTop: 7, fontSize: 13,
                     }}
@@ -1777,7 +2187,7 @@ export default function HomeScreen() {
                   style={{
                     paddingHorizontal: 13, paddingVertical: 8,
                     borderRadius: 18,
-                    backgroundColor: postCategory === category ? '#48291F' : '#172235',
+                    backgroundColor: postCategory === category ? c.primaryTint : c.surfaceAlt,
                     borderWidth: 1,
                     borderColor: postCategory === category ? '#A94A2C' : '#263449',
                   }}
@@ -1799,26 +2209,26 @@ export default function HomeScreen() {
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 25 }}>
               <Pressable onPress={choosePhoto} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                <ImagePlus size={19} color="#F05A28" />
+                <ImagePlus size={19} color={c.primary} />
                 <Text style={{ color: '#CBD5E1', fontSize: 12 }}>Photo</Text>
               </Pressable>
               <Pressable
                 onPress={recorderState.isRecording ? stopVoice : startVoice}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}
               >
-                <Mic size={19} color="#F05A28" />
+                <Mic size={19} color={c.primary} />
                 <Text style={{ color: '#CBD5E1', fontSize: 12 }}>Voice</Text>
               </Pressable>
               <Pressable
                 onPress={() => setPollOpen(value => !value)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}
               >
-                <Users size={19} color="#F05A28" />
+                <Users size={19} color={c.primary} />
                 <Text style={{ color: '#CBD5E1', fontSize: 12 }}>Poll</Text>
               </Pressable>
               <View style={{ flex: 1 }} />
-              <Text style={{ color: draft.length >= 1000 ? '#F05A28' : '#64748B', fontSize: 11 }}>
-                {draft.length}/1000
+              <Text style={{ color: draft.length >= 3000 ? c.primary : c.muted, fontSize: 11 }}>
+                {draft.length}/3000
               </Text>
             </View>
           </ScrollView>
@@ -1884,7 +2294,7 @@ export default function HomeScreen() {
             accessibilityLabel="Notifications"
             onPress={() => Alert.alert(
               'Notifications',
-              'Notifications are not connected yet. This area will show campus updates when the service is available.'
+              'Notifications are not connected yet. This area will show updates from LOOP when the service is available.'
             )}
             style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
           >
@@ -1896,13 +2306,13 @@ export default function HomeScreen() {
               width: 7,
               height: 7,
               borderRadius: 4,
-              backgroundColor: '#F05A28',
+              backgroundColor: c.primaryAction,
             }} />
           </Pressable>
 
           <Pressable
             accessibilityLabel="Open profile"
-            onPress={() => setActiveTab('Profile')}
+            onPress={() => { setViewProfile(null); setActiveTab('Profile'); }}
             style={{
               width: 34,
               height: 34,
@@ -1924,7 +2334,7 @@ export default function HomeScreen() {
             autoFocus
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search campus conversations"
+            placeholder="Search LOOP conversations"
             placeholderTextColor={c.muted}
             style={[s.searchInput, { color: c.text }]}
             returnKeyType="search"
@@ -1951,7 +2361,7 @@ export default function HomeScreen() {
       {selectedPostId === null && activeTab !== 'Create' && <View style={[s.bottomNav, { backgroundColor: c.nav, borderColor: c.border, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 10) }]}>
         {['Home', 'Communities', 'Create', 'Chats', 'Profile'].map(tab => {
           const active = activeTab === tab;
-          const iconColor = active ? '#F05A28' : c.muted;
+          const iconColor = active ? c.primary : c.muted;
           return (
             <Pressable
               key={tab}
@@ -1961,7 +2371,7 @@ export default function HomeScreen() {
               {tab === 'Create' ? (
                 <View style={{
                   width: 43, height: 43, borderRadius: 15,
-                  backgroundColor: '#F05A28',
+                  backgroundColor: c.primaryAction,
                   alignItems: 'center', justifyContent: 'center',
                   marginTop: -15,
                 }}>
@@ -1977,7 +2387,7 @@ export default function HomeScreen() {
                 <UserRound size={21} color={iconColor} />
               )}
               <Text style={{
-                color: active ? '#F05A28' : c.muted,
+                color: active ? c.primary : c.muted,
                 fontSize: 10,
                 fontWeight: active ? '800' : '600',
               }}>{tab}</Text>
@@ -2013,7 +2423,7 @@ export default function HomeScreen() {
                       <Text style={s.shareCardLogo}>
                         loop<Text style={{ color: '#E05A2B' }}>.</Text>
                       </Text>
-                      <Text style={s.shareCardCampus}>FUTIA</Text>
+                      <Text style={s.shareCardAudience}>LOOP</Text>
                     </View>
 
                     <Text style={s.shareCardContent}>
@@ -2023,13 +2433,10 @@ export default function HomeScreen() {
                     <View style={s.shareCardDivider} />
 
                     <Text style={s.shareCardAuthor}>{sharePost.author}</Text>
-                    <Text style={s.shareCardDepartment}>
-                      {sharePost.department}
-                    </Text>
 
                     <View style={s.shareCardFooter}>
                       <Text style={s.shareCardTagline}>STAY IN THE LOOP.</Text>
-                      <Text style={s.shareCardBrand}>LOOP · FUTIA</Text>
+                      <Text style={s.shareCardBrand}>LOOP · GLOBAL COMMUNITY</Text>
                     </View>
                   </View>
                 </ViewShot>
@@ -2078,7 +2485,7 @@ const s = StyleSheet.create({
   shareCloseButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   shareCardCapture: { width: '100%' },
   shareCard: {
-    backgroundColor: '#F7F5F0', borderRadius: 15,
+    backgroundColor: '#EAF2FB', borderRadius: 15,
     padding: 23, minHeight: 275, justifyContent: 'space-between',
   },
   shareCardTop: {
@@ -2089,7 +2496,7 @@ const s = StyleSheet.create({
     color: '#1B2A4A', fontSize: 29, fontWeight: '900',
     letterSpacing: -1.5,
   },
-  shareCardCampus: {
+  shareCardAudience: {
     color: '#1B2A4A', fontSize: 10, fontWeight: '900',
     letterSpacing: 1.5, backgroundColor: '#ECE9E2',
     paddingHorizontal: 11, paddingVertical: 7, borderRadius: 20,
@@ -2104,9 +2511,6 @@ const s = StyleSheet.create({
   },
   shareCardAuthor: {
     color: '#1B2A4A', fontSize: 13, fontWeight: '900',
-  },
-  shareCardDepartment: {
-    color: '#64748B', fontSize: 11, marginTop: 4,
   },
   shareCardFooter: {
     borderTopWidth: 1, borderTopColor: '#E0E8E2',
@@ -2145,9 +2549,7 @@ const s = StyleSheet.create({
   searchBar: { marginHorizontal: 20, marginTop: 11, marginBottom: 3, minHeight: 45, borderWidth: 1, borderRadius: 12, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 },
   searchInput: { flex: 1, minHeight: 43, fontSize: 13 },
   searchClose: { width: 30, height: 36, alignItems: 'center', justifyContent: 'center' },
-  campusBadge: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 25 },
   onlineDot: { width: 7, height: 7, borderRadius: 5 },
-  campusText: { fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   themeButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   themeButtonText: { fontSize: 19 },
   scrollContent: { paddingHorizontal: 0, paddingBottom: 110 },
