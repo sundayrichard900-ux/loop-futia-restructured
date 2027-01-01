@@ -264,7 +264,7 @@ begin
   -- Missing provider usage metadata keeps the full reservation charged.
   if p_actual_tokens is not null then
     update private.loop_ai_quota_buckets
-    set token_count=pg_catalog.greatest(0,token_count-v_event.reserved_tokens+p_actual_tokens),
+    set token_count=greatest(0::bigint,token_count-v_event.reserved_tokens+p_actual_tokens),
         updated_at=pg_catalog.now()
     where (bucket_period='day' and bucket_key=v_day and task_key=p_provider)
        or (bucket_period='month' and bucket_key=v_month and task_key=p_provider);
