@@ -17,6 +17,10 @@ for insert to authenticated
 with check (
   user_id = (select auth.uid())
   and exists (select 1 from public.posts p where p.id = comments.post_id and (p.community_id is null or private.is_community_member(p.community_id)))
+  and (comments.parent_comment_id is null or exists (
+    select 1 from public.comments parent
+    where parent.id = comments.parent_comment_id and parent.post_id = comments.post_id
+  ))
 );
 
 create policy "Comment owners can update visible-post comments"
