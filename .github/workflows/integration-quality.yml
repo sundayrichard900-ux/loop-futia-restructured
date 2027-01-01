@@ -1,0 +1,47 @@
+name: LOOP integration quality
+
+on:
+  push:
+    branches:
+      - main
+      - feature/**
+      - perf/**
+      - security/**
+      - ci/**
+  pull_request:
+    branches:
+      - main
+      - feature/production-frontend-refactor
+
+permissions:
+  contents: read
+
+concurrency:
+  group: loop-quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check Expo package compatibility
+        run: npx expo install --check
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npm run lint
