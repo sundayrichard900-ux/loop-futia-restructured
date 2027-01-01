@@ -361,7 +361,7 @@ export default function HomeScreen() {
         if (active && cached) setChatMessages(current => ({ ...current, [selectedChat]: cached }));
         if (active) setChatError(cached ? 'Showing saved messages. Reconnect to sync.' : error instanceof Error ? error.message : 'Messages could not be loaded.');
       });
-    void markConversationRead(selectedChat, userId).then(() => loadConversations(userId).then(setChatItems)).catch(error => console.warn('Read receipt update failed:', error));
+    void markConversationRead(selectedChat).then(() => loadConversations(userId).then(setChatItems)).catch(error => console.warn('Read receipt update failed:', error));
     const unsubscribe = subscribeToConversation(selectedChat, message => {
       if (!active || message.senderId === userId) return;
       setChatMessages(current => {
@@ -369,7 +369,7 @@ export default function HomeScreen() {
         if (existing.some(item => item.id === message.id || item.clientMessageId === message.clientMessageId)) return current;
         return { ...current, [selectedChat]: [...existing, message] };
       });
-      void markConversationRead(selectedChat, userId).catch(() => undefined);
+      void markConversationRead(selectedChat).catch(() => undefined);
     }, ids => { if (active) setChatTypingIds(ids.filter(id => id !== userId)); });
     return () => {
       active = false; unsubscribe();

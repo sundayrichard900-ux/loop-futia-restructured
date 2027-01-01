@@ -179,20 +179,11 @@ export async function sendMessage(input: {
   };
 }
 
-export async function markConversationRead(conversationId: string, userId: string) {
-  const now = new Date().toISOString();
-  const [membership, unread] = await Promise.all([
-    supabase.from('conversation_members').update({ last_read_at: now }).eq('conversation_id', conversationId).eq('user_id', userId),
-    supabase.from('messages').select('id').eq('conversation_id', conversationId).neq('sender_id', userId).is('deleted_at', null),
-  ]);
-  if (membership.error) throw membership.error;
-  if (unread.error) throw unread.error;
-  const ids = (unread.data ?? []).map(row => row.id);
-  if (ids.length) {
-    const { error } = await supabase.from('message_receipts').update({ read_at: now, delivered_at: now })
-      .eq('user_id', userId).in('message_id', ids);
-    if (error) throw error;
-  }
+export async function markConversationRead(conversationId: string) {
+  const { error } = await supabase.rpc('mark_conversation_read', {
+    p_conversation_id: conversationId,
+  });
+  if (error) throw error;
 }
 
 export function subscribeToConversation(conversationId: string, onMessage: (message: ChatMessage) => void, onTyping?: (userIds: string[]) => void) {
