@@ -6,7 +6,6 @@ on:
       - feature/global-platform-privacy-trust-auth
       - feature/customizable-accent-themes
       - feature/production-frontend-refactor
-      - feature/community-discussions
   pull_request:
     branches:
       - main
