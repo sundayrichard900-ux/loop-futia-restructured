@@ -1,5 +1,6 @@
 import { dispatchPushForEvent } from './notifications';
 import { supabase } from './supabase';
+import { rankForYou, rankTrending } from './recommendations';
 
 const RELATED_PAGE_SIZE = 500;
 
@@ -252,27 +253,6 @@ export async function setRecommendationFeedback(
   if (error) throw error;
 }
 
-function diversifyRankedPosts(items: Array<{ post: SocialPost; score: number }>) {
-  const remaining = [...items];
-  const result: SocialPost[] = [];
-  const authorCounts = new Map<string, number>();
-  const tagCounts = new Map<string, number>();
-  while (remaining.length) {
-    const recentAuthors = new Set(result.slice(-2).map(post => post.userId));
-    let nextIndex = remaining.findIndex(({ post }) =>
-      !recentAuthors.has(post.userId) && (authorCounts.get(post.userId) ?? 0) < 3
-      && (tagCounts.get(post.tag) ?? 0) < Math.max(2, Math.ceil(items.length * 0.5))
-    );
-    if (nextIndex < 0) nextIndex = remaining.findIndex(({ post }) => !recentAuthors.has(post.userId));
-    if (nextIndex < 0) nextIndex = 0;
-    const [next] = remaining.splice(nextIndex, 1);
-    result.push(next.post);
-    authorCounts.set(next.post.userId, (authorCounts.get(next.post.userId) ?? 0) + 1);
-    tagCounts.set(next.post.tag, (tagCounts.get(next.post.tag) ?? 0) + 1);
-  }
-  return result;
-}
-
 export async function loadFeedPage(
   viewerId: string,
   followingOnly: boolean,
@@ -328,13 +308,7 @@ export async function loadFeedPage(
   let posts = await enrichPosts(visibleRows, viewerId);
 
   if (rankByTrending) {
-    const ranked = posts.map(post => {
-      const ageHours = Math.max(0, (Date.now() - new Date(post.createdAt).getTime()) / 3_600_000);
-      const engagement = Math.log1p(post.likes + post.commentCount * 2) * 5;
-      const freshness = 15 * Math.exp(-ageHours / 72);
-      return { post, score: engagement + freshness };
-    }).sort((a, b) => b.score - a.score || new Date(b.post.createdAt).getTime() - new Date(a.post.createdAt).getTime());
-    posts = diversifyRankedPosts(ranked);
+    posts = rankTrending(posts);
   } else if (rankByInterests) {
     const { data: privacyPreferences, error: privacyError } = await supabase
       .from('user_privacy_preferences')
@@ -344,7 +318,6 @@ export async function loadFeedPage(
     if (privacyError) throw privacyError;
 
     const personalized = !!privacyPreferences?.personalization_enabled;
-    const feedbackIds = [...feedbackByPost.keys()].filter(id => feedbackByPost.get(id) !== 'not_interested');
     const [interestResult, following, communityResult, likedResult, savedResult] = personalized
       ? await Promise.all([
           supabase.from('user_interests').select('interest').eq('user_id', viewerId),
@@ -366,9 +339,9 @@ export async function loadFeedPage(
     if (savedResult.error) throw savedResult.error;
 
     const historyIds = [...new Set([
-      ...feedbackIds,
-      ...(likedResult.data ?? []).map(row => row.post_id),
-      ...(savedResult.data ?? []).map(row => row.post_id),
+      ...feedbackByPost.keys(),
+      ...(likedResult.data ?? []).map(row => String(row.post_id)),
+      ...(savedResult.data ?? []).map(row => String(row.post_id)),
     ])].slice(0, 150);
     let historyPosts: Array<{ id: string; content: string; tag: string | null }> = [];
     if (historyIds.length) {
@@ -378,9 +351,9 @@ export async function loadFeedPage(
       historyPosts = (data ?? []) as Array<{ id: string; content: string; tag: string | null }>;
     }
     const termsFor = (post: { content: string; tag: string | null }) => [
-      ...(post.tag ? [post.tag.toLowerCase()] : []),
-      ...(post.content.match(/#[\p{L}\p{N}_]{2,30}/gu) ?? []).map((tag: string) => tag.toLowerCase()),
-    ].filter(term => term.length > 1);
+      ...(post.tag ? [post.tag] : []),
+      ...(post.content.match(/#[\p{L}\p{N}_]{2,30}/gu) ?? []),
+    ];
     const positiveTerms = historyPosts
       .filter(post => feedbackByPost.get(String(post.id)) === 'show_more')
       .flatMap(termsFor);
@@ -388,32 +361,21 @@ export async function loadFeedPage(
       .filter(post => feedbackByPost.get(String(post.id)) === 'show_less')
       .flatMap(termsFor);
     const historyTerms = historyPosts
-      .filter(post => feedbackByPost.get(String(post.id)) !== 'show_less' && feedbackByPost.get(String(post.id)) !== 'show_more')
+      .filter(post => !['show_less', 'show_more', 'not_interested'].includes(feedbackByPost.get(String(post.id)) ?? ''))
       .flatMap(termsFor);
+    const interests = (interestResult.data ?? []).map(row => row.interest);
+    const followedSet = new Set<string>(following);
+    const communitySet = new Set<string>((communityResult.data ?? []).map(row => row.community_id));
 
-    const interests = (interestResult.data ?? []).map(row => row.interest.toLowerCase());
-    const followedSet = new Set(following);
-    const communitySet = new Set((communityResult.data ?? []).map(row => row.community_id));
-    const ranked = posts.map(post => {
-      const content = post.content.toLowerCase();
-      const tag = post.tag.toLowerCase();
-      const matches = (terms: string[]) => terms.some(term => content.includes(term) || tag.includes(term));
-      const interestHits = interests.filter(interest => content.includes(interest) || tag.includes(interest)).length;
-      const interestScore = personalized ? Math.min(30, interestHits * 10) : 0;
-      const relationshipScore = personalized && followedSet.has(post.userId) ? 20 : 0;
-      const communityScore = personalized && post.communityId && communitySet.has(post.communityId) ? 10 : 0;
-      const engagementScore = Math.min(20, Math.log1p(post.likes + post.commentCount * 2) * 5);
-      const ageHours = Math.max(0, (Date.now() - new Date(post.createdAt).getTime()) / 3_600_000);
-      const freshnessScore = 15 * Math.exp(-ageHours / 96);
-      const historyScore = personalized && matches(historyTerms) ? 10 : 0;
-      const discoveryScore = personalized && !followedSet.has(post.userId) ? 5 : 0;
-      const feedback = feedbackByPost.get(String(post.id));
-      const feedbackAdjustment = (feedback === 'show_more' ? 12 : feedback === 'show_less' ? -25 : 0)
-        + (matches(positiveTerms) ? 12 : 0)
-        - (matches(negativeTerms) ? 18 : 0);
-      return { post, score: interestScore + relationshipScore + communityScore + engagementScore + freshnessScore + historyScore + discoveryScore + feedbackAdjustment };
-    }).sort((a, b) => b.score - a.score || new Date(b.post.createdAt).getTime() - new Date(a.post.createdAt).getTime());
-    posts = diversifyRankedPosts(ranked);
+    posts = rankForYou(posts, {
+      interests: personalized ? interests : [],
+      followedIds: personalized ? followedSet : new Set<string>(),
+      communityIds: personalized ? communitySet : new Set<string>(),
+      historyTerms: personalized ? historyTerms : [],
+      positiveTerms: personalized ? positiveTerms : [],
+      negativeTerms: personalized ? negativeTerms : [],
+      feedbackByPost,
+    });
   }
 
   const last = pageRows.at(-1);
