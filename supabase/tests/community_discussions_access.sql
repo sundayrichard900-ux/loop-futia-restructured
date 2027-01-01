@@ -76,7 +76,7 @@ begin
 end $$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
-do $
+do $$
 declare v_post_id uuid; v_count integer;
 begin
   v_post_id := public.create_community_post('20000000-0000-0000-0000-000000000002','Member-only private discussion','General');
