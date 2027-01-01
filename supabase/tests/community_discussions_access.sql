@@ -960,7 +960,7 @@ end $community_events_full$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
 do $community_events_member_permissions$
-declare v_denied boolean := false; v_open uuid;
+declare v_denied boolean := false; v_open uuid; v_count integer;
 begin
   select open_event into v_open from community_event_test_ids;
   begin
@@ -974,7 +974,7 @@ begin
   if not v_denied then raise exception 'Ordinary members must not create community events'; end if;
 
   begin
-    select count(*) into v_open from public.community_events;
+    select count(*) into v_count from public.community_events;
     raise exception 'Direct event table reads must be denied';
   exception when insufficient_privilege then
     null;
