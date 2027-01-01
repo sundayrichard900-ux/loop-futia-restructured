@@ -886,7 +886,8 @@ export default function HomeScreen() {
         feedCursor,
         FEED_PAGE_SIZE,
         activeFilter === 'Gist' ? 'Gist' : null,
-        activeFilter === 'For you'
+        activeFilter === 'For you',
+        activeFilter === 'Trending'
       );
       if (requestId !== feedRequestId.current) return;
       setPosts(current => {
@@ -926,7 +927,7 @@ export default function HomeScreen() {
       setFeedLoading(false);
     }).catch(() => undefined);
 
-    loadFeedPage(session.user.id, followingFeed, null, FEED_PAGE_SIZE, activeFilter === 'Gist' ? 'Gist' : null, activeFilter === 'For you')
+    loadFeedPage(session.user.id, followingFeed, null, FEED_PAGE_SIZE, activeFilter === 'Gist' ? 'Gist' : null, activeFilter === 'For you', activeFilter === 'Trending')
       .then(page => {
         if (requestId !== feedRequestId.current) return;
         setPosts(page.posts);
@@ -1494,7 +1495,7 @@ export default function HomeScreen() {
         borderColor: c.border,
         marginBottom: 2,
       }}>
-        {['For you', 'Latest', 'Gist', 'Following'].map(filter => (
+        {['For you', 'Latest', 'Trending', 'Gist', 'Following'].map(filter => (
           <Pressable
             key={filter}
             onPress={() => setActiveFilter(filter)}
