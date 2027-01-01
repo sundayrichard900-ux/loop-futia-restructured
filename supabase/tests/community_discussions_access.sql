@@ -45,6 +45,22 @@ begin
 
   v_denied := false;
   begin
+    insert into public.comments(post_id,user_id,content)
+    values('30000000-0000-0000-0000-000000000001',auth.uid(),'Open community outsider comment');
+  exception when insufficient_privilege then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Open community non-member comments must require membership'; end if;
+
+  v_denied := false;
+  begin
+    insert into public.post_likes(post_id,user_id)
+    values('30000000-0000-0000-0000-000000000001',auth.uid());
+  exception when insufficient_privilege then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Open community non-member likes must require membership'; end if;
+
+  v_denied := false;
+  begin
     insert into public.posts(user_id,content,community_id,audience)
     values(auth.uid(),'Direct insert attempt','20000000-0000-0000-0000-000000000002','everyone');
   exception when insufficient_privilege then v_denied := true;
@@ -99,6 +115,14 @@ begin
   if not exists(select 1 from public.posts where id=v_post_id) then
     raise exception 'Active member could not publish in open community';
   end if;
+  insert into public.comments(post_id,user_id,content)
+  values('30000000-0000-0000-0000-000000000001',auth.uid(),'Open community member comment');
+  insert into public.post_likes(post_id,user_id)
+  values('30000000-0000-0000-0000-000000000001',auth.uid());
+  select count(*) into v_count from public.comments where post_id='30000000-0000-0000-0000-000000000001';
+  if v_count <> 2 then raise exception 'Active member should be able to comment in open community'; end if;
+  select count(*) into v_count from public.post_likes where post_id='30000000-0000-0000-0000-000000000001';
+  if v_count <> 2 then raise exception 'Active member should be able to like in open community'; end if;
 end $$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
