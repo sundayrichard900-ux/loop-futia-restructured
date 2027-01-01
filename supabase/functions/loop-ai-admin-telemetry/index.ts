@@ -1,7 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { authorizeLoopModerator } from "../_shared/moderation/moderator-auth.ts";
 
-type Role = "admin" | "moderator";
 
 function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
