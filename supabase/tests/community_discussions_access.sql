@@ -547,6 +547,85 @@ begin
   if v_count <> 1 then raise exception 'Open pinned post should be visible but private pinned posts must remain hidden'; end if;
 end $pin_visibility$;
 
+-- Community moderators may remove/ban ordinary members but cannot alter privileged roles.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
+do $community_member_moderator_actions$
+declare v_denied boolean := false; v_status text;
+begin
+  begin
+    perform public.manage_community_member(
+      '10000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000007',
+      'ban'
+    );
+  exception when raise_exception then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Moderator must not ban another moderator'; end if;
+
+  v_denied := false;
+  begin
+    perform public.manage_community_member(
+      '10000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000001',
+      'remove'
+    );
+  exception when raise_exception then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Moderator must not remove community owner'; end if;
+
+  perform public.manage_community_member(
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000005',
+    'ban'
+  );
+  select status into v_status from public.community_members
+  where community_id='10000000-0000-0000-0000-000000000001'
+    and user_id='00000000-0000-0000-0000-000000000005';
+  if v_status <> 'banned' then raise exception 'Moderator should be able to ban an ordinary member'; end if;
+end $community_member_moderator_actions$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $community_member_owner_actions$
+declare v_denied boolean := false;
+begin
+  perform public.manage_community_member(
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000007',
+    'remove'
+  );
+  if exists(select 1 from public.community_members
+    where community_id='10000000-0000-0000-0000-000000000001'
+      and user_id='00000000-0000-0000-0000-000000000007') then
+    raise exception 'Owner should be able to remove a moderator';
+  end if;
+
+  v_denied := false;
+  begin
+    perform public.manage_community_member(
+      '10000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000001',
+      'remove'
+    );
+  exception when raise_exception then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Owner must not remove themselves through member management'; end if;
+end $community_member_owner_actions$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $community_member_nonmember$
+declare v_denied boolean := false;
+begin
+  begin
+    perform public.manage_community_member(
+      '10000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000004',
+      'remove'
+    );
+  exception when raise_exception then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Non-member must not manage community members'; end if;
+end $community_member_nonmember$;
+
 select set_config('request.jwt.claim.sub','',false);
 do $anonymous$
 declare v_denied boolean := false;
