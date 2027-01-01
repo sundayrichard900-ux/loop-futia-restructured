@@ -3,7 +3,7 @@ name: LOOP messaging and discovery database checks
 on:
   push:
     branches:
-      - integration/loop-messaging-discovery
+      - integration/loop-complete-product
     paths:
       - 'lib/messaging.ts'
       - 'lib/search.ts'
