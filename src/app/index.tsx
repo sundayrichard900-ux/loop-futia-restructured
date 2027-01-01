@@ -2590,7 +2590,7 @@ export default function HomeScreen() {
                         <Avatar name={post.author} imageUrl={post.profile?.avatar_url} size={34} />
                         <View style={{ flex: 1 }}><Text style={{ color: c.text, fontSize: 12, fontWeight: '800' }}>{post.author}</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 2 }}>{post.time} · {post.tag}</Text></View>
                         {viewingOwnProfile && post.userId === session?.user.id && !post.isRepost ? (
-                          <Pressable accessibilityRole="button" accessibilityLabel="Post options" onPress={() => showPostOptions(post)} hitSlop={8} style={{ width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }}>
+                          <Pressable accessibilityRole="button" accessibilityLabel="Post options" onPress={event => { event.stopPropagation(); showPostOptions(post); }} hitSlop={8} style={{ width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }}>
                             <MoreHorizontal size={19} color={c.muted} />
                           </Pressable>
                         ) : null}
