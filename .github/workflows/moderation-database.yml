@@ -1,0 +1,62 @@
+name: LOOP moderation database integration
+
+on:
+  push:
+    branches:
+      - feature/loop-moderation-review-queue
+
+concurrency:
+  group: moderation-database-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  moderation-database:
+    name: PostgreSQL 17 moderation integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Start isolated Supabase PostgreSQL
+        run: |
+          docker run -d --name loop-moderation-db \
+            -e POSTGRES_PASSWORD=postgres \
+            -p 5432:5432 \
+            supabase/postgres:17.12.0.013 \
+            postgres -c config_file=/etc/postgresql/postgresql.conf
+
+          for attempt in {1..40}; do
+            if docker exec loop-moderation-db pg_isready -U supabase_admin -d postgres; then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          docker logs loop-moderation-db
+          exit 1
+
+      - name: Create disposable test baseline
+        run: |
+          docker exec -i loop-moderation-db psql -U supabase_admin -d postgres \
+            -v ON_ERROR_STOP=1 -f - \
+            < supabase/tests/fixtures/loop_public_post_review_queue_baseline.sql
+
+      - name: Apply review-queue migration to disposable database
+        run: |
+          docker exec -i loop-moderation-db psql -U supabase_admin -d postgres \
+            -v ON_ERROR_STOP=1 -f - \
+            < supabase/migrations/20261231210000_add_loop_public_post_review_queue.sql
+
+      - name: Run pgTAP integration suite
+        run: |
+          docker exec -i loop-moderation-db psql -U supabase_admin -d postgres \
+            -v ON_ERROR_STOP=1 -f - \
+            < supabase/tests/loop_public_post_review_queue_test.sql
+
+      - name: Stop disposable database
+        if: always()
+        run: docker rm -f loop-moderation-db || true

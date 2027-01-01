@@ -210,6 +210,7 @@ export default function HomeScreen() {
   const lastTypingUpdate = useRef(0);
   const [profileTab, setProfileTab] = useState('Posts');
   const [showSettings, setShowSettings] = useState(false);
+  const [platformModeratorRole, setPlatformModeratorRole] = useState<'admin' | 'moderator' | null>(null);
   const [dataSaver, setDataSaver] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
@@ -234,6 +235,23 @@ export default function HomeScreen() {
   const routeParams = useLocalSearchParams<{ communityInvite?: string; conversationId?: string; postId?: string; profileId?: string }>();
   const [requestsCommunity, setRequestsCommunity] = useState<Community | null>(null);
   const [inviteBusyIds, setInviteBusyIds] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    let active = true;
+    setPlatformModeratorRole(null);
+    if (!session?.user.id) return () => { active = false; };
+    supabase.functions.invoke<{ authorized: boolean; role?: 'admin' | 'moderator' }>('loop-ai-moderator-check')
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error || !data?.authorized || (data.role !== 'admin' && data.role !== 'moderator')) {
+          setPlatformModeratorRole(null);
+          return;
+        }
+        setPlatformModeratorRole(data.role);
+      })
+      .catch(() => { if (active) setPlatformModeratorRole(null); });
+    return () => { active = false; };
+  }, [session?.user.id]);
 
   useEffect(() => {
     if (!session?.user.id) return;
@@ -2697,6 +2715,19 @@ export default function HomeScreen() {
                     })}
                   </View>
                 </View>
+                {platformModeratorRole ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => { setShowSettings(false); router.push('/moderation'); }}
+                    style={{ minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: c.border, marginTop: 8 }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: c.text, fontWeight: '700' }}>Platform moderation</Text>
+                      <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>Review reports for public posts</Text>
+                    </View>
+                    <ChevronRight size={17} color={c.muted} />
+                  </Pressable>
+                ) : null}
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setInterestOnboardingOpen(true)}
