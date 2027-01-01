@@ -1573,7 +1573,8 @@ export default function HomeScreen() {
                 const imageCount = post.media.filter(value => value.kind === 'image' && value.url).length;
                 const ratio = item.aspectRatio && Number.isFinite(item.aspectRatio) ? Math.max(0.55, Math.min(2.4, item.aspectRatio)) : 1.35;
                 const imageWidth = imageCount === 1 ? '100%' : '48%';
-                const imageHeight = Math.max(150, Math.min(440, (Dimensions.get('window').width - 58) / ratio));
+                const availableWidth = Dimensions.get('window').width - 58;
+                const imageHeight = Math.max(140, Math.min(440, (imageCount === 1 ? availableWidth : availableWidth * 0.48) / ratio));
                 return (
                   <View key={item.path ?? index} style={{ width: imageWidth, height: imageHeight, borderRadius: 11, overflow: 'hidden', backgroundColor: c.surfaceAlt }}>
                     <Image
@@ -2588,6 +2589,11 @@ export default function HomeScreen() {
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
                         <Avatar name={post.author} imageUrl={post.profile?.avatar_url} size={34} />
                         <View style={{ flex: 1 }}><Text style={{ color: c.text, fontSize: 12, fontWeight: '800' }}>{post.author}</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 2 }}>{post.time} · {post.tag}</Text></View>
+                        {viewingOwnProfile && post.userId === session?.user.id && !post.isRepost ? (
+                          <Pressable accessibilityRole="button" accessibilityLabel="Post options" onPress={() => showPostOptions(post)} hitSlop={8} style={{ width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }}>
+                            <MoreHorizontal size={19} color={c.muted} />
+                          </Pressable>
+                        ) : null}
                       </View>
                       {post.repostQuote ? <Text style={{ color: c.text, fontSize: 13, lineHeight: 19, marginTop: 9, marginBottom: 4 }}>{post.repostQuote}</Text> : null}
                       <Text numberOfLines={5} style={{ color: c.text, fontSize: 13, lineHeight: 20, marginTop: 10 }}>{post.content}</Text>
