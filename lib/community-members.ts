@@ -32,3 +32,17 @@ export async function setCommunityMemberRole(
   if (error) throw error;
   return data as 'member' | 'moderator';
 }
+
+export async function manageCommunityMember(
+  communityId: string,
+  userId: string,
+  action: 'remove' | 'ban'
+) {
+  const { data, error } = await supabase.rpc('manage_community_member', {
+    p_community_id: communityId,
+    p_user_id: userId,
+    p_action: action,
+  });
+  if (error) throw error;
+  return data as 'remove' | 'ban';
+}

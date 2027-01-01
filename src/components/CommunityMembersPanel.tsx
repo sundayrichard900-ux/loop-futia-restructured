@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 import { Avatar } from './Avatar';
 import {
   loadCommunityMemberDirectory,
   setCommunityMemberRole,
+  manageCommunityMember,
   type CommunityMemberEntry,
 } from '../../lib/community-members';
 
@@ -66,6 +67,30 @@ export function CommunityMembersPanel({ communityId, currentUserId, role, colors
     }
   };
 
+  const manageMember = (member: CommunityMemberEntry, action: 'remove' | 'ban') => {
+    if (member.member_role === 'owner' || member.user_id === currentUserId) return;
+    const label = action === 'remove' ? 'remove this member from the community' : 'ban this member from the community';
+    Alert.alert('Confirm member action', `Are you sure you want to ${label}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: action === 'ban' ? 'Ban member' : 'Remove member', style: 'destructive',
+        onPress: () => { void (async () => {
+          setBusyIds(current => ({ ...current, [member.user_id]: true }));
+          setError('');
+          setNotice('');
+          try {
+            await manageCommunityMember(communityId, member.user_id, action);
+            setNotice(action === 'ban' ? 'Member banned from the community.' : 'Member removed from the community.');
+            await refresh();
+          } catch (cause) {
+            setError(cause instanceof Error ? cause.message : 'Member action could not be completed.');
+          } finally {
+            setBusyIds(current => ({ ...current, [member.user_id]: false }));
+          }
+        })(); },
+      },
+    ]);
+  };
+
   return (
     <View style={{ flex: 1, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -93,14 +118,38 @@ export function CommunityMembersPanel({ communityId, currentUserId, role, colors
               </Text>
             </View>
             {canManageRoles && member.member_role !== 'owner' && member.user_id !== currentUserId ? (
-              <Pressable onPress={() => void changeRole(member)} disabled={!!busyIds[member.user_id]}
-                style={{ minWidth: 104, paddingHorizontal: 9, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.border, alignItems: 'center', opacity: busyIds[member.user_id] ? 0.55 : 1 }}>
-                {busyIds[member.user_id] ? <ActivityIndicator size="small" color={colors.primaryAction} /> : (
-                  <Text style={{ color: colors.primaryAction, fontSize: 10, fontWeight: '800' }}>
-                    {member.member_role === 'moderator' ? 'Remove moderator' : 'Make moderator'}
-                  </Text>
-                )}
-              </Pressable>
+              <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                <Pressable onPress={() => void changeRole(member)} disabled={!!busyIds[member.user_id]}
+                  style={{ minWidth: 104, paddingHorizontal: 9, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.border, alignItems: 'center', opacity: busyIds[member.user_id] ? 0.55 : 1 }}>
+                  {busyIds[member.user_id] ? <ActivityIndicator size="small" color={colors.primaryAction} /> : (
+                    <Text style={{ color: colors.primaryAction, fontSize: 10, fontWeight: '800' }}>
+                      {member.member_role === 'moderator' ? 'Remove moderator' : 'Make moderator'}
+                    </Text>
+                  )}
+                </Pressable>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <Pressable onPress={() => manageMember(member,'remove')} disabled={!!busyIds[member.user_id]}
+                    style={{ paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, borderWidth: 1, borderColor: colors.border }}>
+                    <Text style={{ color: colors.muted, fontSize: 10, fontWeight: '700' }}>Remove</Text>
+                  </Pressable>
+                  <Pressable onPress={() => manageMember(member,'ban')} disabled={!!busyIds[member.user_id]}
+                    style={{ paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, borderWidth: 1, borderColor: '#D94848' }}>
+                    <Text style={{ color: '#D94848', fontSize: 10, fontWeight: '700' }}>Ban</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
+            {role === 'moderator' && member.member_role === 'member' && member.user_id !== currentUserId ? (
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                <Pressable onPress={() => manageMember(member,'remove')} disabled={!!busyIds[member.user_id]}
+                  style={{ paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, borderWidth: 1, borderColor: colors.border }}>
+                  <Text style={{ color: colors.muted, fontSize: 10, fontWeight: '700' }}>Remove</Text>
+                </Pressable>
+                <Pressable onPress={() => manageMember(member,'ban')} disabled={!!busyIds[member.user_id]}
+                  style={{ paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, borderWidth: 1, borderColor: '#D94848' }}>
+                  <Text style={{ color: '#D94848', fontSize: 10, fontWeight: '700' }}>Ban</Text>
+                </Pressable>
+              </View>
             ) : null}
           </View>
         ))}

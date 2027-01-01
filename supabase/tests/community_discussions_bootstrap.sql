@@ -144,6 +144,7 @@ for select to authenticated using (
   )
 );
 grant select on public.communities, public.follows to authenticated;
+grant select on public.community_members to authenticated;
 grant select,insert on public.posts to authenticated;
 
 -- Simulate the existing broad permissive policies; the migration's restrictive
