@@ -1,4 +1,6 @@
 -- Community moderators can review reports for content in their own community.
+revoke update,delete on public.content_reports from public,anon,authenticated;
+
 alter table public.content_reports
   add column if not exists reviewed_by uuid references public.profiles(id) on delete set null,
   add column if not exists reviewed_at timestamptz,
