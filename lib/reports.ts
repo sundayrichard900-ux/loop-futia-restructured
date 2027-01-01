@@ -10,7 +10,7 @@ export type ContentReportReason =
   | 'impersonation'
   | 'other';
 
-export type ContentReportTarget = 'post' | 'comment' | 'profile' | 'community';
+export type ContentReportTarget = 'post' | 'comment';
 
 export async function submitContentReport(
   reporterId: string,
