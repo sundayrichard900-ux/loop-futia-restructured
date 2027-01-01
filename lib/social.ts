@@ -562,6 +562,31 @@ export async function loadCommunityFeed(communityId: string, viewerId: string): 
       || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
+export async function createCommunityPollPost(
+  communityId: string,
+  content: string,
+  question: string,
+  options: string[],
+  viewerId: string,
+  authorProfile: Profile | null
+): Promise<SocialPost> {
+  const { data: postId, error: createError } = await supabase.rpc('create_community_poll_post', {
+    p_community_id: communityId,
+    p_content: content.trim(),
+    p_question: question.trim(),
+    p_options: options.map(option => option.trim()),
+    p_ends_at: null,
+  });
+  if (createError) throw createError;
+  const { data, error } = await supabase.from('posts')
+    .select('id,user_id,content,tag,created_at,media,audience')
+    .eq('id', postId)
+    .single();
+  if (error) throw error;
+  const rows = await enrichPosts([data as PostRow], viewerId);
+  return { ...rows[0], profile: authorProfile, isPinned: false };
+}
+
 export async function setCommunityPostPinned(postId: string | number, pinned: boolean) {
   const { error } = await supabase.rpc('set_community_post_pinned', {
     p_post_id: String(postId),

@@ -3,7 +3,8 @@ import {
   ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, TextInput, View,
 } from 'react-native';
 import { ArrowLeft, Heart, MessageCircle, Send } from 'lucide-react-native';
-import { createComment, createCommunityPost, loadComments, loadCommunityFeed, setCommunityPostPinned, setPostLiked, type Profile, type SocialComment, type SocialPost } from '../../lib/social';
+import { createComment, createCommunityPollPost, createCommunityPost, loadComments, loadCommunityFeed, setCommunityPostPinned, setPostLiked, type Profile, type SocialComment, type SocialPost } from '../../lib/social';
+import { loadPolls, voteOnCommunityPoll, type PostPoll } from '../../lib/polls';
 import { submitContentReport, type ContentReportReason } from '../../lib/reports';
 import type { Community } from '../../lib/communities';
 
@@ -37,6 +38,11 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   const [loading, setLoading] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [draft, setDraft] = useState('');
+  const [pollEnabled, setPollEnabled] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOptions, setPollOptions] = useState(['', '']);
+  const [polls, setPolls] = useState<Record<string, PostPoll>>({});
+  const [pollBusyPostId, setPollBusyPostId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [expandedPost, setExpandedPost] = useState<string | number | null>(null);
   const [comments, setComments] = useState<Record<string, SocialComment[]>>({});
@@ -60,7 +66,9 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
     setLoading(true);
     setError('');
     try {
-      setPosts(await loadCommunityFeed(communityId, userId));
+      const feed = await loadCommunityFeed(communityId, userId);
+      setPosts(feed);
+      setPolls(await loadPolls(feed.map(post => String(post.id))));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Community discussions could not be loaded.');
     } finally {
@@ -76,13 +84,33 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
 
   const publish = async () => {
     const content = draft.trim();
+    const cleanOptions = pollOptions.map(option => option.trim());
     if (!community || !content || publishing) return;
+    if (pollEnabled && (!pollQuestion.trim() || cleanOptions.length < 2 || cleanOptions.some(option => !option))) {
+      setError('Add a question and at least two poll options.');
+      return;
+    }
     setPublishing(true);
     setError('');
     try {
-      const post = await createCommunityPost(community.id, content, userId, profile);
-      setPosts(current => [post, ...current]);
+      const post = pollEnabled
+        ? await createCommunityPollPost(community.id, content, pollQuestion, cleanOptions, userId, profile)
+        : await createCommunityPost(community.id, content, userId, profile);
+      setPosts(current => [post, ...current].sort((a, b) =>
+        Number(!!b.isPinned) - Number(!!a.isPinned)
+        || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+      if (pollEnabled) {
+        try {
+          const loadedPolls = await loadPolls([String(post.id)]);
+          setPolls(current => ({ ...current, ...loadedPolls }));
+        } catch {
+          setError('The poll was published, but its results could not be loaded yet.');
+        }
+      }
       setDraft('');
+      setPollEnabled(false);
+      setPollQuestion('');
+      setPollOptions(['', '']);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Your discussion could not be published.');
     } finally {
@@ -100,6 +128,22 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
       setPosts(current => current.map(item => item.id === post.id
         ? { ...item, liked: post.liked, likes: post.likes } : item));
       setError(cause instanceof Error ? cause.message : 'Like could not be saved.');
+    }
+  };
+
+  const voteInPoll = async (post: SocialPost, optionId: string) => {
+    const key = String(post.id);
+    if (!canParticipate || pollBusyPostId) return;
+    setPollBusyPostId(key);
+    setError('');
+    try {
+      await voteOnCommunityPoll(key, optionId);
+      const loadedPolls = await loadPolls([key]);
+      setPolls(current => ({ ...current, ...loadedPolls }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Your vote could not be saved.');
+    } finally {
+      setPollBusyPostId(null);
     }
   };
 
@@ -244,9 +288,36 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
                 <TextInput value={draft} onChangeText={setDraft} multiline maxLength={3000}
                   placeholder="Share something with this community..." placeholderTextColor={colors.muted}
                   style={{ minHeight: 76, maxHeight: 150, color: colors.text, fontSize: 14, textAlignVertical: 'top' }} />
+                <Pressable onPress={() => setPollEnabled(value => !value)} style={{ alignSelf: 'flex-start', paddingVertical: 7 }}>
+                  <Text style={{ color: colors.primaryAction, fontSize: 12, fontWeight: '800' }}>{pollEnabled ? 'Remove poll' : 'Add a poll'}</Text>
+                </Pressable>
+                {pollEnabled ? (
+                  <View style={{ marginTop: 5, padding: 11, borderRadius: 10, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }}>
+                    <TextInput value={pollQuestion} onChangeText={setPollQuestion} maxLength={180}
+                      placeholder="Ask a poll question" placeholderTextColor={colors.muted}
+                      style={{ color: colors.text, fontSize: 13, fontWeight: '700', paddingVertical: 7 }} />
+                    {pollOptions.map((option, index) => (
+                      <View key={index} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
+                        <TextInput value={option} onChangeText={value => setPollOptions(current => current.map((item, i) => i === index ? value : item))}
+                          maxLength={80} placeholder={`Option ${index + 1}`} placeholderTextColor={colors.muted}
+                          style={{ flex: 1, minHeight: 38, color: colors.text, backgroundColor: colors.surface, borderRadius: 8, paddingHorizontal: 10, fontSize: 12 }} />
+                        {pollOptions.length > 2 ? (
+                          <Pressable onPress={() => setPollOptions(current => current.filter((_, i) => i !== index))}>
+                            <Text style={{ color: colors.muted, fontSize: 11 }}>Remove</Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    ))}
+                    {pollOptions.length < 8 ? (
+                      <Pressable onPress={() => setPollOptions(current => [...current, ''])} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
+                        <Text style={{ color: colors.primaryAction, fontSize: 11, fontWeight: '800' }}>+ Add option</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
                 <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 8 }}>
-                  <Pressable onPress={() => void publish()} disabled={!draft.trim() || publishing}
-                    style={{ backgroundColor: colors.primaryAction, borderRadius: 9, paddingHorizontal: 15, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 7, opacity: !draft.trim() || publishing ? 0.55 : 1 }}>
+                  <Pressable onPress={() => void publish()} disabled={!draft.trim() || (pollEnabled && (!pollQuestion.trim() || pollOptions.length < 2 || pollOptions.some(option => !option.trim()))) || publishing}
+                    style={{ backgroundColor: colors.primaryAction, borderRadius: 9, paddingHorizontal: 15, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 7, opacity: !draft.trim() || (pollEnabled && (!pollQuestion.trim() || pollOptions.some(option => !option.trim()))) || publishing ? 0.55 : 1 }}>
                     {publishing ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Send size={14} color="#FFFFFF" />}
                     <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Post</Text>
                   </Pressable>
@@ -277,6 +348,39 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
                     <Image key={item.path ?? String(index)} source={{ uri: item.url }} resizeMode="cover"
                       style={{ width: '100%', aspectRatio: Math.max(0.7, Math.min(2, item.aspectRatio ?? 1.4)), borderRadius: 10, marginTop: 10 }} />
                   ))}
+                  {polls[key] ? (
+                    <View style={{ marginTop: 12, padding: 12, borderRadius: 11, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }}>
+                      <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800', marginBottom: 9 }}>{polls[key].question}</Text>
+                      {polls[key].options.map(option => {
+                        const percentage = polls[key].totalVotes ? Math.round(option.votes / polls[key].totalVotes * 100) : 0;
+                        const optionContent = (
+                          <View>
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                              <Text style={{ color: colors.text, fontSize: 12, fontWeight: option.selected ? '800' : '500' }}>{option.label}{option.selected ? ' · Your vote' : ''}</Text>
+                              <Text style={{ color: colors.muted, fontSize: 11 }}>{option.votes} · {percentage}%</Text>
+                            </View>
+                            <View style={{ height: 5, backgroundColor: colors.surface, borderRadius: 5, overflow: 'hidden', marginTop: 6 }}>
+                              <View style={{ width: `${percentage}%`, height: 5, backgroundColor: colors.primaryAction, borderRadius: 5 }} />
+                            </View>
+                          </View>
+                        );
+                        return canParticipate && !polls[key].closed ? (
+                          <Pressable key={option.id} onPress={() => void voteInPoll(post, option.id)}
+                            disabled={pollBusyPostId === key}
+                            style={{ paddingVertical: 8, opacity: pollBusyPostId === key ? 0.55 : 1 }}>
+                            {optionContent}
+                          </Pressable>
+                        ) : (
+                          <View key={option.id} style={{ paddingVertical: 8 }}>{optionContent}</View>
+                        );
+                      })}
+                      <Text style={{ color: colors.muted, fontSize: 10, marginTop: 7 }}>
+                        {polls[key].totalVotes} votes · {polls[key].closed ? 'Poll closed' : canParticipate ? 'Select an option to vote or change your vote' : 'Join this community to vote'}
+                      </Text>
+                      {pollBusyPostId === key ? <ActivityIndicator size="small" color={colors.primaryAction} style={{ marginTop: 5 }} /> : null}
+                    </View>
+                  ) : null}
+
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20, marginTop: 13 }}>
                     {canParticipate ? (
                       <Pressable onPress={() => void toggleLike(post)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

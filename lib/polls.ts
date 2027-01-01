@@ -25,3 +25,11 @@ export async function voteOnPoll(postId: string, optionId: string) {
   const { error } = await supabase.rpc('vote_on_poll', { p_post_id: postId, p_option_id: optionId });
   if (error) throw error;
 }
+
+export async function voteOnCommunityPoll(postId: string, optionId: string) {
+  const { error } = await supabase.rpc('vote_on_community_poll', {
+    p_post_id: postId,
+    p_option_id: optionId,
+  });
+  if (error) throw error;
+}
