@@ -210,6 +210,8 @@ begin
   if not v_denied then raise exception 'Unauthenticated publishing must be denied'; end if;
 end $$;
 
+reset role;
+
 -- Community member management: owner, moderator and member boundaries.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 do $member_management$
@@ -307,5 +309,6 @@ begin
 end
 $non_member_limits$;
 
+set local role authenticated;
 reset role;
-select 'Community discussion and interaction access tests passed' as result;
+select 'Community discussion and interaction tests passed' as result;
