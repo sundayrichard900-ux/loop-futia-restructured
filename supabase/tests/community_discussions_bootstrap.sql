@@ -90,7 +90,7 @@ as $helper$ select false $helper$;
 create or replace function private.is_muted(p_other_user_id uuid)
 returns boolean language sql stable security definer
 set search_path = pg_catalog, public, auth
-as $ select false $;
+as $helper$ select false $helper$;
 
 grant execute on all functions in schema private to authenticated;
 
