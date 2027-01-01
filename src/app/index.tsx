@@ -3697,7 +3697,7 @@ export default function HomeScreen() {
               onPress={() => setActiveTab(tab)}
               style={{ flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'flex-start', height: 66, minHeight: 66, paddingBottom: 0 }}
             >
-              <View style={{ width: '100%', height: 42, alignItems: 'center', justifyContent: 'center', marginBottom: 0 }}>
+              <View style={{ width: '100%', height: 39, alignItems: 'center', justifyContent: 'center', marginBottom: 0 }}>
                 {tab === 'Create' ? (
                   <View style={{
                     position: 'absolute', bottom: 5,
@@ -3722,7 +3722,7 @@ export default function HomeScreen() {
                   <UserRound size={21} color={iconColor} />
                 )}
               </View>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 15, color: active ? c.primary : c.muted, fontSize: 10, lineHeight: 13, fontWeight: active ? '800' : '600', textAlign: 'center', textAlignVertical: 'center', includeFontPadding: false }}>{tab}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.9} style={{ width: '100%', height: 18, lineHeight: 16, color: active ? c.primary : c.muted, fontFamily: 'Inter_600SemiBold', fontSize: 9, fontWeight: active ? '700' : '600', textAlign: 'center', textAlignVertical: 'center', includeFontPadding: false, flexShrink: 1, paddingHorizontal: 1 }}>{tab}</Text>
             </Pressable>
           );
         })}
