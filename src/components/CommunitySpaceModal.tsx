@@ -31,6 +31,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [commentBusy, setCommentBusy] = useState<string | null>(null);
   const communityId = community?.id;
+  const canParticipate = community?.membership === 'active';
 
   const refresh = useCallback(async () => {
     if (!communityId || !userId) return;
@@ -147,7 +148,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
             ) : (
               <View style={{ padding: 13, borderRadius: 13, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
                 <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>Join to participate</Text>
-                <Text style={{ color: colors.muted, fontSize: 12, marginTop: 5 }}>You can read this open community. Join it to publish discussions.</Text>
+                <Text style={{ color: colors.muted, fontSize: 12, marginTop: 5 }}>You can read this open community. Join it to publish, like and comment.</Text>
               </View>
             )}
             {error ? <Text accessibilityRole="alert" style={{ color: '#D94848', fontSize: 12, marginTop: 12 }}>{error}</Text> : null}
@@ -169,10 +170,14 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
                       style={{ width: '100%', aspectRatio: Math.max(0.7, Math.min(2, item.aspectRatio ?? 1.4)), borderRadius: 10, marginTop: 10 }} />
                   ))}
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20, marginTop: 13 }}>
-                    <Pressable onPress={() => void toggleLike(post)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Heart size={17} color={post.liked ? '#E34F67' : colors.muted} fill={post.liked ? '#E34F67' : 'transparent'} />
-                      <Text style={{ color: colors.muted, fontSize: 12 }}>{post.likes}</Text>
-                    </Pressable>
+                    {canParticipate ? (
+                      <Pressable onPress={() => void toggleLike(post)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Heart size={17} color={post.liked ? '#E34F67' : colors.muted} fill={post.liked ? '#E34F67' : 'transparent'} />
+                        <Text style={{ color: colors.muted, fontSize: 12 }}>{post.likes}</Text>
+                      </Pressable>
+                    ) : (
+                      <Text style={{ color: colors.muted, fontSize: 12 }}>{post.likes} likes</Text>
+                    )}
                     <Pressable onPress={() => void toggleComments(post)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                       <MessageCircle size={17} color={colors.muted} />
                       <Text style={{ color: colors.muted, fontSize: 12 }}>{post.commentCount}</Text>
@@ -186,14 +191,18 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
                           <Text style={{ color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 3 }}>{comment.content}</Text>
                         </View>
                       ))}
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
-                        <TextInput value={commentDrafts[key] ?? ''} onChangeText={value => setCommentDrafts(current => ({ ...current, [key]: value }))}
-                          placeholder="Write a comment" placeholderTextColor={colors.muted}
-                          style={{ flex: 1, minHeight: 40, color: colors.text, backgroundColor: colors.background, borderRadius: 9, paddingHorizontal: 11, fontSize: 12 }} />
-                        <Pressable onPress={() => void sendComment(post)} disabled={!commentDrafts[key]?.trim() || commentBusy === key}>
-                          {commentBusy === key ? <ActivityIndicator size="small" color={colors.primaryAction} /> : <Send size={17} color={colors.primaryAction} />}
-                        </Pressable>
-                      </View>
+                      {canParticipate ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                          <TextInput value={commentDrafts[key] ?? ''} onChangeText={value => setCommentDrafts(current => ({ ...current, [key]: value }))}
+                            placeholder="Write a comment" placeholderTextColor={colors.muted}
+                            style={{ flex: 1, minHeight: 40, color: colors.text, backgroundColor: colors.background, borderRadius: 9, paddingHorizontal: 11, fontSize: 12 }} />
+                          <Pressable onPress={() => void sendComment(post)} disabled={!commentDrafts[key]?.trim() || commentBusy === key}>
+                            {commentBusy === key ? <ActivityIndicator size="small" color={colors.primaryAction} /> : <Send size={17} color={colors.primaryAction} />}
+                          </Pressable>
+                        </View>
+                      ) : (
+                        <Text style={{ color: colors.muted, fontSize: 11, marginTop: 8 }}>Join this community to comment.</Text>
+                      )}
                     </View>
                   ) : null}
                 </View>
