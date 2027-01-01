@@ -255,6 +255,12 @@ begin
   if not found or v_event.provider <> p_provider then return false; end if;
   v_day := pg_catalog.to_char(pg_catalog.timezone('utc',v_event.created_at),'YYYY-MM-DD');
   v_month := pg_catalog.to_char(pg_catalog.timezone('utc',v_event.created_at),'YYYY-MM');
+  -- Use the same provider-budget lock as reservation so concurrent finalization
+  -- cannot race a new reservation's budget check.
+  perform 1 from private.loop_ai_provider_token_budgets
+  where provider = p_provider for update;
+  if not found then return false; end if;
+
   -- Missing provider usage metadata keeps the full reservation charged.
   if p_actual_tokens is not null then
     update private.loop_ai_quota_buckets
