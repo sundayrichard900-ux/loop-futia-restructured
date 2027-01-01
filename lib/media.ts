@@ -5,6 +5,9 @@ export type UploadedMedia = { path: string; url: string; mimeType: string; size?
 function extensionFor(mimeType: string) {
   if (mimeType.includes('png')) return 'png';
   if (mimeType.includes('webp')) return 'webp';
+  if (mimeType.includes('heic')) return 'heic';
+  if (mimeType.includes('avif')) return 'avif';
+  if (mimeType.includes('gif')) return 'gif';
   if (mimeType.startsWith('audio/')) return 'm4a';
   return 'jpg';
 }
@@ -36,15 +39,16 @@ async function uploadUri(uri: string, bucket: 'loop-post-media' | 'loop-voice' |
   }
   const fileBytes = bytes.subarray(0, byteIndex);
   if (!fileBytes.length) throw new Error('The selected media file is empty or unreadable.');
+  const blob = new Blob([fileBytes], { type: mimeType });
   const path = user.id + (subfolder ? '/' + subfolder : '') + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 10) + '.' + extensionFor(mimeType);
   const { data: signed, error: signedError } = await supabase.storage.from(bucket).createSignedUploadUrl(path);
   if (signedError) throw signedError;
-  const { error: uploadError } = await supabase.storage.from(bucket).uploadToSignedUrl(signed.path, signed.token, fileBytes, { contentType: mimeType, upsert: false });
+  const { error: uploadError } = await supabase.storage.from(bucket).uploadToSignedUrl(signed.path, signed.token, blob, { contentType: mimeType, upsert: false });
   if (uploadError) throw uploadError;
 
   if (bucket === 'loop-post-media' || bucket === 'loop-post-audio') {
     const { data } = supabase.storage.from(bucket).getPublicUrl(path);
-    return { path, url: data.publicUrl, mimeType, size: fileBytes.byteLength };
+    return { path, url: data.publicUrl, mimeType, size: blob.size };
   }
   return { path, url: '', mimeType, size: fileBytes.byteLength };
 }
