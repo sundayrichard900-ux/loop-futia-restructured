@@ -8,10 +8,12 @@ on:
       - perf/**
       - security/**
       - ci/**
+      - integration/**
   pull_request:
     branches:
       - main
       - feature/production-frontend-refactor
+      - integration/loop-global-core-features
 
 permissions:
   contents: read
