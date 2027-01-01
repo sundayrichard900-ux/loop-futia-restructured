@@ -361,7 +361,7 @@ export async function loadFeedPage(
         if (historyError) throw historyError;
         historyTerms = (historyPosts ?? []).flatMap(post => [
           ...(post.tag ? [post.tag.toLowerCase()] : []),
-          ...(post.content.match(/#[\\p{L}\\p{N}_]{2,30}/gu) ?? []).map((tag: string) => tag.toLowerCase()),
+          ...(post.content.match(/#[\p{L}\p{N}_]{2,30}/gu) ?? []).map((tag: string) => tag.toLowerCase()),
         ]);
       }
       const interests = (interestResult.data ?? []).map(row => row.interest.toLowerCase());
