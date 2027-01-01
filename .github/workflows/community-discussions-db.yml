@@ -8,6 +8,7 @@ on:
       - feature/community-polls
       - feature/community-moderation-queue
       - feature/community-member-roles
+      - feature/community-comment-reporting
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/**'
@@ -29,6 +30,7 @@ on:
       - feature/community-post-pinning
       - feature/community-polls
       - feature/community-moderation-queue
+      - feature/community-member-roles
       - main
     paths:
       - 'supabase/migrations/**'
