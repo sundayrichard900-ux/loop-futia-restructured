@@ -1,0 +1,73 @@
+name: LOOP community product database and quality checks
+
+on:
+  push:
+    branches:
+      - integration/community-product-features
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/community_product_*'
+      - '.github/workflows/community-product-quality.yml'
+      - 'lib/community-*.ts'
+      - 'src/components/Community*Panel.tsx'
+      - 'src/app/index.tsx'
+  pull_request:
+    branches:
+      - integration/loop-global-core-features
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/community_product_*'
+      - '.github/workflows/community-product-quality.yml'
+      - 'lib/community-*.ts'
+      - 'src/components/Community*Panel.tsx'
+      - 'src/app/index.tsx'
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: loop_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d loop_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/loop_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare isolated product schema
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_product_bootstrap.sql
+      - name: Apply events migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101240000_add_community_events.sql
+      - name: Apply community chat migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101250000_add_community_group_chat.sql
+      - name: Apply community insights migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101260000_add_community_insights.sql
+      - name: Apply community resources migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101270000_add_community_resource_library.sql
+      - name: Verify community product workflows
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_product_features.sql
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx expo install --check
+      - run: npx tsc --noEmit
+      - run: npm run lint
