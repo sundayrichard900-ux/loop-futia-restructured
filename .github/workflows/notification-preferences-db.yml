@@ -3,14 +3,14 @@ name: Notification preferences database tests
 on:
   push:
     branches:
-      - integration/loop-notification-preferences
+      - integration/loop-complete-product
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/notification_preferences*.sql'
       - '.github/workflows/notification-preferences-db.yml'
   pull_request:
     branches:
-      - integration/loop-messaging-discovery
+      - integration/loop-global-core-features
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/notification_preferences*.sql'
