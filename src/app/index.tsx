@@ -3994,7 +3994,7 @@ export default function HomeScreen() {
             onCreated={async () => {
               setCommunityCreateOpen(false);
               if (session?.user.id) {
-                try { setCommunityItems(await loadCommunities(session.user.id, communityQuery)); }
+                try { setCommunityItems(await loadCommunities(session.user.id, '', 'Joined')); }
                 catch (error) { setCommunityError(error instanceof Error ? error.message : 'Community refresh failed.'); }
               }
               setCommunityScope('Joined');
