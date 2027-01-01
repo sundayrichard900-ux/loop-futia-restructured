@@ -2969,25 +2969,7 @@ export default function HomeScreen() {
             onComplete={() => setInterestOnboardingOpen(false)}
           />
 
-          <Modal visible={!!quotePost} transparent animationType="slide" onRequestClose={() => setQuotePost(null)}>
-            <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' }}>
-              <View style={{ backgroundColor: c.surface, padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <Text style={{ color: c.text, fontSize: 18, fontWeight: '800' }}>Repost or quote</Text>
-                  <Pressable onPress={() => setQuotePost(null)}><X size={20} color={c.text} /></Pressable>
-                </View>
-                {quotePost ? <View style={{ padding: 12, borderWidth: 1, borderColor: c.border, borderRadius: 10, marginTop: 14 }}>
-                  <Text style={{ color: c.text, fontSize: 12, fontWeight: '800' }}>{quotePost.author}</Text>
-                  <Text numberOfLines={3} style={{ color: c.muted, fontSize: 12, lineHeight: 18, marginTop: 5 }}>{quotePost.content}</Text>
-                </View> : null}
-                <TextInput value={quoteDraft} onChangeText={setQuoteDraft} maxLength={1000} multiline placeholder="Add your thoughts (optional)" placeholderTextColor={c.muted}
-                  style={{ minHeight: 90, maxHeight: 160, textAlignVertical: 'top', color: c.text, backgroundColor: c.surfaceAlt, borderRadius: 10, padding: 13, marginTop: 12 }} />
-                <Pressable onPress={() => void publishRepost()} disabled={quoteBusy} style={{ backgroundColor: c.primaryAction, opacity: quoteBusy ? 0.55 : 1, borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 14 }}>
-                  {quoteBusy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>{quoteDraft.trim() ? 'Quote post' : 'Repost'}</Text>}
-                </Pressable>
-              </View>
-            </View>
-          </Modal>
+
           <NewChatModal
             visible={newChatOpen}
             userId={session?.user.id ?? ''}
@@ -3948,6 +3930,25 @@ export default function HomeScreen() {
         ) : selectedPostId !== null ? discussion : activeTab === 'Home' ? home : otherTab()}
       </ScrollView>
 
+          <Modal visible={!!quotePost} transparent animationType="slide" onRequestClose={() => setQuotePost(null)}>
+            <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' }}>
+              <View style={{ backgroundColor: c.surface, padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Text style={{ color: c.text, fontSize: 18, fontWeight: '800' }}>Repost or quote</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Close repost or quote" hitSlop={8} onPress={() => setQuotePost(null)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><X size={20} color={c.text} /></Pressable>
+                </View>
+                {quotePost ? <View style={{ padding: 12, borderWidth: 1, borderColor: c.border, borderRadius: 10, marginTop: 14 }}>
+                  <Text style={{ color: c.text, fontSize: 12, fontWeight: '800' }}>{quotePost.author}</Text>
+                  <Text numberOfLines={3} style={{ color: c.muted, fontSize: 12, lineHeight: 18, marginTop: 5 }}>{quotePost.content}</Text>
+                </View> : null}
+                <TextInput value={quoteDraft} onChangeText={setQuoteDraft} maxLength={1000} multiline placeholder="Add your thoughts (optional)" placeholderTextColor={c.muted}
+                  style={{ minHeight: 90, maxHeight: 160, textAlignVertical: 'top', color: c.text, backgroundColor: c.surfaceAlt, borderRadius: 10, padding: 13, marginTop: 12 }} />
+                <Pressable onPress={() => void publishRepost()} disabled={quoteBusy} style={{ backgroundColor: c.primaryAction, opacity: quoteBusy ? 0.55 : 1, borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 14 }}>
+                  {quoteBusy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>{quoteDraft.trim() ? 'Quote post' : 'Repost'}</Text>}
+                </Pressable>
+              </View>
+            </View>
+          </Modal>
           <Modal visible={!!editingPost} transparent animationType="slide" onRequestClose={() => { if (!editPostBusy) setEditingPost(null); }}>
             <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' }}>
               <View style={{ backgroundColor: c.surface, padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, gap: 12 }}>
