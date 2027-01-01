@@ -56,8 +56,6 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101103000_add_conversation_inbox_summaries_rpc.sql
       - name: Apply mark conversation read RPC
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101120000_add_mark_conversation_read_rpc.sql
-      - name: Apply community group chat migration
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101250000_add_community_group_chat.sql
       - name: Verify inbox summaries and read receipts
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/messaging_product_features.sql
   quality:
