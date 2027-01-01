@@ -137,3 +137,27 @@ export async function manageCommunityMember(
   if (error) throw error;
   return data as string;
 }
+
+export type CommunityModerationEvent = {
+  id: string; action: 'remove' | 'ban' | 'promote_moderator' | 'demote_moderator';
+  createdAt: string; actorName: string; targetName: string;
+};
+
+export async function loadCommunityModerationEvents(communityId: string, limit = 50): Promise<CommunityModerationEvent[]> {
+  const { data, error } = await supabase.from('community_moderation_events')
+    .select('id,action,created_at,actor:profiles!community_moderation_events_actor_id_fkey(display_name),target:profiles!community_moderation_events_target_user_id_fkey(display_name)')
+    .eq('community_id', communityId)
+    .order('created_at', { ascending: false }).limit(Math.min(Math.max(limit, 1), 100));
+  if (error) throw error;
+  return (data ?? []).map(row => {
+    const actor = Array.isArray(row.actor) ? row.actor[0] : row.actor;
+    const target = Array.isArray(row.target) ? row.target[0] : row.target;
+    return {
+      id: row.id,
+      action: row.action as CommunityModerationEvent['action'],
+      createdAt: row.created_at,
+      actorName: actor?.display_name ?? 'Former member',
+      targetName: target?.display_name ?? 'Former member',
+    };
+  });
+}

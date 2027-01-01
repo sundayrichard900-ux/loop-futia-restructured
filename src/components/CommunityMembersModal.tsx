@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, View } from 'react-native';
 import { ThemedText as Text } from './ThemedText';
-import { X, ShieldCheck, UserMinus, Ban, ChevronDown } from 'lucide-react-native';
+import { X, ShieldCheck, UserMinus, Ban, ChevronDown, History, ArrowLeft } from 'lucide-react-native';
 import { Avatar } from './Avatar';
-import { loadCommunityMembers, manageCommunityMember, type CommunityMember } from '../../lib/communities';
+import { loadCommunityMembers, loadCommunityModerationEvents, manageCommunityMember, type CommunityMember, type CommunityModerationEvent } from '../../lib/communities';
 
 type Props = {
   visible: boolean;
@@ -21,6 +21,9 @@ export function CommunityMembersModal({ visible, communityId, communityName, cur
   const [loading, setLoading] = useState(false);
   const [busyIds, setBusyIds] = useState<Record<string, boolean>>({});
   const [error, setError] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
+  const [events, setEvents] = useState<CommunityModerationEvent[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const canModerate = currentRole === 'owner' || currentRole === 'moderator';
 
   const refresh = useCallback(async () => {
@@ -37,6 +40,16 @@ export function CommunityMembersModal({ visible, communityId, communityName, cur
     const frame = requestAnimationFrame(() => { void refresh(); });
     return () => cancelAnimationFrame(frame);
   }, [visible, refresh]);
+
+  const openHistory = async () => {
+    if (!communityId || !canModerate) return;
+    setShowHistory(true);
+    setHistoryLoading(true);
+    setError('');
+    try { setEvents(await loadCommunityModerationEvents(communityId)); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Moderation history could not be loaded.'); }
+    finally { setHistoryLoading(false); }
+  };
 
   const perform = async (member: CommunityMember, action: 'remove' | 'ban' | 'promote_moderator' | 'demote_moderator') => {
     if (!communityId || busyIds[member.userId]) return;
@@ -71,8 +84,37 @@ export function CommunityMembersModal({ visible, communityId, communityName, cur
             <Text style={{ color: colors.text, fontSize: 19, fontWeight: '800' }}>Members</Text>
             <Text style={{ color: colors.muted, fontSize: 11, marginTop: 3 }}>{communityName} · {members.length}</Text>
           </View>
-          <Pressable onPress={onClose} hitSlop={12}><X size={22} color={colors.text} /></Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            {canModerate && !showHistory ? (
+              <Pressable onPress={() => void openHistory()} accessibilityRole="button" accessibilityLabel="View moderation history"
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 5, padding: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.border }}>
+                <History size={15} color={colors.primaryAction} />
+                <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>History</Text>
+              </Pressable>
+            ) : null}
+            {showHistory ? <Pressable onPress={() => setShowHistory(false)} hitSlop={10}><ArrowLeft size={20} color={colors.text} /></Pressable> : null}
+            <Pressable onPress={onClose} hitSlop={12}><X size={22} color={colors.text} /></Pressable>
+          </View>
         </View>
+        {showHistory ? (
+          <>
+            {historyLoading ? <ActivityIndicator color={colors.primaryAction} style={{ marginTop: 28 }} /> : null}
+            <ScrollView contentContainerStyle={{ padding: 16 }}>
+              {events.map(event => {
+                const labels = { remove: 'Removed member', ban: 'Banned member', promote_moderator: 'Promoted moderator', demote_moderator: 'Removed moderator role' };
+                return (
+                  <View key={event.id} style={{ paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.border }}>
+                    <Text style={{ color: colors.text, fontWeight: '700', fontSize: 13 }}>{labels[event.action]}</Text>
+                    <Text style={{ color: colors.muted, fontSize: 12, marginTop: 4 }}>{event.actorName} · {event.targetName}</Text>
+                    <Text style={{ color: colors.muted, fontSize: 10, marginTop: 3 }}>{new Date(event.createdAt).toLocaleString()}</Text>
+                  </View>
+                );
+              })}
+              {!historyLoading && events.length === 0 ? <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 36 }}>No moderation actions recorded.</Text> : null}
+            </ScrollView>
+          </>
+        ) : (
+          <>
         {loading ? <ActivityIndicator color={colors.primaryAction} style={{ marginTop: 28 }} /> : null}
         {error ? <Text accessibilityRole="alert" style={{ color: '#D94848', margin: 16 }}>{error}</Text> : null}
         <ScrollView contentContainerStyle={{ padding: 16 }}>
@@ -126,6 +168,8 @@ export function CommunityMembersModal({ visible, communityId, communityName, cur
           })}
           {!loading && members.length === 0 ? <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 36 }}>No active members found.</Text> : null}
         </ScrollView>
+          </>
+        )}
       </View>
     </Modal>
   );

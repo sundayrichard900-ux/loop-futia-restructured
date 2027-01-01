@@ -309,6 +309,37 @@ begin
 end
 $non_member_limits$;
 
-set local role authenticated;
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $audit_owner$
+declare v_count integer; v_denied boolean := false;
+begin
+  select count(*) into v_count from public.community_moderation_events
+  where community_id='10000000-0000-0000-0000-000000000001';
+  if v_count <> 3 then raise exception 'Community owner should see all successful moderation events; found %',v_count; end if;
+  begin
+    insert into public.community_moderation_events(community_id,actor_id,target_user_id,action)
+    values(
+      '10000000-0000-0000-0000-000000000001',
+      auth.uid(),
+      '00000000-0000-0000-0000-000000000004',
+      'ban'
+    );
+  exception when insufficient_privilege then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Clients must not insert moderation audit events directly'; end if;
+end
+$audit_owner$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+do $audit_non_member$
+declare v_count integer;
+begin
+  select count(*) into v_count from public.community_moderation_events
+  where community_id='10000000-0000-0000-0000-000000000001';
+  if v_count <> 0 then raise exception 'Non-members must not read community moderation history'; end if;
+end
+$audit_non_member$;
+
 reset role;
-select 'Community discussion and interaction tests passed' as result;
+select 'Community discussion, interaction and moderation audit tests passed' as result;

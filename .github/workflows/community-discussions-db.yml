@@ -19,6 +19,7 @@ on:
     branches:
       - feature/production-frontend-refactor
       - feature/community-discussions
+      - feature/community-management-tools
       - main
     paths:
       - 'supabase/migrations/**'
@@ -59,6 +60,9 @@ jobs:
 
       - name: Apply community member management RPC
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101170000_add_community_member_management.sql
+
+      - name: Apply community moderation audit migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101180000_add_community_moderation_audit.sql
 
       - name: Verify member access, private visibility and interaction restrictions
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_discussions_access.sql
