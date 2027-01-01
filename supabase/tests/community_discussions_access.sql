@@ -255,7 +255,7 @@ begin
 end $pin_visibility$;
 
 select set_config('request.jwt.claim.sub','',false);
-do $
+do $anonymous$
 declare v_denied boolean := false;
 begin
   begin
@@ -264,7 +264,7 @@ begin
     if sqlerrm = 'Authentication required' then v_denied := true; else raise; end if;
   end;
   if not v_denied then raise exception 'Unauthenticated publishing must be denied'; end if;
-end $$;
+end $anonymous$;
 
 reset role;
 select 'Community discussion and interaction access tests passed' as result;
