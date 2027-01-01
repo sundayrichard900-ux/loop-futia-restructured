@@ -9,6 +9,7 @@ begin
   v_post:=public.create_community_post(
     '10000000-0000-0000-0000-000000000001','Member discussion','Community');
   insert into discussion_test_posts values(1,v_post);
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
   begin
     perform public.create_community_post(
       '20000000-0000-0000-0000-000000000002','Private discussion','Community');
@@ -22,6 +23,7 @@ begin
   exception when insufficient_privilege then v_denied:=true;
   end;
   if not v_denied then raise exception 'Direct community post inserts must be membership-gated'; end if;
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
   insert into discussion_test_posts values
     (2,public.create_community_post('10000000-0000-0000-0000-000000000001','Second discussion','Community')),
     (3,public.create_community_post('10000000-0000-0000-0000-000000000001','Third discussion','Community')),
