@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, TextInput, View,
 } from 'react-native';
-import { ArrowLeft, Heart, MessageCircle, Send, Settings, Link2, CalendarDays } from 'lucide-react-native';
+import { ArrowLeft, Heart, MessageCircle, Send, Settings, Link2, CalendarDays, BookOpen } from 'lucide-react-native';
 import { createComment, createCommunityPollPost, createCommunityPost, loadComments, loadCommunityFeed, setCommunityPostPinned, setPostLiked, type Profile, type SocialComment, type SocialPost } from '../../lib/social';
 import { loadPolls, voteOnCommunityPoll, type PostPoll } from '../../lib/polls';
 import { submitContentReport, type ContentReportReason } from '../../lib/reports';
@@ -12,6 +12,7 @@ import { CommunitySettingsModal } from './CommunitySettingsModal';
 import { CommunityInvitesModal } from './CommunityInvitesModal';
 import { CommunityEventsPanel } from './CommunityEventsPanel';
 import { CommunityInsightsPanel } from './CommunityInsightsPanel';
+import { CommunityResourcesPanel } from './CommunityResourcesPanel';
 import { getCommunityConversation } from '../../lib/community-chat';
 import type { Community } from '../../lib/communities';
 
@@ -77,6 +78,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   const [showEvents, setShowEvents] = useState(false);
   const [openingChat, setOpeningChat] = useState(false);
   const [showInsights, setShowInsights] = useState(false);
+  const [showResources, setShowResources] = useState(false);
   const communityId = community?.id;
   const canParticipate = community?.membership === 'active';
   const canModerate = community?.membership === 'active' && (community.role === 'owner' || community.role === 'moderator');
@@ -370,6 +372,9 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
             <Pressable onPress={() => { setShowEvents(true); setShowMembers(false); setShowModeration(false); }} accessibilityRole="button" accessibilityLabel="Community events" style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
               <CalendarDays size={17} color={colors.primaryAction} />
             </Pressable>
+            <Pressable onPress={() => setShowResources(true)} accessibilityRole="button" accessibilityLabel="Community resources" style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
+              <BookOpen size={17} color={colors.primaryAction} />
+            </Pressable>
             {canParticipate ? (
               <Pressable onPress={() => void openCommunityChat()} disabled={openingChat} accessibilityRole="button" accessibilityLabel="Open community chat" style={{ paddingVertical: 6, paddingHorizontal: 8, opacity: openingChat ? 0.5 : 1 }}>
                 {openingChat ? <ActivityIndicator size="small" color={colors.primaryAction} /> : <MessageCircle size={17} color={colors.primaryAction} />}
@@ -399,7 +404,15 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
             ) : null}
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 36 }}>
-            {showInsights ? (
+            {showResources ? (
+              <CommunityResourcesPanel
+                communityId={community.id}
+                canParticipate={canParticipate}
+                canManage={canModerate}
+                colors={colors}
+                onClose={() => setShowResources(false)}
+              />
+            ) : showInsights ? (
               <CommunityInsightsPanel
                 communityId={community.id}
                 communityName={community.name}

@@ -15,6 +15,7 @@ on:
       - feature/community-events
       - feature/community-chat
       - feature/community-insights
+      - feature/community-resources
       - feature/community-chat
     paths:
       - 'supabase/migrations/**'
@@ -112,6 +113,9 @@ jobs:
 
       - name: Apply community insights migration
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101260000_add_community_insights.sql
+
+      - name: Apply community resource library migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101270000_add_community_resource_library.sql
 
       - name: Verify member access, private visibility and interaction restrictions
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_discussions_access.sql

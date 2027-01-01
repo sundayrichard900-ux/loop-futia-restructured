@@ -11,6 +11,7 @@ end $$;
 set role authenticated;
 create temporary table community_event_test_ids (open_event uuid, private_event uuid);
 create temporary table community_chat_test_ids (open_conversation uuid, private_conversation uuid);
+create temporary table community_resource_test_ids (open_pending uuid, private_pending uuid, open_approved uuid);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 
 do $$
@@ -981,6 +982,123 @@ begin
     null;
   end;
 end $community_events_member_permissions$;
+
+-- Community resources require active membership to suggest and moderator approval to publish.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+do $community_resources_submit$
+declare v_open uuid; v_private uuid; v_denied boolean := false;
+begin
+  v_open := public.submit_community_resource(
+    '10000000-0000-0000-0000-000000000001',
+    'Open study guide','A useful reference guide.','https://example.com/study-guide','Learning'
+  );
+  v_private := public.submit_community_resource(
+    '20000000-0000-0000-0000-000000000002',
+    'Private planning document','Internal community reference.','https://example.com/private-doc','Planning'
+  );
+  insert into community_resource_test_ids(open_pending,private_pending) values(v_open,v_private);
+
+  v_denied := false;
+  begin
+    perform public.submit_community_resource(
+      '10000000-0000-0000-0000-000000000001',
+      'Unsafe resource','Bad URL','javascript:alert(1)','General'
+    );
+  exception when raise_exception then
+    if sqlerrm='Resource link must be a valid HTTP or HTTPS URL' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Unsafe resource URLs must be rejected'; end if;
+end $community_resources_submit$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',false);
+do $community_resources_private_read$
+declare v_denied boolean := false;
+begin
+  begin
+    perform * from public.get_community_resources('20000000-0000-0000-0000-000000000002');
+  exception when raise_exception then
+    if sqlerrm='Community access required' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Private community resources must not leak to non-members'; end if;
+end $community_resources_private_read$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $community_resources_open_read$
+declare v_count integer; v_denied boolean := false;
+begin
+  select count(*) into v_count from public.get_community_resources('10000000-0000-0000-0000-000000000001');
+  if v_count <> 0 then raise exception 'Pending resources must not be public'; end if;
+
+  v_denied := false;
+  begin
+    perform public.submit_community_resource(
+      '10000000-0000-0000-0000-000000000001',
+      'Visitor suggestion','','https://example.com/visitor','General'
+    );
+  exception when raise_exception then
+    if sqlerrm='Join this community before suggesting resources' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Non-members must not submit community resources'; end if;
+end $community_resources_open_read$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
+do $community_resources_review$
+declare v_open uuid; v_private uuid; v_denied boolean := false; v_count integer;
+begin
+  select open_pending,private_pending into v_open,v_private from community_resource_test_ids;
+  select count(*) into v_count from public.get_community_resources('10000000-0000-0000-0000-000000000001');
+  if v_count <> 1 then raise exception 'Moderators should see pending resources'; end if;
+
+  perform public.review_community_resource(v_open,'approved');
+  perform public.review_community_resource(v_private,'rejected');
+  update community_resource_test_ids set open_approved=v_open;
+
+  v_denied := false;
+  begin
+    perform public.review_community_resource(v_private,'approved');
+  exception when raise_exception then
+    if sqlerrm='Only pending resources can be reviewed' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Rejected resources must not be re-reviewed as pending'; end if;
+end $community_resources_review$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $community_resources_publication$
+declare v_count integer;
+begin
+  select count(*) into v_count from public.get_community_resources('10000000-0000-0000-0000-000000000001');
+  if v_count <> 1 then raise exception 'Approved resources should be visible in open communities'; end if;
+end $community_resources_publication$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
+do $community_resources_remove$
+declare v_open uuid;
+begin
+  select open_approved into v_open from community_resource_test_ids;
+  perform public.review_community_resource(v_open,'removed');
+end $community_resources_remove$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $community_resources_removed_public$
+declare v_count integer;
+begin
+  select count(*) into v_count from public.get_community_resources('10000000-0000-0000-0000-000000000001');
+  if v_count <> 0 then raise exception 'Removed resources must disappear from public community view'; end if;
+end $community_resources_removed_public$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+do $community_resources_private_author$
+declare v_count integer;
+begin
+  select count(*) into v_count from public.get_community_resources('20000000-0000-0000-0000-000000000002');
+  if v_count <> 1 then raise exception 'Resource author should retain visibility of own rejected submission'; end if;
+  begin
+    select count(*) into v_count from public.community_resources;
+    raise exception 'Direct resource table reads must be denied';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $community_resources_private_author$;
 
 -- Community group chats mirror active membership and preserve message isolation.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
