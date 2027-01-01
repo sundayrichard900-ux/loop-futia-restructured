@@ -231,6 +231,15 @@ begin
   v_post_three := public.create_community_post('20000000-0000-0000-0000-000000000002','Third private pinned discussion','General');
   v_post_four := public.create_community_post('20000000-0000-0000-0000-000000000002','Fourth private pinned discussion','General');
   v_post_five := public.create_community_post('20000000-0000-0000-0000-000000000002','Fifth private pinned discussion','General');
+
+  v_denied := false;
+  begin
+    insert into public.community_pinned_posts(community_id,post_id,pinned_by)
+    values('20000000-0000-0000-0000-000000000002',v_post_three,auth.uid());
+  exception when insufficient_privilege then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Direct pin-table writes must be denied even for moderators'; end if;
+
   perform public.set_community_post_pinned(v_post_three,true);
   perform public.set_community_post_pinned(v_post_four,true);
   begin
