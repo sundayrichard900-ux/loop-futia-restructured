@@ -30,6 +30,9 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   const [comments, setComments] = useState<Record<string, SocialComment[]>>({});
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [commentBusy, setCommentBusy] = useState<string | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [replyingTo, setReplyingTo] = useState<string | number | null>(null);
+  const [replyBusy, setReplyBusy] = useState<string | null>(null);
   const communityId = community?.id;
   const canParticipate = community?.membership === 'active';
 
@@ -115,6 +118,56 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
     }
   };
 
+  const sendReply = async (post: SocialPost, parent: SocialComment) => {
+    const parentKey = String(parent.id);
+    const postKey = String(post.id);
+    const content = (replyDrafts[parentKey] ?? '').trim();
+    if (!content || replyBusy || !userId || !canParticipate) return;
+    setReplyBusy(parentKey);
+    try {
+      await createComment(post.id, userId, content, parent.id, profile);
+      const rows = await loadComments(post.id);
+      setComments(current => ({ ...current, [postKey]: rows }));
+      setPosts(current => current.map(item => item.id === post.id
+        ? { ...item, commentCount: item.commentCount + 1 } : item));
+      setReplyDrafts(current => ({ ...current, [parentKey]: '' }));
+      setReplyingTo(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Reply could not be sent.');
+    } finally {
+      setReplyBusy(null);
+    }
+  };
+
+  const renderComment = (post: SocialPost, comment: SocialComment, depth = 0): React.ReactNode => {
+    const commentKey = String(comment.id);
+    return (
+      <View key={commentKey} style={{ paddingVertical: 7, marginLeft: Math.min(depth, 4) * 12 }}>
+        <Text style={{ color: colors.text, fontSize: 12, fontWeight: '800' }}>{comment.author} <Text style={{ color: colors.muted, fontWeight: '400' }}>· {comment.time}</Text></Text>
+        <Text style={{ color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 3 }}>{comment.content}</Text>
+        {canParticipate ? (
+          <Pressable onPress={() => setReplyingTo(current => current === comment.id ? null : comment.id)}
+            style={{ alignSelf: 'flex-start', paddingVertical: 5 }}>
+            <Text style={{ color: colors.primaryAction, fontSize: 11, fontWeight: '700' }}>Reply</Text>
+          </Pressable>
+        ) : null}
+        {canParticipate && replyingTo === comment.id ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+            <TextInput value={replyDrafts[commentKey] ?? ''}
+              onChangeText={value => setReplyDrafts(current => ({ ...current, [commentKey]: value }))}
+              placeholder="Write a reply" placeholderTextColor={colors.muted}
+              style={{ flex: 1, minHeight: 38, color: colors.text, backgroundColor: colors.background, borderRadius: 9, paddingHorizontal: 10, fontSize: 12 }} />
+            <Pressable onPress={() => void sendReply(post, comment)}
+              disabled={!replyDrafts[commentKey]?.trim() || replyBusy === commentKey}>
+              {replyBusy === commentKey ? <ActivityIndicator size="small" color={colors.primaryAction} /> : <Send size={16} color={colors.primaryAction} />}
+            </Pressable>
+          </View>
+        ) : null}
+        {comment.replies.map(reply => renderComment(post, reply, depth + 1))}
+      </View>
+    );
+  };
+
   if (!community) return null;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -185,12 +238,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
                   </View>
                   {expandedPost === post.id ? (
                     <View style={{ marginTop: 12, borderTopWidth: 1, borderColor: colors.border, paddingTop: 10 }}>
-                      {(comments[key] ?? []).map(comment => (
-                        <View key={String(comment.id)} style={{ paddingVertical: 7 }}>
-                          <Text style={{ color: colors.text, fontSize: 12, fontWeight: '800' }}>{comment.author} <Text style={{ color: colors.muted, fontWeight: '400' }}>· {comment.time}</Text></Text>
-                          <Text style={{ color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 3 }}>{comment.content}</Text>
-                        </View>
-                      ))}
+                      {(comments[key] ?? []).map(comment => renderComment(post, comment))}
                       {canParticipate ? (
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
                           <TextInput value={commentDrafts[key] ?? ''} onChangeText={value => setCommentDrafts(current => ({ ...current, [key]: value }))}
