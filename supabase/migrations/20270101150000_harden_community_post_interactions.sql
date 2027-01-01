@@ -85,3 +85,19 @@ using (
   user_id = (select auth.uid())
   and exists (select 1 from public.posts p where p.id = post_likes.post_id and (p.community_id is null or private.is_community_member(p.community_id)))
 );
+
+create policy "Reports must target content visible to reporter"
+on public.content_reports as restrictive
+for insert to authenticated
+with check (
+  target_type not in ('post','comment')
+  or (
+    target_type = 'post'
+    and exists (select 1 from public.posts p where p.id = content_reports.target_id)
+  )
+  or (
+    target_type = 'comment'
+    and exists (select 1 from public.comments c where c.id = content_reports.target_id)
+  )
+);
+
