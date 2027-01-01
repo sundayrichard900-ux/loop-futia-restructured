@@ -2591,6 +2591,16 @@ export default function HomeScreen() {
             profile={profile}
             colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primaryAction: c.primaryAction }}
             onClose={() => setActiveCommunity(null)}
+            onCommunityUpdated={async () => {
+              if (!session?.user.id) return;
+              try {
+                const refreshed = await loadCommunities(session.user.id, communityQuery);
+                setCommunityItems(refreshed);
+                setActiveCommunity(current => refreshed.find(item => item.id === current?.id) ?? current);
+              } catch (error) {
+                setCommunityError(error instanceof Error ? error.message : 'Community details refresh failed.');
+              }
+            }}
           />
           <CommunityRequestsModal
             visible={!!requestsCommunity}
