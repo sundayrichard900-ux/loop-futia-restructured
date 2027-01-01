@@ -101,3 +101,39 @@ export async function loadProfileCommunities(userId: string): Promise<ProfileCom
 }
 
 
+
+export type CommunityMember = {
+  userId: string; displayName: string; username: string; avatarUrl: string | null;
+  role: 'owner' | 'moderator' | 'member'; joinedAt: string;
+};
+
+export async function loadCommunityMembers(communityId: string): Promise<CommunityMember[]> {
+  const { data, error } = await supabase.from('community_members')
+    .select('user_id,role,joined_at,profile:profiles!community_members_user_id_fkey(display_name,username,avatar_url)')
+    .eq('community_id', communityId).eq('status','active')
+    .order('joined_at', { ascending: true }).limit(200);
+  if (error) throw error;
+  return (data ?? []).map(row => {
+    const profile = Array.isArray(row.profile) ? row.profile[0] : row.profile;
+    return {
+      userId: row.user_id,
+      displayName: profile?.display_name ?? 'LOOP member',
+      username: profile?.username ?? '',
+      avatarUrl: profile?.avatar_url ?? null,
+      role: row.role as CommunityMember['role'],
+      joinedAt: row.joined_at,
+    };
+  });
+}
+
+export async function manageCommunityMember(
+  communityId: string,
+  userId: string,
+  action: 'remove' | 'ban' | 'promote_moderator' | 'demote_moderator'
+) {
+  const { data, error } = await supabase.rpc('manage_community_member', {
+    p_community_id: communityId, p_user_id: userId, p_action: action,
+  });
+  if (error) throw error;
+  return data as string;
+}
