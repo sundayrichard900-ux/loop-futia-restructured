@@ -1,4 +1,4 @@
--- Minimal disposable PostgreSQL fixture for the community discussion migration.
+-- Minimal disposable PostgreSQL fixture for community discussions and interactions.
 do $$
 begin
   if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
@@ -34,6 +34,19 @@ create table public.posts (
   tag text not null default 'General',
   community_id uuid references public.communities(id),
   audience text not null default 'everyone'
+);
+create table public.comments (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.posts(id),
+  user_id uuid not null,
+  parent_comment_id uuid references public.comments(id),
+  content text not null,
+  created_at timestamptz not null default now()
+);
+create table public.post_likes (
+  post_id uuid not null references public.posts(id),
+  user_id uuid not null,
+  primary key (post_id,user_id)
 );
 
 create or replace function private.is_community_member(p_community_id uuid)
@@ -90,6 +103,16 @@ for select to authenticated using (
 grant select on public.communities, public.follows to authenticated;
 grant select,insert on public.posts to authenticated;
 
+-- Simulate the existing broad permissive policies; the migration's restrictive
+-- policies must narrow them using the parent post's RLS visibility.
+alter table public.comments enable row level security;
+alter table public.post_likes enable row level security;
+create policy "Fixture baseline comments access" on public.comments
+for all to authenticated using (true) with check (true);
+create policy "Fixture baseline likes access" on public.post_likes
+for all to authenticated using (true) with check (true);
+grant select,insert,update,delete on public.comments,public.post_likes to authenticated;
+
 insert into public.communities(id,privacy) values
 ('10000000-0000-0000-0000-000000000001','open'),
 ('20000000-0000-0000-0000-000000000002','private');
@@ -97,6 +120,12 @@ insert into public.community_members(community_id,user_id,status,role) values
 ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','active','member'),
 ('20000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','active','member'),
 ('20000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003','pending','member');
-insert into public.posts(user_id,content,community_id,audience) values
-('00000000-0000-0000-0000-000000000001','Open discussion seed','10000000-0000-0000-0000-000000000001','everyone'),
-('00000000-0000-0000-0000-000000000001','Private discussion seed','20000000-0000-0000-0000-000000000002','everyone');
+insert into public.posts(id,user_id,content,community_id,audience) values
+('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','Open discussion seed','10000000-0000-0000-0000-000000000001','everyone'),
+('30000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','Private discussion seed','20000000-0000-0000-0000-000000000002','everyone');
+insert into public.comments(post_id,user_id,content) values
+('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','Open comment seed'),
+('30000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','Private comment seed');
+insert into public.post_likes(post_id,user_id) values
+('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001'),
+('30000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001');
