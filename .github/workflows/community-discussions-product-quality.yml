@@ -3,7 +3,7 @@ name: LOOP community discussions product checks
 on:
   push:
     branches:
-      - integration/community-discussions-product
+      - integration/loop-complete-product
     paths:
       - 'lib/social.ts'
       - 'lib/polls.ts'
@@ -16,7 +16,7 @@ on:
       - '.github/workflows/community-discussions-product-quality.yml'
   pull_request:
     branches:
-      - integration/loop-notification-preferences
+      - integration/loop-global-core-features
     paths:
       - 'lib/social.ts'
       - 'lib/polls.ts'
