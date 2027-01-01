@@ -11,6 +11,7 @@ import { CommunityMembersPanel } from './CommunityMembersPanel';
 import { CommunitySettingsModal } from './CommunitySettingsModal';
 import { CommunityInvitesModal } from './CommunityInvitesModal';
 import { CommunityEventsPanel } from './CommunityEventsPanel';
+import { getCommunityConversation } from '../../lib/community-chat';
 import type { Community } from '../../lib/communities';
 
 type CommunityColors = {
@@ -37,9 +38,10 @@ type Props = {
   colors: CommunityColors;
   onClose: () => void;
   onCommunityUpdated?: () => void;
+  onOpenChat?: (conversationId: string) => void;
 };
 
-export function CommunitySpaceModal({ visible, community, userId, profile, colors, onClose, onCommunityUpdated }: Props) {
+export function CommunitySpaceModal({ visible, community, userId, profile, colors, onClose, onCommunityUpdated, onOpenChat }: Props) {
   const [posts, setPosts] = useState<SocialPost[]>([]);
   const [loading, setLoading] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -72,9 +74,24 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   const [showSettings, setShowSettings] = useState(false);
   const [showInvites, setShowInvites] = useState(false);
   const [showEvents, setShowEvents] = useState(false);
+  const [openingChat, setOpeningChat] = useState(false);
   const communityId = community?.id;
   const canParticipate = community?.membership === 'active';
   const canModerate = community?.membership === 'active' && (community.role === 'owner' || community.role === 'moderator');
+
+  const openCommunityChat = async () => {
+    if (!communityId || !canParticipate || !onOpenChat || openingChat) return;
+    setOpeningChat(true);
+    setError('');
+    try {
+      const conversationId = await getCommunityConversation(communityId);
+      onOpenChat(conversationId);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Community chat could not be opened.');
+    } finally {
+      setOpeningChat(false);
+    }
+  };
 
   const refresh = useCallback(async () => {
     if (!communityId || !userId) return;
@@ -351,6 +368,11 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
             <Pressable onPress={() => { setShowEvents(true); setShowMembers(false); setShowModeration(false); }} accessibilityRole="button" accessibilityLabel="Community events" style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
               <CalendarDays size={17} color={colors.primaryAction} />
             </Pressable>
+            {canParticipate ? (
+              <Pressable onPress={() => void openCommunityChat()} disabled={openingChat} accessibilityRole="button" accessibilityLabel="Open community chat" style={{ paddingVertical: 6, paddingHorizontal: 8, opacity: openingChat ? 0.5 : 1 }}>
+                {openingChat ? <ActivityIndicator size="small" color={colors.primaryAction} /> : <MessageCircle size={17} color={colors.primaryAction} />}
+              </Pressable>
+            ) : null}
             <Text style={{ color: colors.muted, fontSize: 11 }}>{community.memberCount} members</Text>
             {canModerate ? (
               <>
