@@ -63,3 +63,8 @@ Do not deploy these functions or apply either migration until the provider's cur
 4. Implement provider-specific quota accounting; keep Cloudflare excluded until its free-neuron budget can be enforced and independently verified. Then review account-level privacy and model terms.
 5. Implement and verify the reported-public-post lookup and human review queue; explicitly exclude private messages and community/private or follower-only posts.
 6. Keep AI recommendations advisory; moderators make the final decision.
+
+
+## Admin telemetry
+
+The admin-only `loop-ai-admin-telemetry` Edge Function verifies the caller's current platform role and requires `admin`; moderator-only accounts are denied. It reads a bounded, metadata-only snapshot through a service-role-only RPC. The snapshot includes runtime flags, approved providers, request/token bucket totals, provider budget limits and at most 50 usage events from the previous 30 days. It excludes prompts, post text, reports, private messages, private community content and user identifiers. The mobile AI Operations screen is read-only and is linked from the moderation area only for platform admins. The RPC is not executable by `anon` or `authenticated` roles. The telemetry migration is part of PR #8 and must not be applied to production without the separate migration approval.
