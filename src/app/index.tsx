@@ -34,7 +34,7 @@ import { CommunityResourcesPanel } from '@/components/CommunityResourcesPanel';
 import { getCommunityConversation } from '../../lib/community-chat';
 import { InterestOnboardingModal } from '@/components/InterestOnboardingModal';
 import { StoriesStrip } from '@/components/StoriesStrip';
-import { createClientMessageId, loadConversations, loadMessages, flushQueuedMessages, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, setConversationPinned, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
+import { createClientMessageId, loadConversations, loadMessages, flushQueuedMessages, editMessage, deleteMessage, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, setConversationPinned, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
 import { loadCommunities, joinCommunity, leaveCommunity, createCommunityInvite, redeemCommunityInvite, isPlatformAdmin, setCommunityDirectoryApproval, type Community } from '../../lib/communities';
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages, clearExpiredCache } from '../../lib/offline-cache';
 import { loadNotifications, loadNotificationPreferences, saveNotificationPreferences, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification, type NotificationPreferences } from '../../lib/notifications';
@@ -226,6 +226,7 @@ export default function HomeScreen() {
   const [chatRecording, setChatRecording] = useState(false);
   const [chatWaveform, setChatWaveform] = useState<number[]>([]);
   const [chatReplyTo, setChatReplyTo] = useState<ChatMessage | null>(null);
+  const [editingChatMessage, setEditingChatMessage] = useState<ChatMessage | null>(null);
   const [chatTypingIds, setChatTypingIds] = useState<string[]>([]);
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [notifications, setNotifications] = useState<LoopNotification[]>([]);
@@ -2161,6 +2162,58 @@ export default function HomeScreen() {
     } finally { setChatSending(false); }
   };
 
+  const saveEditedChatMessage = async () => {
+    if (!editingChatMessage || !selectedChat || !chatDraft.trim()) return;
+    try {
+      await editMessage(editingChatMessage.id, chatDraft);
+      const updatedAt = new Date().toISOString();
+      setChatMessages(current => {
+        const next = { ...current, [selectedChat]: (current[selectedChat] ?? []).map(message =>
+          message.id === editingChatMessage.id ? { ...message, body: chatDraft.trim(), editedAt: updatedAt } : message
+        ) };
+        if (session?.user.id) void cacheValue('messages:' + session.user.id + ':' + selectedChat, next[selectedChat]).catch(() => undefined);
+        return next;
+      });
+      setEditingChatMessage(null);
+      setChatDraft('');
+      setChatError('');
+    } catch (error) {
+      setChatError(error instanceof Error ? error.message : 'Message could not be edited.');
+    }
+  };
+
+  const showChatMessageActions = (message: ChatMessage) => {
+    if (message.senderId !== session?.user.id || message.status !== 'sent' || message.deletedAt) {
+      setChatReplyTo(message);
+      return;
+    }
+    const actions: Array<{ text: string; style?: 'destructive' | 'cancel'; onPress?: () => void }> = [];
+    if (message.type === 'text' && message.body.trim()) actions.push({
+      text: 'Edit message',
+      onPress: () => { setEditingChatMessage(message); setChatDraft(message.body); },
+    });
+    actions.push({
+      text: 'Delete message', style: 'destructive',
+      onPress: () => Alert.alert('Delete message?', 'This removes the message for everyone in this conversation.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: async () => {
+          try {
+            await deleteMessage(message.id);
+            setChatMessages(current => {
+              const next = { ...current, [message.conversationId]: (current[message.conversationId] ?? []).map(item =>
+                item.id === message.id ? { ...item, body: '', media: [], deletedAt: new Date().toISOString() } : item
+              ) };
+              if (session?.user.id) void cacheValue('messages:' + session.user.id + ':' + message.conversationId, next[message.conversationId]).catch(() => undefined);
+              return next;
+            });
+          } catch (error) { setChatError(error instanceof Error ? error.message : 'Message could not be deleted.'); }
+        } },
+      ]),
+    });
+    actions.push({ text: 'Cancel', style: 'cancel' });
+    Alert.alert('Message options', undefined, actions);
+  };
+
   const sendChatMessage = async (retryMessage?: ChatMessage) => {
     const content = retryMessage?.body ?? chatDraft.trim();
     if ((!content && !(retryMessage?.media.length)) || !selectedChat || !session?.user.id || chatSending) return;
@@ -2414,15 +2467,15 @@ export default function HomeScreen() {
                 const mine = message.senderId === session?.user.id;
                 const reply = message.replyToId ? messages.find(item => item.id === message.replyToId) : null;
                 return (
-                  <Pressable key={message.clientMessageId} onLongPress={() => setChatReplyTo(message)} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: mine ? c.primaryAction : c.chatBubble, padding: 12, borderRadius: 13, borderWidth: message.status === 'failed' ? 1 : 0, borderColor: '#D94848' }}>
+                  <Pressable key={message.clientMessageId} onLongPress={() => showChatMessageActions(message)} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: mine ? c.primaryAction : c.chatBubble, padding: 12, borderRadius: 13, borderWidth: message.status === 'failed' ? 1 : 0, borderColor: '#D94848' }}>
                     {reply ? <View style={{ borderLeftWidth: 2, borderLeftColor: mine ? '#FFFFFF99' : c.primary, paddingLeft: 8, marginBottom: 7 }}><Text numberOfLines={1} style={{ color: mine ? '#FFFFFFBB' : c.muted, fontSize: 10 }}>{reply.senderName}: {reply.body}</Text></View> : null}
                     {message.type === 'image' && message.media[0]?.url ? <Image source={{ uri: message.media[0].url }} style={{ width: 210, height: Math.max(100, Math.min(230, 210 / (message.media[0]?.aspectRatio ?? 1.25))), borderRadius: 9, marginBottom: 7 }} resizeMode="contain" /> : null}
                     {message.type === 'audio' && message.media[0]?.path ? (
                       <VoiceMessagePlayer path={message.media[0].path} waveform={message.media[0].waveform} mine={mine} />
                     ) : null}
-                    {message.body ? <Text style={{ color: mine ? '#FFFFFF' : c.text, fontSize: 14, lineHeight: 20 }}>{message.body}</Text> : null}
+                    {message.deletedAt ? <Text style={{ color: mine ? '#FFFFFFBB' : c.muted, fontSize: 13, fontStyle: 'italic' }}>This message was deleted</Text> : message.body ? <Text style={{ color: mine ? '#FFFFFF' : c.text, fontSize: 14, lineHeight: 20 }}>{message.body}</Text> : null}
                     <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 7, marginTop: 5 }}>
-                      <Text style={{ color: mine ? '#FFFFFFBB' : c.muted, fontSize: 9 }}>{new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+                      <Text style={{ color: mine ? '#FFFFFFBB' : c.muted, fontSize: 9 }}>{new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}{message.editedAt && !message.deletedAt ? ' · Edited' : ''}</Text>
                       {mine && message.readAt ? <Text style={{ color: '#BCE6FF', fontSize: 9 }}>Seen</Text> : null}
                       {message.status === 'sending' ? <Text style={{ color: mine ? '#FFFFFFBB' : c.muted, fontSize: 9 }}>Sending</Text> : null}
                       {message.status === 'failed' ? <Pressable onPress={() => retryMessage(message)}><Text style={{ color: '#FFB7B7', fontSize: 10, fontWeight: '800' }}>Retry</Text></Pressable> : null}
@@ -2433,6 +2486,7 @@ export default function HomeScreen() {
               })}
               {chatTypingIds.length > 0 ? <Text style={{ color: c.muted, fontSize: 11 }}>Someone is typing…</Text> : null}
             </ScrollView>
+            {editingChatMessage ? <View style={{ flexDirection: 'row', alignItems: 'center', padding: 9, backgroundColor: c.surfaceAlt, borderRadius: 9, marginBottom: 8 }}><Text style={{ color: c.primary, flex: 1, fontSize: 11, fontWeight: '800' }}>Editing message</Text><Pressable onPress={() => { setEditingChatMessage(null); setChatDraft(''); }}><X size={17} color={c.muted} /></Pressable></View> : null}
             {chatReplyTo ? <View style={{ flexDirection: 'row', alignItems: 'center', padding: 9, backgroundColor: c.surfaceAlt, borderRadius: 9, marginBottom: 8 }}>
               <View style={{ flex: 1 }}><Text style={{ color: c.primary, fontSize: 10, fontWeight: '800' }}>Replying to {chatReplyTo.senderName}</Text><Text numberOfLines={1} style={{ color: c.muted, fontSize: 11 }}>{chatReplyTo.body || 'Attachment'}</Text></View>
               <Pressable onPress={() => setChatReplyTo(null)}><X size={17} color={c.muted} /></Pressable>
@@ -2446,9 +2500,9 @@ export default function HomeScreen() {
                 disabled={chatSending} style={{ width: 38, height: 44, alignItems: 'center', justifyContent: 'center' }}>
                 {chatRecording ? <View style={{ width: 13, height: 13, borderRadius: 3, backgroundColor: '#D94848' }} /> : <Mic size={19} color={c.primary} />}
               </Pressable>
-              <TextInput value={chatDraft} onChangeText={handleChatDraftChange} placeholder={chatRecording ? 'Recording voice note…' : 'Write a message...'} editable={!chatRecording} placeholderTextColor={c.muted} multiline style={{ flex: 1, minHeight: 44, maxHeight: 100, color: c.text, backgroundColor: c.surfaceAlt, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10 }} />
-              <Pressable onPress={() => void sendChatMessage()} disabled={!chatDraft.trim() || chatSending || chatRecording} style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primaryAction, opacity: chatDraft.trim() && !chatSending && !chatRecording ? 1 : 0.45 }}>
-                {chatSending ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Send size={18} color="#FFFFFF" />}
+              <TextInput value={chatDraft} onChangeText={handleChatDraftChange} placeholder={editingChatMessage ? 'Edit your message…' : chatRecording ? 'Recording voice note…' : 'Write a message...'} editable={!chatRecording} placeholderTextColor={c.muted} multiline style={{ flex: 1, minHeight: 44, maxHeight: 100, color: c.text, backgroundColor: c.surfaceAlt, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10 }} />
+              <Pressable onPress={() => editingChatMessage ? void saveEditedChatMessage() : void sendChatMessage()} disabled={!chatDraft.trim() || chatSending || chatRecording} style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primaryAction, opacity: chatDraft.trim() && !chatSending && !chatRecording ? 1 : 0.45 }}>
+                {chatSending ? <ActivityIndicator color="#FFFFFF" size="small" /> : editingChatMessage ? <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Save</Text> : <Send size={18} color="#FFFFFF" />}
               </Pressable>
             </View>
           </View>
