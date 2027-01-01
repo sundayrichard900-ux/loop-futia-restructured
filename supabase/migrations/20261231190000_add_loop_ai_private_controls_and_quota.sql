@@ -224,5 +224,5 @@ revoke all on function public.finish_loop_ai_usage(uuid, text, integer, integer,
 
 grant execute on function public.consume_loop_ai_quota(text, text, text, text, integer)
   to service_role;
-grant execute on function public.finish_loop_ai_usage(uuid, text, integer, integer, text, text)
+grant execute on function public.finish_loop_ai_usage(uuid, text, integer, integer, integer, text, text)
   to service_role;

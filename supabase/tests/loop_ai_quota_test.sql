@@ -65,8 +65,8 @@ begin
     v_result.usage_event_id,
     'succeeded',
     25,
-    0,
-    0,
+    19,
+    37,
     'groq',
     'synthetic-model'
   ) then
@@ -77,7 +77,7 @@ begin
   from private.loop_ai_usage_events
   where id = v_result.usage_event_id;
 
-  if v_provider <> 'groq' or v_outcome <> 'succeeded' or v_input_tokens <> 0 then
+  if v_provider <> 'groq' or v_outcome <> 'succeeded' or v_input_tokens <> 37 then
     raise exception 'usage event must retain the actual approved provider and final outcome';
   end if;
 
