@@ -626,6 +626,76 @@ begin
   if not v_denied then raise exception 'Non-member must not manage community members'; end if;
 end $community_member_nonmember$;
 
+-- Community descriptive settings are owner-managed and audited; privacy cannot be altered here.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $community_settings_owner$
+declare v_name text; v_description text; v_category text; v_privacy text; v_count integer;
+begin
+  perform public.update_community_details(
+    '10000000-0000-0000-0000-000000000001',
+    'Updated Community Name',
+    'Updated community description',
+    'Technology'
+  );
+  select name,description,category,privacy
+  into v_name,v_description,v_category,v_privacy
+  from public.communities where id='10000000-0000-0000-0000-000000000001';
+  if v_name <> 'Updated Community Name' or v_description <> 'Updated community description'
+    or v_category <> 'Technology' or v_privacy <> 'open' then
+    raise exception 'Owner update must save details without changing community privacy';
+  end if;
+
+  perform public.update_community_details(
+    '10000000-0000-0000-0000-000000000001',
+    'Updated Community Name',
+    'Updated community description',
+    'Technology'
+  );
+  select count(*) into v_count from public.community_settings_audit
+  where community_id='10000000-0000-0000-0000-000000000001';
+  if v_count <> 1 then raise exception 'Only actual community detail changes should be audited'; end if;
+
+  begin
+    update public.communities set privacy='private'
+    where id='10000000-0000-0000-0000-000000000001';
+    raise exception 'Direct community metadata updates must be denied';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $community_settings_owner$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
+do $community_settings_moderator$
+declare v_denied boolean := false;
+begin
+  begin
+    perform public.update_community_details(
+      '10000000-0000-0000-0000-000000000001',
+      'Moderator attempt',
+      'Should not be saved',
+      'General'
+    );
+  exception when raise_exception then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Moderator must not edit community details'; end if;
+end $community_settings_moderator$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $community_settings_nonmember$
+declare v_denied boolean := false;
+begin
+  begin
+    perform public.update_community_details(
+      '10000000-0000-0000-0000-000000000001',
+      'Visitor attempt',
+      'Should not be saved',
+      'General'
+    );
+  exception when raise_exception then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Non-member must not edit community details'; end if;
+end $community_settings_nonmember$;
+
 select set_config('request.jwt.claim.sub','',false);
 do $anonymous$
 declare v_denied boolean := false;

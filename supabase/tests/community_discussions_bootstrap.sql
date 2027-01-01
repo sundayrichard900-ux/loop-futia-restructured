@@ -23,6 +23,10 @@ create table public.profiles (
 );
 create table public.communities (
   id uuid primary key,
+  name text not null default 'Community',
+  description text not null default '',
+  category text not null default 'General',
+  created_by uuid references public.profiles(id),
   privacy text not null check (privacy in ('open','private'))
 );
 create table public.community_members (
@@ -179,9 +183,9 @@ insert into public.profiles(id,display_name,username) values
 ('00000000-0000-0000-0000-000000000006','Moderator Six','moderatorsix'),
 ('00000000-0000-0000-0000-000000000007','Moderator Seven','moderatorseven');
 
-insert into public.communities(id,privacy) values
-('10000000-0000-0000-0000-000000000001','open'),
-('20000000-0000-0000-0000-000000000002','private');
+insert into public.communities(id,name,description,category,created_by,privacy) values
+('10000000-0000-0000-0000-000000000001','Open Community','An open community','General','00000000-0000-0000-0000-000000000001','open'),
+('20000000-0000-0000-0000-000000000002','Private Community','A private community','Technology','00000000-0000-0000-0000-000000000001','private');
 insert into public.community_members(community_id,user_id,status,role) values
 ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','active','owner'),
 ('20000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','active','owner'),
