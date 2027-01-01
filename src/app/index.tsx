@@ -32,7 +32,7 @@ import { StoriesStrip } from '@/components/StoriesStrip';
 import { createClientMessageId, loadConversations, loadMessages, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, setConversationPinned, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
 import { loadCommunities, loadProfileCommunities, joinCommunity, leaveCommunity, createCommunityInvite, redeemCommunityInvite, type Community, type ProfileCommunity } from '../../lib/communities';
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages, clearExpiredCache } from '../../lib/offline-cache';
-import { loadNotifications, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification } from '../../lib/notifications';
+import { loadNotifications, loadNotificationPreferences, saveNotificationPreferences, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification, type NotificationPreferences } from '../../lib/notifications';
 import { searchLoop, type LoopSearchResults } from '../../lib/search';
 import { registerPushToken, subscribeToPushInteractions, getLastPushInteraction } from '../../lib/push-notifications';
 import { uploadProfileAvatar, uploadPostImage, uploadPostAudio, uploadVoiceNote } from '../../lib/media';
@@ -209,6 +209,17 @@ export default function HomeScreen() {
   const [notifications, setNotifications] = useState<LoopNotification[]>([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationsError, setNotificationsError] = useState('');
+  const [notificationPreferencesOpen, setNotificationPreferencesOpen] = useState(false);
+  const [notificationPreferencesLoading, setNotificationPreferencesLoading] = useState(false);
+  const [notificationPreferencesSaving, setNotificationPreferencesSaving] = useState(false);
+  const [notificationPreferencesError, setNotificationPreferencesError] = useState('');
+  const [notificationPreferencesSaved, setNotificationPreferencesSaved] = useState(false);
+  const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreferences>({
+    push_enabled: true,
+    social_enabled: true,
+    messaging_enabled: true,
+    community_enabled: true,
+  });
   const [interestOnboardingOpen, setInterestOnboardingOpen] = useState(false);
   const typingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTypingUpdate = useRef(0);
@@ -766,6 +777,35 @@ export default function HomeScreen() {
       setPrivacyPreferencesError(error instanceof Error ? error.message : 'Privacy preferences could not be saved.');
     } finally {
       setPrivacyPreferencesSaving(false);
+    }
+  };
+
+  const openNotificationPreferences = async () => {
+    setNotificationPreferencesOpen(true);
+    setNotificationPreferencesLoading(true);
+    setNotificationPreferencesError('');
+    setNotificationPreferencesSaved(false);
+    try {
+      setNotificationPreferences(await loadNotificationPreferences());
+    } catch (error) {
+      setNotificationPreferencesError(error instanceof Error ? error.message : 'Notification preferences could not be loaded.');
+    } finally {
+      setNotificationPreferencesLoading(false);
+    }
+  };
+
+  const saveMyNotificationPreferences = async () => {
+    if (notificationPreferencesSaving) return;
+    setNotificationPreferencesSaving(true);
+    setNotificationPreferencesError('');
+    setNotificationPreferencesSaved(false);
+    try {
+      await saveNotificationPreferences(notificationPreferences);
+      setNotificationPreferencesSaved(true);
+    } catch (error) {
+      setNotificationPreferencesError(error instanceof Error ? error.message : 'Notification preferences could not be saved.');
+    } finally {
+      setNotificationPreferencesSaving(false);
     }
   };
 
@@ -2782,6 +2822,17 @@ export default function HomeScreen() {
                   <ChevronRight size={17} color={c.muted} />
                 </Pressable>
                 <Pressable
+                  accessibilityRole="button"
+                  onPress={() => { void openNotificationPreferences(); }}
+                  style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: c.border, marginTop: 8 }}
+                >
+                  <View>
+                    <Text style={{ color: c.text, fontWeight: '700' }}>Notification preferences</Text>
+                    <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>Control which push alerts LOOP sends</Text>
+                  </View>
+                  <ChevronRight size={17} color={c.muted} />
+                </Pressable>
+                <Pressable
                   onPress={() => setDataSaver(value => !value)}
                   style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
                 >
@@ -2854,6 +2905,93 @@ export default function HomeScreen() {
                     {signingOut ? 'Signing out…' : 'Sign out'}
                   </Text>
                 </Pressable>
+              </ScrollView>
+            </View>
+          </Modal>
+
+          <Modal
+            visible={notificationPreferencesOpen}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setNotificationPreferencesOpen(false)}
+          >
+            <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}>
+              <ScrollView
+                style={{ backgroundColor: c.surface, maxHeight: '82%', borderTopLeftRadius: 22, borderTopRightRadius: 22 }}
+                contentContainerStyle={{ padding: 22 }}
+                keyboardShouldPersistTaps="handled"
+              >
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <View>
+                    <Text style={{ color: c.text, fontSize: 19, fontWeight: '800' }}>Notification preferences</Text>
+                    <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>Choose which push alerts you receive.</Text>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Close notification preferences"
+                    onPress={() => setNotificationPreferencesOpen(false)}
+                    style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <X size={20} color={c.text} />
+                  </Pressable>
+                </View>
+                {notificationPreferencesLoading ? (
+                  <View style={{ paddingVertical: 30, alignItems: 'center' }}>
+                    <ActivityIndicator color={c.primary} />
+                    <Text style={{ color: c.muted, fontSize: 12, marginTop: 10 }}>Loading preferences…</Text>
+                  </View>
+                ) : (
+                  <>
+                    {([
+                      ['push_enabled', 'Push notifications', 'Master switch for all LOOP push alerts.'],
+                      ['social_enabled', 'Social activity', 'Likes, comments, replies, follows and reposts.'],
+                      ['messaging_enabled', 'Messages', 'New direct and group messages.'],
+                      ['community_enabled', 'Communities', 'Membership requests and community approvals.'],
+                    ] as const).map(([key, label, description]) => {
+                      const enabled = notificationPreferences[key];
+                      return (
+                        <Pressable
+                          key={key}
+                          accessibilityRole="switch"
+                          accessibilityLabel={label}
+                          accessibilityState={{ checked: enabled, disabled: notificationPreferencesSaving }}
+                          disabled={notificationPreferencesSaving}
+                          onPress={() => {
+                            setNotificationPreferences(current => ({ ...current, [key]: !current[key] }));
+                            setNotificationPreferencesSaved(false);
+                            setNotificationPreferencesError('');
+                          }}
+                          style={{ minHeight: 68, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, borderBottomWidth: 1, borderColor: c.border, paddingVertical: 10 }}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ color: c.text, fontWeight: '700' }}>{label}</Text>
+                            <Text style={{ color: c.muted, fontSize: 11, lineHeight: 16, marginTop: 3 }}>{description}</Text>
+                          </View>
+                          <View style={{ width: 46, height: 27, borderRadius: 14, padding: 3, backgroundColor: enabled ? c.primary : c.border, justifyContent: 'center' }}>
+                            <View style={{ width: 21, height: 21, borderRadius: 11, backgroundColor: '#FFFFFF', alignSelf: enabled ? 'flex-end' : 'flex-start' }} />
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                    <Text style={{ color: c.muted, fontSize: 11, lineHeight: 17, marginTop: 12 }}>
+                      These settings control remote push delivery. Your in-app notification history remains available. Device-level notification permissions also apply.
+                    </Text>
+                    {!!notificationPreferencesError && (
+                      <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 12, marginTop: 12 }}>{notificationPreferencesError}</Text>
+                    )}
+                    {notificationPreferencesSaved && (
+                      <Text accessibilityRole="text" style={{ color: c.success, fontSize: 12, marginTop: 12 }}>Notification preferences saved.</Text>
+                    )}
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={notificationPreferencesSaving}
+                      onPress={() => { void saveMyNotificationPreferences(); }}
+                      style={{ minHeight: 50, backgroundColor: c.primaryAction, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 18, opacity: notificationPreferencesSaving ? 0.65 : 1 }}
+                    >
+                      {notificationPreferencesSaving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Save preferences</Text>}
+                    </Pressable>
+                  </>
+                )}
               </ScrollView>
             </View>
           </Modal>
