@@ -11,6 +11,7 @@ import { CommunityMembersPanel } from './CommunityMembersPanel';
 import { CommunitySettingsModal } from './CommunitySettingsModal';
 import { CommunityInvitesModal } from './CommunityInvitesModal';
 import { CommunityEventsPanel } from './CommunityEventsPanel';
+import { CommunityInsightsPanel } from './CommunityInsightsPanel';
 import { getCommunityConversation } from '../../lib/community-chat';
 import type { Community } from '../../lib/communities';
 
@@ -75,6 +76,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   const [showInvites, setShowInvites] = useState(false);
   const [showEvents, setShowEvents] = useState(false);
   const [openingChat, setOpeningChat] = useState(false);
+  const [showInsights, setShowInsights] = useState(false);
   const communityId = community?.id;
   const canParticipate = community?.membership === 'active';
   const canModerate = community?.membership === 'active' && (community.role === 'owner' || community.role === 'moderator');
@@ -379,6 +381,9 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
                 <Pressable onPress={() => { setShowMembers(true); setShowModeration(false); }} style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
                   <Text style={{ color: colors.primaryAction, fontSize: 11, fontWeight: '800' }}>Members</Text>
                 </Pressable>
+                <Pressable onPress={() => setShowInsights(true)} style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
+                  <Text style={{ color: colors.primaryAction, fontSize: 11, fontWeight: '800' }}>Insights</Text>
+                </Pressable>
                 <Pressable onPress={() => { setShowModeration(true); setShowMembers(false); }} style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
                   <Text style={{ color: colors.primaryAction, fontSize: 11, fontWeight: '800' }}>Moderation</Text>
                 </Pressable>
@@ -394,7 +399,14 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
             ) : null}
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 36 }}>
-            {showEvents ? (
+            {showInsights ? (
+              <CommunityInsightsPanel
+                communityId={community.id}
+                communityName={community.name}
+                colors={colors}
+                onClose={() => setShowInsights(false)}
+              />
+            ) : showEvents ? (
               <CommunityEventsPanel
                 communityId={community.id}
                 canParticipate={canParticipate}

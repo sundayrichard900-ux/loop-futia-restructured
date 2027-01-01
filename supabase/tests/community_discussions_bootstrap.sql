@@ -76,7 +76,8 @@ create table public.posts (
   content text not null,
   tag text not null default 'General',
   community_id uuid references public.communities(id),
-  audience text not null default 'everyone'
+  audience text not null default 'everyone',
+  created_at timestamptz not null default now()
 );
 create table public.comments (
   id uuid primary key default gen_random_uuid(),
@@ -89,6 +90,7 @@ create table public.comments (
 create table public.post_likes (
   post_id uuid not null references public.posts(id),
   user_id uuid not null,
+  created_at timestamptz not null default now(),
   primary key (post_id,user_id)
 );
 create table public.post_polls (
