@@ -17,8 +17,14 @@ export interface ClassificationInput {
   reportReason?: string;
 }
 
+export interface ProviderUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export interface ClassificationProvider {
   readonly name: string;
+  readonly usage?: ProviderUsage | null;
   classify(input: ClassificationInput): Promise<ContentClassification>;
 }
 

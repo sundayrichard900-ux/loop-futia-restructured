@@ -17,11 +17,13 @@ Deno.test("normalizes a valid Groq response", async () => {
           }),
         },
       }],
+      usage: { prompt_tokens: 37, completion_tokens: 19, total_tokens: 56 },
     }), { status: 200 }),
   });
   const result = await provider.classify({ content: "Synthetic promotional post." });
   assertEquals(result.labels, ["spam"]);
   assertEquals(result.confidence, 0.87);
+  assertEquals(provider.usage, { inputTokens: 37, outputTokens: 19 });
 });
 
 Deno.test("fails closed when provider configuration is missing", async () => {

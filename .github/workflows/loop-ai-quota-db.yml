@@ -1,0 +1,52 @@
+name: LOOP AI quota database checks
+
+on:
+  push:
+    branches:
+      - feature/loop-ai-provider-routing
+  pull_request:
+    branches:
+      - feature/loop-moderation-review-queue
+
+jobs:
+  quota-database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: loop_ai_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d loop_ai_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Create Supabase role fixtures
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d loop_ai_test -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN;"
+          psql -h localhost -U postgres -d loop_ai_test -v ON_ERROR_STOP=1 -c "CREATE ROLE authenticated NOLOGIN;"
+          psql -h localhost -U postgres -d loop_ai_test -v ON_ERROR_STOP=1 -c "CREATE ROLE service_role NOLOGIN BYPASSRLS;"
+
+      - name: Apply AI quota migration to disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d loop_ai_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261231190000_add_loop_ai_private_controls_and_quota.sql
+
+      - name: Apply admin telemetry migration to disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d loop_ai_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270101000000_add_loop_ai_admin_telemetry.sql
+
+      - name: Test quota controls and provider allowlist
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d loop_ai_test -v ON_ERROR_STOP=1 -f supabase/tests/loop_ai_quota_test.sql

@@ -4,7 +4,7 @@ import {
   StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { router } from 'expo-router';
-import { ArrowLeft, ShieldCheck, AlertTriangle, CheckCircle2, XCircle } from 'lucide-react-native';
+import { ArrowLeft, ShieldCheck, AlertTriangle, CheckCircle2, XCircle, Cpu } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppearance } from '@/contexts/appearance-context';
 import { useAuth } from '../../lib/auth';
@@ -184,7 +184,11 @@ export default function ModerationScreen() {
           <Text style={[styles.heading, { color: text, fontFamily }]}>Moderation queue</Text>
           <Text style={[styles.small, { color: muted, fontFamily }]}>{role === 'admin' ? 'Platform admin' : 'Platform moderator'} · Public posts only</Text>
         </View>
-        <ShieldCheck size={22} color={colors.primary} />
+        {role === "admin" ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Open AI operations" onPress={() => router.push("/ai-operations")} style={styles.backButton}>
+            <Cpu size={21} color={colors.primary} />
+          </Pressable>
+        ) : <ShieldCheck size={22} color={colors.primary} /> }
       </View>
 
       <ScrollView

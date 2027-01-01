@@ -8,6 +8,7 @@ on:
       - feature/production-frontend-refactor
       - feature/loop-ai-foundation
       - feature/loop-moderation-review-queue
+      - feature/loop-ai-provider-routing
       - feature/loop-moderation-admin-ui
   pull_request:
     branches:
@@ -35,6 +36,27 @@ jobs:
 
       # Supabase Edge Functions use the Deno runtime and are checked separately.
       # Theme, auth, composer and route code are covered by this Expo TypeScript check.
+      - name: Inventory dependency vulnerabilities
+        run: |
+          npm audit --json > npm-audit.json || true
+          node <<'NODE'
+          const fs = require('node:fs');
+          const audit = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8'));
+          console.log('Vulnerability totals:', JSON.stringify(audit.metadata?.vulnerabilities ?? {}));
+          for (const [name, item] of Object.entries(audit.vulnerabilities ?? {})) {
+            console.log(JSON.stringify({
+              name,
+              severity: item.severity,
+              direct: item.isDirect,
+              range: item.range,
+              via: item.via.map(v => typeof v === 'string' ? v : {
+                name: v.name, title: v.title, range: v.range, url: v.url
+              }),
+              fixAvailable: item.fixAvailable
+            }));
+          }
+          NODE
+
       - name: Check Expo package compatibility
         run: npx expo install --check
       - name: Type-check
@@ -49,7 +71,7 @@ jobs:
           deno-version: v2.x
 
       - name: Type-check Edge Functions
-        run: deno check supabase/functions/loop-ai-gateway/index.ts supabase/functions/loop-ai-moderator-check/index.ts supabase/functions/loop-moderation-review/index.ts supabase/functions/_shared/ai/contracts_test.ts supabase/functions/_shared/ai/groq-provider_test.ts supabase/functions/_shared/moderation/moderator-auth_test.ts supabase/functions/_shared/moderation/review-queue-input_test.ts
+        run: deno check supabase/functions/loop-ai-gateway/index.ts supabase/functions/loop-ai-moderator-check/index.ts supabase/functions/loop-ai-admin-telemetry/index.ts supabase/functions/loop-moderation-review/index.ts supabase/functions/_shared/ai/contracts_test.ts supabase/functions/_shared/ai/groq-provider_test.ts supabase/functions/_shared/ai/provider-router_test.ts supabase/functions/_shared/ai/cloudflare-provider_test.ts supabase/functions/_shared/moderation/moderator-auth_test.ts supabase/functions/_shared/moderation/review-queue-input_test.ts
 
       - name: Test AI provider contracts
         run: deno test --allow-env supabase/functions/_shared/ai supabase/functions/_shared/moderation
