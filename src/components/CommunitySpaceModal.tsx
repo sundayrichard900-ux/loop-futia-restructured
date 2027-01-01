@@ -69,7 +69,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   const publish = async () => {
     const content = draft.trim();
     const cleanOptions = pollOptions.map(option => option.trim());
-    if (!community || !content || publishing) return;
+    if (!community || !canParticipate || !content || publishing) return;
     if (pollEnabled && (!pollQuestion.trim() || cleanOptions.length < 2 || cleanOptions.some(option => !option))) {
       setError('Add a question and at least two poll options.');
       return;
@@ -103,6 +103,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   };
 
   const toggleLike = async (post: SocialPost) => {
+    if (!canParticipate) return;
     const liked = !post.liked;
     setPosts(current => current.map(item => item.id === post.id
       ? { ...item, liked, likes: Math.max(0, item.likes + (liked ? 1 : -1)) } : item));
@@ -167,7 +168,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   const sendComment = async (post: SocialPost) => {
     const key = String(post.id);
     const content = (commentDrafts[key] ?? '').trim();
-    if (!content || commentBusy || !userId) return;
+    if (!content || commentBusy || !userId || !canParticipate) return;
     setCommentBusy(key);
     try {
       await createComment(post.id, userId, content, null, profile);
