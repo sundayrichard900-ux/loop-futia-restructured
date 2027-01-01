@@ -132,7 +132,7 @@ export function CommunityInvitesModal({ visible, communityId, communityName, col
           </View>
           {loading ? <ActivityIndicator color={colors.primaryAction} style={{ marginTop: 16 }} /> : null}
           {invites.map(invite => {
-            const expired = !!invite.expiresAt && new Date(invite.expiresAt).getTime() <= Date.now();
+            const expired = invite.isExpired;
             const exhausted = invite.maxUses !== null && invite.uses >= invite.maxUses;
             const status = expired ? 'Expired' : exhausted ? 'Limit reached' : 'Active';
             return (
