@@ -309,6 +309,36 @@ begin
 end
 $non_member_limits$;
 
+-- Ownership transfer is atomic and requires the sole active owner.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $ownership_transfer$
+declare v_actor_role text; v_target_role text; v_denied boolean := false;
+begin
+  perform public.transfer_community_ownership(
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000004'
+  );
+  select role into v_actor_role from public.community_members
+  where community_id='10000000-0000-0000-0000-000000000001'
+    and user_id='00000000-0000-0000-0000-000000000001';
+  select role into v_target_role from public.community_members
+  where community_id='10000000-0000-0000-0000-000000000001'
+    and user_id='00000000-0000-0000-0000-000000000004';
+  if v_actor_role <> 'moderator' or v_target_role <> 'owner' then
+    raise exception 'Ownership transfer must promote the target and demote the former owner';
+  end if;
+
+  begin
+    perform public.transfer_community_ownership(
+      '10000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000005'
+    );
+  exception when raise_exception then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Former owner must not transfer ownership again'; end if;
+end
+$ownership_transfer$;
+
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 do $audit_owner$
@@ -316,7 +346,7 @@ declare v_count integer; v_denied boolean := false;
 begin
   select count(*) into v_count from public.community_moderation_events
   where community_id='10000000-0000-0000-0000-000000000001';
-  if v_count <> 3 then raise exception 'Community owner should see all successful moderation events; found %',v_count; end if;
+  if v_count <> 4 then raise exception 'Community moderator should see all successful moderation events including ownership transfer; found %',v_count; end if;
   begin
     insert into public.community_moderation_events(community_id,actor_id,target_user_id,action)
     values(

@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, View } from 're
 import { ThemedText as Text } from './ThemedText';
 import { X, ShieldCheck, UserMinus, Ban, ChevronDown, History, ArrowLeft } from 'lucide-react-native';
 import { Avatar } from './Avatar';
-import { loadCommunityMembers, loadCommunityModerationEvents, manageCommunityMember, type CommunityMember, type CommunityModerationEvent } from '../../lib/communities';
+import { loadCommunityMembers, loadCommunityModerationEvents, manageCommunityMember, transferCommunityOwnership, type CommunityMember, type CommunityModerationEvent } from '../../lib/communities';
 
 type Props = {
   visible: boolean;
@@ -49,6 +49,33 @@ export function CommunityMembersModal({ visible, communityId, communityName, cur
     try { setEvents(await loadCommunityModerationEvents(communityId)); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Moderation history could not be loaded.'); }
     finally { setHistoryLoading(false); }
+  };
+
+  const transferOwnership = (member: CommunityMember) => {
+    if (!communityId || currentRole !== 'owner' || member.role === 'owner') return;
+    Alert.alert(
+      'Transfer community ownership',
+      `Make ${member.displayName} the new owner? You will become a moderator and lose owner-only controls.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Transfer ownership', style: 'destructive', onPress: () => {
+          void (async () => {
+            setBusyIds(current => ({ ...current, [member.userId]: true }));
+            setError('');
+            try {
+              await transferCommunityOwnership(communityId, member.userId);
+              await refresh();
+              onUpdated();
+              onClose();
+            } catch (cause) {
+              setError(cause instanceof Error ? cause.message : 'Ownership could not be transferred.');
+            } finally {
+              setBusyIds(current => ({ ...current, [member.userId]: false }));
+            }
+          })();
+        } },
+      ]
+    );
   };
 
   const perform = async (member: CommunityMember, action: 'remove' | 'ban' | 'promote_moderator' | 'demote_moderator') => {
@@ -142,6 +169,12 @@ export function CommunityMembersModal({ visible, communityId, communityName, cur
                         style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                         <ShieldCheck size={13} color={colors.primaryAction} />
                         <Text style={{ color: colors.text, fontSize: 10, fontWeight: '700' }}>Make moderator</Text>
+                      </Pressable>
+                    ) : null}
+                    {currentRole === 'owner' && member.role !== 'owner' ? (
+                      <Pressable onPress={() => transferOwnership(member)} disabled={!!busyIds[member.userId]}
+                        style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: colors.border }}>
+                        <Text style={{ color: colors.primaryAction, fontSize: 10, fontWeight: '700' }}>Transfer ownership</Text>
                       </Pressable>
                     ) : null}
                     {currentRole === 'owner' && member.role === 'moderator' ? (
