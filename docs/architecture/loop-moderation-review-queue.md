@@ -44,8 +44,9 @@ The pgTAP suite at `supabase/tests/loop_public_post_review_queue_test.sql` creat
 - Atomic report status and audit-row recording, including moderator identity and rationale.
 - Rejection of duplicate decisions and decisions against follower-only posts.
 
-Run it only after applying the migration to an isolated local or Supabase development database with the repository migrations:
-`supabase test db`
+The GitHub Actions workflow `.github/workflows/moderation-database.yml` runs this suite against an ephemeral Supabase PostgreSQL 17 image. It first creates a small, data-free schema baseline in `supabase/tests/fixtures/loop_public_post_review_queue_baseline.sql`, then applies only the review-queue migration and runs this pgTAP suite. No hosted Supabase project, production data, or paid database branch is used.
+
+This is a focused integration harness for the migration's table contracts, SQL permissions, public-post filtering, decisions and audit writes. It is not a full replay of LOOP's migration history or a complete Supabase Auth stack; the baseline intentionally models only the tables this feature uses. A full-history migration test and two-session concurrency test remain separate work.
 
 Concurrent transaction/lock behavior still requires a two-session integration test; the pgTAP suite verifies the single-transaction authorization and decision invariants.
 
