@@ -55,7 +55,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
     setPublishing(true);
     setError('');
     try {
-      const post = await createCommunityPost(community.id, content, profile);
+      const post = await createCommunityPost(community.id, content, userId, profile);
       setPosts(current => [post, ...current]);
       setDraft('');
     } catch (cause) {
