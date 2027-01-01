@@ -30,7 +30,7 @@ begin
   where conversation_id = p_conversation_id
     and user_id = v_user_id;
 
-  insert into public.message_receipts (message_id, user_id, delivered_at, read_at)
+  insert into public.message_receipts as existing (message_id, user_id, delivered_at, read_at)
   select m.id, v_user_id, v_now, v_now
   from public.messages m
   where m.conversation_id = p_conversation_id
@@ -40,8 +40,8 @@ begin
     and not private.is_blocked(m.sender_id)
     and not private.is_muted(m.sender_id)
   on conflict (message_id, user_id) do update
-  set delivered_at = coalesce(public.message_receipts.delivered_at, excluded.delivered_at),
-      read_at = coalesce(public.message_receipts.read_at, excluded.read_at);
+  set delivered_at = coalesce(existing.delivered_at, excluded.delivered_at),
+      read_at = coalesce(existing.read_at, excluded.read_at);
 end;
 $$;
 
