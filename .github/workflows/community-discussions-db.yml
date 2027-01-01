@@ -6,6 +6,7 @@ on:
       - feature/community-discussions
       - feature/community-post-pinning
       - feature/community-polls
+      - feature/community-moderation-queue
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/**'
@@ -21,6 +22,7 @@ on:
       - feature/production-frontend-refactor
       - feature/community-discussions
       - feature/community-post-pinning
+      - feature/community-polls
       - main
     paths:
       - 'supabase/migrations/**'
@@ -64,6 +66,9 @@ jobs:
 
       - name: Apply community polls migration
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101180000_add_community_polls.sql
+
+      - name: Apply community moderation queue migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101190000_add_community_moderation_queue.sql
 
       - name: Verify member access, private visibility and interaction restrictions
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_discussions_access.sql
