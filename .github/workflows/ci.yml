@@ -6,10 +6,12 @@ on:
       - feature/global-platform-privacy-trust-auth
       - feature/customizable-accent-themes
       - feature/production-frontend-refactor
+      - 'perf/**'
   pull_request:
     branches:
       - main
       - feature/customizable-accent-themes
+      - feature/production-frontend-refactor
 
 jobs:
   quality:
