@@ -356,6 +356,106 @@ begin
   if v_count <> 1 then raise exception 'Reporters should see only their own report after moderation'; end if;
 end $community_reporter_privacy$;
 
+-- Community members and roles are visible to moderators; only owners can appoint moderators.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+do $member_directory_member$
+declare v_denied boolean := false;
+begin
+  begin
+    perform * from public.get_community_member_directory('10000000-0000-0000-0000-000000000001',100);
+  exception when raise_exception then
+    if sqlerrm = 'Community moderator access required' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Ordinary members must not access the moderator member directory'; end if;
+end $member_directory_member$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
+do $member_moderator$
+declare v_count integer; v_denied boolean := false;
+begin
+  select count(*) into v_count
+  from public.get_community_member_directory('10000000-0000-0000-0000-000000000001',100);
+  if v_count <> 5 then raise exception 'Moderator should see active members only'; end if;
+
+  begin
+    perform public.set_community_member_role(
+      '10000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000004',
+      'moderator'
+    );
+  exception when raise_exception then
+    if sqlerrm = 'Community owner access required' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Moderators must not appoint other moderators'; end if;
+end $member_moderator$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $member_owner$
+declare
+  v_count integer;
+  v_denied boolean := false;
+begin
+  select count(*) into v_count
+  from public.get_community_member_directory('10000000-0000-0000-0000-000000000001',100);
+  if v_count <> 5 then raise exception 'Owner should see the active community member directory'; end if;
+
+  perform public.set_community_member_role(
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000004',
+    'moderator'
+  );
+  perform public.set_community_member_role(
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000004',
+    'member'
+  );
+
+  v_denied := false;
+  begin
+    perform public.set_community_member_role(
+      '10000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000001',
+      'member'
+    );
+  exception when raise_exception then
+    if sqlerrm = 'You cannot change your own community role' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Owner must not demote their own owner role'; end if;
+
+  v_denied := false;
+  begin
+    perform public.set_community_member_role(
+      '10000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000004',
+      'owner'
+    );
+  exception when raise_exception then
+    if sqlerrm = 'Only member and moderator roles can be assigned' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Owner role must not be assignable through moderator management'; end if;
+
+  begin
+    update public.community_members set role='moderator'
+    where community_id='10000000-0000-0000-0000-000000000001'
+      and user_id='00000000-0000-0000-0000-000000000004';
+    raise exception 'Direct community role updates must be denied';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  select count(*) into v_count from public.community_role_changes
+  where community_id='10000000-0000-0000-0000-000000000001';
+  if v_count <> 2 then raise exception 'Role changes should be audited'; end if;
+end $member_owner$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $member_audit_privacy$
+declare v_count integer;
+begin
+  select count(*) into v_count from public.community_role_changes;
+  if v_count <> 0 then raise exception 'Non-members must not read community role-change audit'; end if;
+end $member_audit_privacy$;
+
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
 do $$
 declare v_denied boolean := false; v_count integer;
