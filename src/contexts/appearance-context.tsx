@@ -26,6 +26,16 @@ type StoredPreferences = PreferenceValues & { userId: string | null; updatedAt?:
 const defaults: PreferenceValues = { appearanceMode: 'system', accentTheme: 'blue', fontTheme: 'system' };
 const AppearanceContext = createContext<AppearanceContextValue | null>(null);
 const preferenceKey = (userId: string | null) => 'appearance-preferences:' + (userId ?? 'device');
+const legacyFontMap: Record<string, FontTheme> = {
+  thin: 'interLight', light: 'interLight', regular: 'inter', medium: 'interSemiBold',
+  bold: 'interSemiBold', black: 'interBlack', condensed: 'oswald', serif: 'playfair',
+  display: 'playfair', casual: 'poppins', script: 'dancingScript', mono: 'spaceMono',
+};
+const normalizeFontTheme = (value: unknown): FontTheme =>
+  typeof value === 'string' && value in FontThemes
+    ? value as FontTheme
+    : typeof value === 'string' ? legacyFontMap[value] ?? 'system' : 'system';
+
 
 export function AppearanceProvider({ userId, children }: { userId: string | null; children: ReactNode }) {
   const systemColorScheme = useColorScheme();
@@ -45,7 +55,7 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
       try { cached = await readCachedValue<StoredPreferences>(preferenceKey(userId)); }
       catch (error) { console.warn('Local appearance settings could not be read:', error); }
       if (!active || version !== preferenceLoadVersion.current) return;
-      if (cached) setStoredPreferences({ ...defaults, ...cached, userId });
+      if (cached) setStoredPreferences({ ...defaults, ...cached, fontTheme: normalizeFontTheme(cached.fontTheme), userId });
       if (!userId) return;
 
       const { data, error } = await supabase
@@ -61,7 +71,7 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
       const remote: PreferenceValues = {
         appearanceMode: data?.appearance_mode === 'light' || data?.appearance_mode === 'dark' || data?.appearance_mode === 'system' ? data.appearance_mode : cached?.appearanceMode ?? defaults.appearanceMode,
         accentTheme: data?.accent_theme && data.accent_theme in AccentThemes ? data.accent_theme as AccentTheme : cached?.accentTheme ?? defaults.accentTheme,
-        fontTheme: data?.font_theme && data.font_theme in FontThemes ? data.font_theme as FontTheme : cached?.fontTheme ?? defaults.fontTheme,
+        fontTheme: normalizeFontTheme(data?.font_theme ?? cached?.fontTheme),
       };
       // A newer local choice must survive a failed cloud write (for example,
       // while the database font constraint migration is still unapplied).
@@ -85,7 +95,7 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
       try { cached = await readCachedValue<StoredPreferences>(key); } catch (error) {
         console.warn('Local appearance settings could not be read:', error);
       }
-      const next: StoredPreferences = { ...defaults, ...(cached ?? {}), ...patch, userId, updatedAt: new Date().toISOString() };
+      const next: StoredPreferences = { ...defaults, ...(cached ?? {}), ...patch, fontTheme: normalizeFontTheme(patch.fontTheme ?? cached?.fontTheme), userId, updatedAt: new Date().toISOString() };
       try { await cacheValue(key, next); } catch (error) {
         console.warn('Local appearance settings could not be saved:', error);
       }
