@@ -631,6 +631,68 @@ export async function loadProfileStats(
   };
 }
 
+
+export type CreatorAnalytics = {
+  periodDays: number;
+  posts: number;
+  likes: number;
+  comments: number;
+  topPost: { content: string; engagements: number } | null;
+};
+
+export async function loadCreatorAnalytics(profileId: string): Promise<CreatorAnalytics> {
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const rows: Array<{ id: string | number; content: string; created_at: string }> = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await supabase.from('posts')
+      .select('id,content,created_at')
+      .eq('user_id', profileId)
+      .gte('created_at', since)
+      .order('created_at', { ascending: false })
+      .range(offset, offset + 499);
+    if (error) throw error;
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < 500) break;
+  }
+  if (!rows.length) return { periodDays: 30, posts: 0, likes: 0, comments: 0, topPost: null };
+
+  const likeCounts = new Map<string, number>();
+  const commentCounts = new Map<string, number>();
+  const chunks: string[][] = [];
+  for (let i = 0; i < rows.length; i += 100) chunks.push(rows.slice(i, i + 100).map(row => String(row.id)));
+
+  for (const ids of chunks) {
+    for (const [table, counts] of [['post_likes', likeCounts], ['comments', commentCounts]] as const) {
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await supabase.from(table).select('post_id').in('post_id', ids).range(offset, offset + 999);
+        if (error) throw error;
+        const page = data ?? [];
+        for (const row of page) {
+          const key = String(row.post_id);
+          counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+        if (page.length < 1000) break;
+      }
+    }
+  }
+
+  let likes = 0;
+  let comments = 0;
+  let topPost: CreatorAnalytics['topPost'] = null;
+  for (const row of rows) {
+    const postLikes = likeCounts.get(String(row.id)) ?? 0;
+    const postComments = commentCounts.get(String(row.id)) ?? 0;
+    likes += postLikes;
+    comments += postComments;
+    const engagements = postLikes + postComments;
+    if (engagements > (topPost?.engagements ?? -1)) {
+      topPost = { content: row.content, engagements };
+    }
+  }
+  return { periodDays: 30, posts: rows.length, likes, comments, topPost };
+}
+
 export async function setFollowing(
   viewerId: string,
   profileId: string,
