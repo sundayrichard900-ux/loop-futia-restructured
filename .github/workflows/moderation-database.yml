@@ -1,9 +1,9 @@
 name: LOOP moderation database integration
 
 on:
-  pull_request:
+  push:
     branches:
-      - feature/loop-ai-foundation
+      - feature/loop-moderation-review-queue
 
 concurrency:
   group: moderation-database-${{ github.event.pull_request.number || github.ref }}
