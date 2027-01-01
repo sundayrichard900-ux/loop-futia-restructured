@@ -2022,7 +2022,7 @@ export default function HomeScreen() {
                   <Text style={{ color: c.text, fontSize: 14, fontWeight: '800', flexShrink: 1 }}>{item.name}</Text>
                   <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>{item.category} · {memberLabel} · {item.privacy === 'open' ? 'Open' : 'Private'}</Text>
                   {item.description ? <Text style={{ color: c.muted, fontSize: 12, marginTop: 5, lineHeight: 17 }}>{item.description}</Text> : null}
-                  {item.membership === 'active' ? (
+                  {item.membership === 'active' || item.privacy === 'open' ? (
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 9 }}>
                       <Pressable onPress={() => setEventsCommunity(item)} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border }}>
                         <Text style={{ color: c.primary, fontSize: 11, fontWeight: '800' }}>Events</Text>
@@ -2035,7 +2035,7 @@ export default function HomeScreen() {
                           <Text style={{ color: c.primary, fontSize: 11, fontWeight: '800' }}>Insights</Text>
                         </Pressable>
                       ) : null}
-                      <Pressable onPress={() => { void (async () => {
+                      {item.membership === 'active' ? <Pressable onPress={() => { void (async () => {
                         try {
                           const conversationId = await getCommunityConversation(item.id);
                           setSelectedChat(conversationId);
@@ -2045,7 +2045,7 @@ export default function HomeScreen() {
                         }
                       })(); }} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border }}>
                         <Text style={{ color: c.primary, fontSize: 11, fontWeight: '800' }}>Group chat</Text>
-                      </Pressable>
+                      </Pressable> : null}
                     </View>
                   ) : null}
                 </View>
