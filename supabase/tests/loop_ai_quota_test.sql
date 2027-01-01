@@ -85,11 +85,11 @@ begin
     raise exception 'usage finalization should accept the approved provider';
   end if;
 
-  select provider, outcome, input_tokens into v_provider, v_outcome, v_input_tokens
+  select provider, outcome, input_tokens, usage_confirmed into v_provider, v_outcome, v_input_tokens, v_usage_confirmed
   from private.loop_ai_usage_events
   where id = v_first_id;
 
-  if v_provider <> 'groq' or v_outcome <> 'succeeded' or v_input_tokens <> 37 then raise exception 'usage event must retain actual provider usage'; end if;
+  if v_provider <> 'groq' or v_outcome <> 'succeeded' or v_input_tokens <> 37 or not v_usage_confirmed then raise exception 'usage event must retain confirmed actual provider usage'; end if;
   select token_count into v_budget_tokens from private.loop_ai_quota_buckets
    where bucket_period='day' and bucket_key=to_char(timezone('utc',now()),'YYYY-MM-DD') and task_key='groq';
   if v_budget_tokens <> 16440 then raise exception 'confirmed usage must refund unused reservation'; end if;
