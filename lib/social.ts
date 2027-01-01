@@ -395,12 +395,21 @@ export async function deletePost(postId: string | number, userId: string) {
   if (error) throw error;
   if (!data) throw new Error('Post not found or you do not have permission to delete it.');
 
-  const paths = (Array.isArray(data.media) ? data.media : [])
+  const media = Array.isArray(data.media) ? data.media : [];
+  const imagePaths = media
+    .filter((item: { kind?: string; mimeType?: string }) => item.kind === 'image' || item.mimeType?.startsWith('image/'))
     .map((item: { path?: string }) => item.path)
     .filter((path: unknown): path is string => typeof path === 'string' && path.startsWith(userId + '/'));
-  if (paths.length) {
-    const { error: storageError } = await supabase.storage.from('loop-post-media').remove(paths);
-    if (storageError) console.warn('Post deleted, but some media files could not be cleaned up:', storageError.message);
+  const audioPaths = media
+    .filter((item: { kind?: string; mimeType?: string }) => item.kind === 'audio' || item.mimeType?.startsWith('audio/'))
+    .map((item: { path?: string }) => item.path)
+    .filter((path: unknown): path is string => typeof path === 'string' && path.startsWith(userId + '/'));
+  const cleanup = await Promise.all([
+    imagePaths.length ? supabase.storage.from('loop-post-media').remove(imagePaths) : Promise.resolve({ error: null }),
+    audioPaths.length ? supabase.storage.from('loop-post-audio').remove(audioPaths) : Promise.resolve({ error: null }),
+  ]);
+  for (const result of cleanup) {
+    if (result.error) console.warn('Post deleted, but some media files could not be cleaned up:', result.error.message);
   }
 }
 
