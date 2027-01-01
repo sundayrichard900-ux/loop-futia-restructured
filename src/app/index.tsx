@@ -3722,7 +3722,7 @@ export default function HomeScreen() {
                   <UserRound size={21} color={iconColor} />
                 )}
               </View>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.9} style={{ width: '100%', height: 18, lineHeight: 16, color: active ? c.primary : c.muted, fontFamily: 'Inter_600SemiBold', fontSize: 9, fontWeight: active ? '700' : '600', textAlign: 'center', textAlignVertical: 'center', includeFontPadding: false, flexShrink: 1, paddingHorizontal: 1 }}>{tab}</Text>
+              <NativeText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} allowFontScaling={false} style={{ width: '100%', height: 20, lineHeight: 18, color: active ? c.primary : c.muted, fontFamily: Platform.OS === 'android' ? 'sans-serif-medium' : 'System', fontSize: 9, textAlign: 'center', textAlignVertical: 'center', includeFontPadding: false, flexShrink: 1, paddingHorizontal: 0 }}>{tab}</NativeText>
             </Pressable>
           );
         })}
