@@ -94,7 +94,10 @@ export default function AiOperationsScreen() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const timer = setTimeout(() => { void load(); }, 0);
+    return () => clearTimeout(timer);
+  }, [load]);
 
   const bucketValue = (provider: string, period: "day" | "month") =>
     data?.quotaBuckets.find(row => row.task_key === provider && row.bucket_period === period)?.token_count ?? 0;
