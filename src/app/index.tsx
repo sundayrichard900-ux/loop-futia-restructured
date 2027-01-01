@@ -2676,7 +2676,7 @@ export default function HomeScreen() {
                   try {
                     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
                     if (!permission.granted) throw new Error('Photo library permission is required.');
-                    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1,1], quality: 0.78, copyToCacheDirectory: true });
+                    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1,1], quality: 0.78 });
                     if (!result.canceled && result.assets[0]) setEditAvatarUri(result.assets[0].uri);
                   } catch (error) { Alert.alert('Photo unavailable', error instanceof Error ? error.message : 'Could not select a profile photo.'); }
                 }} style={{ minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: c.border, borderRadius: 9, marginTop: 14, paddingHorizontal: 13 }}>
