@@ -28,6 +28,14 @@ begin
   select count(*) into v_count from public.post_likes where post_id='30000000-0000-0000-0000-000000000002';
   if v_count <> 0 then raise exception 'Private community likes leaked to a non-member'; end if;
 
+  v_denied := false;
+  begin
+    insert into public.content_reports(reporter_id,target_type,target_id,reason)
+    values(auth.uid(),'post','30000000-0000-0000-0000-000000000002','spam');
+  exception when insufficient_privilege then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Non-member must not report inaccessible private post by guessed ID'; end if;
+
   begin
     insert into public.comments(post_id,user_id,content)
     values('30000000-0000-0000-0000-000000000002',auth.uid(),'Private comment attack');
