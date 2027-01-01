@@ -49,6 +49,27 @@ create table public.post_likes (
   user_id uuid not null,
   primary key (post_id,user_id)
 );
+create table public.post_polls (
+  post_id uuid primary key references public.posts(id) on delete cascade,
+  question text not null,
+  ends_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create table public.poll_options (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.post_polls(post_id) on delete cascade,
+  label text not null,
+  position smallint not null,
+  unique(post_id,position)
+);
+create table public.poll_votes (
+  post_id uuid not null references public.post_polls(post_id) on delete cascade,
+  option_id uuid not null references public.poll_options(id) on delete cascade,
+  user_id uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  primary key(post_id,user_id)
+);
+
 create table public.content_reports (
   id uuid primary key default gen_random_uuid(),
   reporter_id uuid not null,
@@ -120,6 +141,15 @@ grant select,insert on public.posts to authenticated;
 alter table public.comments enable row level security;
 alter table public.post_likes enable row level security;
 alter table public.content_reports enable row level security;
+alter table public.post_polls enable row level security;
+alter table public.poll_options enable row level security;
+alter table public.poll_votes enable row level security;
+create policy "Fixture poll visible with parent post" on public.post_polls
+for select to authenticated using (exists(select 1 from public.posts p where p.id=post_polls.post_id));
+create policy "Fixture poll options visible with poll" on public.poll_options
+for select to authenticated using (exists(select 1 from public.post_polls pp where pp.post_id=poll_options.post_id));
+grant select on public.post_polls,public.poll_options to authenticated;
+revoke all on public.poll_votes from anon,authenticated;
 create policy "Fixture baseline reports access" on public.content_reports
 for all to authenticated using (reporter_id=(select auth.uid())) with check (reporter_id=(select auth.uid()));
 grant select,insert on public.content_reports to authenticated;
