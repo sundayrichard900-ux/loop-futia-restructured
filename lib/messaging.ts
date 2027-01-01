@@ -87,14 +87,15 @@ export async function loadConversations(userId: string): Promise<ConversationSum
     list.push({ id: profile.id, name: profile.display_name || profile.username, avatarUrl: profile.avatar_url });
     membersByConversation.set(row.conversation_id, list);
   }
-  const inboxSummaries = new Map(
-    (inboxResult.data ?? []).map((row: {
-      conversation_id: string;
-      unread_count: number | string;
-      latest_message_body: string | null;
-      latest_message_type: string | null;
-      latest_message_at: string | null;
-    }) => [row.conversation_id, row])
+  type InboxSummaryRow = {
+    conversation_id: string;
+    unread_count: number | string;
+    latest_message_body: string | null;
+    latest_message_type: string | null;
+    latest_message_at: string | null;
+  };
+  const inboxSummaries = new Map<string, InboxSummaryRow>(
+    (inboxResult.data ?? []).map((row: InboxSummaryRow) => [row.conversation_id, row] as [string, InboxSummaryRow])
   );
   return memberships.filter(row => row.conversations).map((membership, index) => {
     const conversation = membership.conversations!;
