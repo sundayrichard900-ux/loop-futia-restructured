@@ -16,7 +16,7 @@ on public.comments as restrictive
 for insert to authenticated
 with check (
   user_id = (select auth.uid())
-  and exists (select 1 from public.posts p where p.id = comments.post_id)
+  and exists (select 1 from public.posts p where p.id = comments.post_id and (p.community_id is null or private.is_community_member(p.community_id)))
 );
 
 create policy "Comment owners can update visible-post comments"
@@ -51,7 +51,7 @@ on public.post_likes as restrictive
 for insert to authenticated
 with check (
   user_id = (select auth.uid())
-  and exists (select 1 from public.posts p where p.id = post_likes.post_id)
+  and exists (select 1 from public.posts p where p.id = post_likes.post_id and (p.community_id is null or private.is_community_member(p.community_id)))
 );
 
 create policy "Users can remove own likes on visible posts"
