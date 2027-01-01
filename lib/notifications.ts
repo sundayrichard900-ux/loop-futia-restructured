@@ -4,6 +4,41 @@ export type LoopNotification = {
   entityType: string | null; entityId: string | null; payload: Record<string, unknown>;
   readAt: string | null; createdAt: string;
 };
+
+export type NotificationPreferences = {
+  push_enabled: boolean;
+  social_enabled: boolean;
+  messaging_enabled: boolean;
+  community_enabled: boolean;
+};
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  push_enabled: true,
+  social_enabled: true,
+  messaging_enabled: true,
+  community_enabled: true,
+};
+
+export async function loadNotificationPreferences(): Promise<NotificationPreferences> {
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!authData.user) throw new Error('Sign in to manage notification preferences.');
+  const { data, error } = await supabase.from('user_notification_preferences')
+    .select('push_enabled,social_enabled,messaging_enabled,community_enabled')
+    .eq('user_id', authData.user.id).maybeSingle();
+  if (error) throw error;
+  return data ?? DEFAULT_NOTIFICATION_PREFERENCES;
+}
+
+export async function saveNotificationPreferences(preferences: NotificationPreferences): Promise<void> {
+  const { error } = await supabase.rpc('save_my_notification_preferences', {
+    p_push_enabled: preferences.push_enabled,
+    p_social_enabled: preferences.social_enabled,
+    p_messaging_enabled: preferences.messaging_enabled,
+    p_community_enabled: preferences.community_enabled,
+  });
+  if (error) throw error;
+}
 export async function loadNotifications(limit = 50): Promise<LoopNotification[]> {
   const user = (await supabase.auth.getUser()).data.user;
   if (!user) return [];
