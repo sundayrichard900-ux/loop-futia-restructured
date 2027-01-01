@@ -37,16 +37,21 @@ export const AccentThemes = {
 
 export type AccentTheme = keyof typeof AccentThemes;
 
-// Use platform-installed font families so font changes apply immediately on Android
-// and iOS without network downloads or font-loading races.
+// Android and iOS system families with visibly distinct weights and styles.
+// The app applies these through its shared Text/TextInput primitives.
 export const FontThemes = {
-  system: { label: 'System', ios: 'system-ui', android: 'sans-serif', web: 'system-ui', default: 'normal' },
-  modern: { label: 'Modern', ios: 'Avenir Next', android: 'sans-serif-medium', web: 'Arial, sans-serif', default: 'sans-serif' },
-  rounded: { label: 'Rounded', ios: 'Avenir Next', android: 'sans-serif-rounded', web: 'Trebuchet MS, sans-serif', default: 'sans-serif' },
-  condensed: { label: 'Condensed', ios: 'Arial Narrow', android: 'sans-serif-condensed', web: 'Arial Narrow, sans-serif', default: 'sans-serif-condensed' },
-  light: { label: 'Light', ios: 'Helvetica Neue', android: 'sans-serif-light', web: 'Helvetica Neue, sans-serif', default: 'sans-serif-light' },
+  system: { label: 'System', ios: 'System', android: 'sans-serif', web: 'system-ui', default: 'normal' },
+  thin: { label: 'Thin', ios: 'HelveticaNeue-Thin', android: 'sans-serif-thin', web: 'Arial, sans-serif', default: 'sans-serif-thin' },
+  light: { label: 'Light', ios: 'HelveticaNeue-Light', android: 'sans-serif-light', web: 'Helvetica Neue, sans-serif', default: 'sans-serif-light' },
+  regular: { label: 'Regular', ios: 'Helvetica Neue', android: 'sans-serif', web: 'Arial, sans-serif', default: 'sans-serif' },
+  medium: { label: 'Medium', ios: 'HelveticaNeue-Medium', android: 'sans-serif-medium', web: 'Arial, sans-serif', default: 'sans-serif-medium' },
+  bold: { label: 'Bold', ios: 'HelveticaNeue-Bold', android: 'sans-serif', web: 'Arial, sans-serif', default: 'sans-serif' },
+  black: { label: 'Black', ios: 'HelveticaNeue-CondensedBlack', android: 'sans-serif-black', web: 'Arial Black, sans-serif', default: 'sans-serif-black' },
+  condensed: { label: 'Condensed', ios: 'AvenirNextCondensed-Medium', android: 'sans-serif-condensed', web: 'Arial Narrow, sans-serif', default: 'sans-serif-condensed' },
   serif: { label: 'Serif', ios: 'Georgia', android: 'serif', web: 'Georgia, serif', default: 'serif' },
-  classic: { label: 'Classic', ios: 'Times New Roman', android: 'serif', web: 'Times New Roman, serif', default: 'serif' },
+  display: { label: 'Display', ios: 'Didot', android: 'serif', web: 'Palatino Linotype, serif', default: 'serif' },
+  casual: { label: 'Casual', ios: 'Chalkboard SE', android: 'casual', web: 'Comic Sans MS, cursive', default: 'casual' },
+  script: { label: 'Script', ios: 'Snell Roundhand', android: 'cursive', web: 'Brush Script MT, cursive', default: 'cursive' },
   mono: { label: 'Monospace', ios: 'Menlo', android: 'monospace', web: 'monospace', default: 'monospace' },
 } as const;
 
