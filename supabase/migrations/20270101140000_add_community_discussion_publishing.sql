@@ -34,3 +34,10 @@ end;
 $$;
 revoke all on function public.create_community_post(uuid,text,text) from public,anon;
 grant execute on function public.create_community_post(uuid,text,text) to authenticated;
+
+-- Prevent bypassing the membership check by inserting community posts directly
+-- through the table API instead of calling create_community_post().
+create policy "Community post inserts require active membership"
+on public.posts as restrictive
+for insert to authenticated
+with check (community_id is null or private.is_community_member(community_id));
