@@ -6,7 +6,11 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004'
 do $create_chat$
 declare v_conversation uuid;
 begin
-  v_conversation:=public.get_community_conversation('10000000-0000-0000-0000-000000000001');
+  insert into public.conversations(kind,title,created_by)
+  values('group','Messaging test',auth.uid()) returning id into v_conversation;
+  insert into public.conversation_members(conversation_id,user_id,role) values
+    (v_conversation,auth.uid(),'member'),
+    (v_conversation,'00000000-0000-0000-0000-000000000001','owner');
   insert into messaging_test_ids(conversation_id) values(v_conversation);
 end $create_chat$;
 
