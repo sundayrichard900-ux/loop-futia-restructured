@@ -47,7 +47,7 @@ export function CommunityInsightsPanel({ communityId, communityName, colors, onC
           <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>Community insights</Text>
           <Text style={{ color: colors.muted, fontSize: 11, marginTop: 3 }}>{communityName} · aggregate activity only</Text>
         </View>
-        <Pressable onPress={onClose} hitSlop={10}><X size={19} color={colors.text} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close community insights" onPress={onClose} hitSlop={6} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><X size={19} color={colors.text} /></Pressable>
       </View>
       <View style={{ flexDirection: 'row', gap: 7 }}>
         {([7,30,90] as const).map(days => (
