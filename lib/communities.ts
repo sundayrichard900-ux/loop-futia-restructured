@@ -101,3 +101,16 @@ export async function loadProfileCommunities(userId: string): Promise<ProfileCom
 }
 
 
+
+export async function updateCommunityDetails(
+  communityId: string,
+  input: { name: string; description: string; category: string }
+) {
+  const { error } = await supabase.rpc('update_community_details', {
+    p_community_id: communityId,
+    p_name: input.name.trim(),
+    p_description: input.description.trim(),
+    p_category: input.category.trim(),
+  });
+  if (error) throw error;
+}
