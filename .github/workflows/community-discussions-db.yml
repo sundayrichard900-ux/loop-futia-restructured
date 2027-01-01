@@ -64,6 +64,9 @@ jobs:
       - name: Apply community moderation audit migration
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101180000_add_community_moderation_audit.sql
 
+      - name: Apply community ownership transfer migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101190000_add_community_ownership_transfer.sql
+
       - name: Verify member access, private visibility and interaction restrictions
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_discussions_access.sql
 
