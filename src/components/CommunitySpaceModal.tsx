@@ -2,13 +2,14 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, TextInput, View,
 } from 'react-native';
-import { ArrowLeft, Heart, MessageCircle, Send, Settings } from 'lucide-react-native';
+import { ArrowLeft, Heart, MessageCircle, Send, Settings, Link2 } from 'lucide-react-native';
 import { createComment, createCommunityPollPost, createCommunityPost, loadComments, loadCommunityFeed, setCommunityPostPinned, setPostLiked, type Profile, type SocialComment, type SocialPost } from '../../lib/social';
 import { loadPolls, voteOnCommunityPoll, type PostPoll } from '../../lib/polls';
 import { submitContentReport, type ContentReportReason } from '../../lib/reports';
 import { CommunityModerationPanel } from './CommunityModerationPanel';
 import { CommunityMembersPanel } from './CommunityMembersPanel';
 import { CommunitySettingsModal } from './CommunitySettingsModal';
+import { CommunityInvitesModal } from './CommunityInvitesModal';
 import type { Community } from '../../lib/communities';
 
 type CommunityColors = {
@@ -68,6 +69,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   const [showModeration, setShowModeration] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showInvites, setShowInvites] = useState(false);
   const communityId = community?.id;
   const canParticipate = community?.membership === 'active';
   const canModerate = community?.membership === 'active' && (community.role === 'owner' || community.role === 'moderator');
@@ -353,6 +355,9 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
                 <Pressable onPress={() => { setShowModeration(true); setShowMembers(false); }} style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
                   <Text style={{ color: colors.primaryAction, fontSize: 11, fontWeight: '800' }}>Moderation</Text>
                 </Pressable>
+                <Pressable onPress={() => setShowInvites(true)} accessibilityRole="button" accessibilityLabel="Manage invite links" style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
+                  <Link2 size={17} color={colors.primaryAction} />
+                </Pressable>
                 {community.role === 'owner' ? (
                   <Pressable onPress={() => setShowSettings(true)} accessibilityRole="button" accessibilityLabel="Community settings" style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
                     <Settings size={17} color={colors.primaryAction} />
@@ -554,6 +559,15 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
         </View>
       </View>
     </Modal>
+    {canModerate ? (
+      <CommunityInvitesModal
+        visible={showInvites}
+        communityId={community.id}
+        communityName={community.name}
+        colors={colors}
+        onClose={() => setShowInvites(false)}
+      />
+    ) : null}
     {community.role === 'owner' ? (
       <CommunitySettingsModal
         visible={showSettings}
