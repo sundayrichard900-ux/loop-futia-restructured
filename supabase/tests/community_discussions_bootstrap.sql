@@ -127,10 +127,12 @@ create table public.content_reports (
 create or replace function private.is_conversation_member(p_conversation_id uuid)
 returns boolean language sql stable security definer
 set search_path = pg_catalog, public, auth
-as $ select exists(
-  select 1 from public.conversation_members cm
-  where cm.conversation_id=p_conversation_id and cm.user_id=(select auth.uid())
-) $;
+as $conversation_member$
+  select exists(
+    select 1 from public.conversation_members cm
+    where cm.conversation_id=p_conversation_id and cm.user_id=(select auth.uid())
+  );
+$conversation_member$;
 
 create or replace function private.is_community_member(p_community_id uuid)
 returns boolean language sql stable security definer
