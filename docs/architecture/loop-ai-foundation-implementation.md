@@ -49,7 +49,7 @@ Provider fallback routing is implemented as a tested, provider-neutral primitive
 
 ## Data boundary
 
-Only synthetic test payloads can reach the classification provider. The gateway does not connect to social tables, fetch reports, read posts, or process direct messages. The quota and usage records store task/provider/model, character count, outcome, latency and timestamp—not content or prompts. Model output is a classification signal only and always returns **human_review_required**.
+Only synthetic test payloads can reach the classification provider. The gateway does not connect to social tables, fetch reports, read posts, or process direct messages. The quota and usage records store task/provider/model, character count, provider-reported input/output token counts when available, outcome, latency and timestamp—not content or prompts. Groq token counts are captured from its response usage metadata. These token totals are observability data, not yet a hard token or monetary spend ceiling; the existing server-side request ceilings remain the enforced limit. Model output is a classification signal only and always returns **human_review_required**.
 
 ## Deployment boundary
 
