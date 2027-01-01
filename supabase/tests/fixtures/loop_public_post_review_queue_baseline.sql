@@ -31,6 +31,11 @@ create table if not exists auth.users (
   updated_at timestamptz not null default now()
 );
 
+-- The Supabase Postgres image ships its own protected Auth schema/table.
+-- Align the one legacy column used by this fixture without replacing that table.
+alter table auth.users
+  add column if not exists email_confirmed_at timestamptz;
+
 create table public.communities (
   id uuid primary key default gen_random_uuid(),
   slug text not null unique,
