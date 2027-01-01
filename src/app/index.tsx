@@ -61,6 +61,7 @@ import {
   loadSavedPosts,
   setFollowing,
   setPostLiked,
+  setCommentLiked,
   type FeedCursor,
   type FeedPage,
   type Profile,
@@ -1008,7 +1009,7 @@ export default function HomeScreen() {
     const key = String(selectedPostId);
     setCommentsLoading(true);
     setCommentsError('');
-    loadComments(selectedPostId)
+    loadComments(selectedPostId, session.user.id)
       .then(thread => {
         if (requestId !== commentsRequestId.current) return;
         setComments(current => ({ ...current, [key]: thread }));
@@ -1739,6 +1740,24 @@ export default function HomeScreen() {
     </>
   );
 
+  const toggleCommentLike = async (postId: string | number, comment: Comment) => {
+    if (!session?.user.id || busyCommentActions.current) return;
+    busyCommentActions.current = true;
+    const nextLiked = !comment.liked;
+    const updateTree = (items: Comment[]): Comment[] => items.map(item => String(item.id) === String(comment.id)
+      ? { ...item, liked: nextLiked, likes: Math.max(0, item.likes + (nextLiked ? 1 : -1)) }
+      : { ...item, replies: updateTree(item.replies) });
+    setComments(current => ({ ...current, [String(postId)]: updateTree(current[String(postId)] ?? []) }));
+    try {
+      await setCommentLiked(comment.id, session.user.id, nextLiked);
+    } catch (error) {
+      setComments(current => ({ ...current, [String(postId)]: updateTree(current[String(postId)] ?? []) }));
+      Alert.alert('Could not update reaction', error instanceof Error ? error.message : 'Please try again.');
+    } finally {
+      busyCommentActions.current = false;
+    }
+  };
+
   const renderComment = (comment: Comment, postId: string | number, parentAuthor?: string): React.ReactNode => (
     <React.Fragment key={comment.id}>
       <View style={s.threadComment}>
@@ -1759,6 +1778,9 @@ export default function HomeScreen() {
           <Text style={[s.commentContent, { color: c.text }]}>{comment.content}</Text>
 
           <View style={s.commentActions}>
+            <Pressable style={s.commentActionButton} onPress={() => void toggleCommentLike(postId, comment)}>
+              <Text style={[s.commentActionText, { color: comment.liked ? c.primary : c.muted }]}>{comment.liked ? '♥' : '♡'} {comment.likes}</Text>
+            </Pressable>
             <Pressable style={s.commentActionButton} onPress={() => {
               setReplyingTo(replyingTo === comment.id ? null : comment.id);
               setReplyDraft('');
