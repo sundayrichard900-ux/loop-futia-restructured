@@ -35,7 +35,7 @@ import { getCommunityConversation } from '../../lib/community-chat';
 import { InterestOnboardingModal } from '@/components/InterestOnboardingModal';
 import { StoriesStrip } from '@/components/StoriesStrip';
 import { createClientMessageId, loadConversations, loadMessages, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, setConversationPinned, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
-import { loadCommunities, loadProfileCommunities, joinCommunity, leaveCommunity, createCommunityInvite, redeemCommunityInvite, type Community, type ProfileCommunity } from '../../lib/communities';
+import { loadCommunities, joinCommunity, leaveCommunity, createCommunityInvite, redeemCommunityInvite, type Community } from '../../lib/communities';
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages, clearExpiredCache } from '../../lib/offline-cache';
 import { loadNotifications, loadNotificationPreferences, saveNotificationPreferences, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification, type NotificationPreferences } from '../../lib/notifications';
 import { searchLoop, type LoopSearchResults } from '../../lib/search';
@@ -646,7 +646,6 @@ export default function HomeScreen() {
   const [profileStats, setProfileStats] = useState<ProfileStats | null>(null);
   const [profileStatsLoading, setProfileStatsLoading] = useState(false);
   const [profilePosts, setProfilePosts] = useState<Post[]>([]);
-  const [profileCommunities, setProfileCommunities] = useState<ProfileCommunity[]>([]);
   const [profileContentLoading, setProfileContentLoading] = useState(false);
   const [profileContentError, setProfileContentError] = useState('');
   const [profileStatsError, setProfileStatsError] = useState('');
@@ -933,10 +932,7 @@ export default function HomeScreen() {
     setProfileContentError('');
     const load = async () => {
       try {
-        if (profileTab === 'Communities') {
-          const items = await loadProfileCommunities(displayedProfile.id);
-          if (active) setProfileCommunities(items);
-        } else if (profileTab === 'Saved' && displayedProfile.id === session.user.id) {
+        if (profileTab === 'Saved' && displayedProfile.id === session.user.id) {
           const items = await loadSavedPosts(session.user.id);
           if (active) setProfilePosts(items);
         } else {
@@ -2529,7 +2525,7 @@ export default function HomeScreen() {
               </View>
 
               <View style={{ flexDirection: 'row', marginTop: 18, borderBottomWidth: 1, borderColor: c.border }}>
-                {['Posts', 'Media', 'Communities', ...(viewingOwnProfile ? ['Saved'] : [])].map(item => (
+                {['Posts', 'Media', ...(viewingOwnProfile ? ['Saved'] : [])].map(item => (
                   <Pressable
                     key={item}
                     accessibilityRole="tab"
@@ -2573,16 +2569,7 @@ export default function HomeScreen() {
                     {viewingOwnProfile ? <Pressable onPress={() => setActiveTab('Create')} style={{ alignSelf: 'center', marginTop: 14, padding: 12, backgroundColor: c.primaryAction, borderRadius: 9 }}><Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Create a post</Text></Pressable> : null}
                   </View> : null}
                 </View>
-              ) : (
-                <View style={{ paddingTop: 8 }}>
-                  {profileCommunities.map(item => <View key={item.id} style={{ paddingVertical: 13, borderBottomWidth: 1, borderColor: c.border }}>
-                    <Text style={{ color: c.text, fontSize: 13, fontWeight: '800' }}>{item.name}</Text>
-                    <Text style={{ color: c.muted, fontSize: 11, marginTop: 4 }}>{item.category} · {item.privacy === 'open' ? 'Open community' : 'Private community'}</Text>
-                    {item.description ? <Text style={{ color: c.muted, fontSize: 12, marginTop: 5 }}>{item.description}</Text> : null}
-                  </View>)}
-                  {!profileContentLoading && profileCommunities.length === 0 ? <Text style={{ color: c.muted, paddingVertical: 26, textAlign: 'center' }}>No public community memberships to show.</Text> : null}
-                </View>
-              )}
+              ) : null}
             </>
           )}
 
