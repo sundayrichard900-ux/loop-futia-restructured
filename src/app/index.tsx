@@ -69,12 +69,12 @@ import {
 
 function Text(props: TextProps) {
   const { fontFamily } = useAppearance();
-  return <NativeText {...props} style={[{ fontFamily }, props.style]} />;
+  return <NativeText {...props} style={[props.style, { fontFamily }]} />;
 }
 
 function TextInput(props: TextInputProps) {
   const { fontFamily } = useAppearance();
-  return <NativeTextInput {...props} style={[{ fontFamily }, props.style]} />;
+  return <NativeTextInput {...props} style={[props.style, { fontFamily }]} />;
 }
 
 type ProfileRecord = Profile;
@@ -1279,6 +1279,10 @@ export default function HomeScreen() {
       }
       const poll = pollOpen ? { question: pollQuestion.trim(), options: pollOptions.map(option => option.trim()).filter(Boolean) } : null;
       const newPost = await createTextPost(content, postCategory, profile, { media, poll, audience: audience === 'Followers' ? 'followers' : 'everyone' });
+      if (hasPoll) {
+        const createdPolls = await loadPolls([String(newPost.id)]);
+        setPolls(current => ({ ...current, ...createdPolls }));
+      }
       if (activeFilter === 'For you') {
         setPosts(current => [newPost, ...current.filter(post => post.id !== newPost.id)]);
       } else {
@@ -3673,36 +3677,34 @@ export default function HomeScreen() {
             <Pressable
               key={tab}
               onPress={() => setActiveTab(tab)}
-              style={{ alignItems: 'center', justifyContent: 'center', minWidth: 55, minHeight: 53, gap: 4 }}
+              style={{ alignItems: 'center', justifyContent: 'flex-end', minWidth: 55, minHeight: 58, paddingBottom: 1 }}
             >
-              {tab === 'Create' ? (
-                <View style={{
-                  width: 43, height: 43, borderRadius: 15,
-                  backgroundColor: c.primaryAction,
-                  alignItems: 'center', justifyContent: 'center',
-                  marginTop: -15,
-                }}>
-                  <Plus size={25} color="#FFFFFF" />
-                </View>
-              ) : tab === 'Home' ? (
-                <House size={21} color={iconColor} />
-              ) : tab === 'Communities' ? (
-                <Users size={21} color={iconColor} />
-              ) : tab === 'Chats' ? (
-                <View>
-                  <MessageCircle size={21} color={iconColor} />
-                  {chatItems.reduce((total,item) => total + item.unreadCount,0) > 0 ? <View style={{ position:'absolute',right:-8,top:-7,minWidth:15,height:15,borderRadius:8,backgroundColor:c.primaryAction,alignItems:'center',justifyContent:'center',paddingHorizontal:3 }}>
-                    <Text style={{ color:'#FFFFFF',fontSize:8,fontWeight:'800' }}>{chatItems.reduce((total,item) => total + item.unreadCount,0)>9?'9+':chatItems.reduce((total,item) => total + item.unreadCount,0)}</Text>
-                  </View> : null}
-                </View>
-              ) : (
-                <UserRound size={21} color={iconColor} />
-              )}
-              <Text style={{
-                color: active ? c.primary : c.muted,
-                fontSize: 10,
-                fontWeight: active ? '800' : '600',
-              }}>{tab}</Text>
+              <View style={{ height: 26, minWidth: 26, alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}>
+                {tab === 'Create' ? (
+                  <View style={{
+                    position: 'absolute', bottom: 5,
+                    width: 43, height: 43, borderRadius: 15,
+                    backgroundColor: c.primaryAction,
+                    alignItems: 'center', justifyContent: 'center',
+                  }}>
+                    <Plus size={25} color="#FFFFFF" />
+                  </View>
+                ) : tab === 'Home' ? (
+                  <House size={21} color={iconColor} />
+                ) : tab === 'Communities' ? (
+                  <Users size={21} color={iconColor} />
+                ) : tab === 'Chats' ? (
+                  <View>
+                    <MessageCircle size={21} color={iconColor} />
+                    {chatItems.reduce((total,item) => total + item.unreadCount,0) > 0 ? <View style={{ position:'absolute',right:-8,top:-7,minWidth:15,height:15,borderRadius:8,backgroundColor:c.primaryAction,alignItems:'center',justifyContent:'center',paddingHorizontal:3 }}>
+                      <Text style={{ color:'#FFFFFF',fontSize:8,fontWeight:'800' }}>{chatItems.reduce((total,item) => total + item.unreadCount,0)>9?'9+':chatItems.reduce((total,item) => total + item.unreadCount,0)}</Text>
+                    </View> : null}
+                  </View>
+                ) : (
+                  <UserRound size={21} color={iconColor} />
+                )}
+              </View>
+              <Text style={{ color: active ? c.primary : c.muted, fontSize: 10, lineHeight: 14, fontWeight: active ? '800' : '600', textAlign: 'center' }}>{tab}</Text>
             </Pressable>
           );
         })}
