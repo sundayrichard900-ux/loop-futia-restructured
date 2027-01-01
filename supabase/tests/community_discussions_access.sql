@@ -781,6 +781,7 @@ begin
   end;
   if not v_denied then raise exception 'Revoked invite must not be redeemable'; end if;
 
+  perform public.redeem_community_invite(v_token);
   v_denied := false;
   begin
     perform public.redeem_community_invite(v_token);
