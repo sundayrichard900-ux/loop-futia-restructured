@@ -52,6 +52,7 @@ import {
   createComment,
   createTextPost,
   deletePost,
+  updatePost,
   FEED_PAGE_SIZE,
   loadComments,
   loadFeedPage,
@@ -175,6 +176,10 @@ export default function HomeScreen() {
   const [quotePost, setQuotePost] = useState<Post | null>(null);
   const [quoteDraft, setQuoteDraft] = useState('');
   const [quoteBusy, setQuoteBusy] = useState(false);
+  const [editingPost, setEditingPost] = useState<Post | null>(null);
+  const [editPostContent, setEditPostContent] = useState('');
+  const [editPostTag, setEditPostTag] = useState('Gist');
+  const [editPostBusy, setEditPostBusy] = useState(false);
   const shareCardRef = useRef<any>(null);
   const [communityQuery, setCommunityQuery] = useState('');
   const [communityScope, setCommunityScope] = useState<'Discover' | 'Joined' | 'Requests'>('Discover');
@@ -547,9 +552,37 @@ export default function HomeScreen() {
     }
   };
 
+  const openPostEditor = (post: Post) => {
+    setEditingPost(post);
+    setEditPostContent(post.content);
+    setEditPostTag(post.tag || 'Gist');
+  };
+
+  const savePostEdit = async () => {
+    if (!editingPost || !session?.user.id || editPostBusy) return;
+    setEditPostBusy(true);
+    try {
+      const updated = await updatePost(editingPost.id, session.user.id, editPostContent, editPostTag);
+      const applyUpdate = (items: Post[]) => items.map(item =>
+        String(item.id) === String(editingPost.id)
+          ? { ...item, content: updated.content, tag: updated.tag || item.tag }
+          : item
+      );
+      setPosts(applyUpdate);
+      setProfilePosts(applyUpdate);
+      setEditingPost(null);
+      Alert.alert('Post updated', 'Your changes have been saved.');
+    } catch (error) {
+      Alert.alert('Could not update post', error instanceof Error ? error.message : 'Please try again.');
+    } finally {
+      setEditPostBusy(false);
+    }
+  };
+
   const showPostOptions = (post: Post) => {
     const ownPost = !!session?.user.id && post.userId === session.user.id;
     Alert.alert('Post options', 'Choose an action.', [
+      ...(ownPost ? [{ text: 'Edit post', onPress: () => openPostEditor(post) }] : []),
       ...(ownPost ? [{ text: 'Delete post', style: 'destructive' as const, onPress: () => Alert.alert('Delete this post?', 'This permanently removes the post and its attached media.', [
         { text: 'Cancel', style: 'cancel' as const },
         { text: 'Delete', style: 'destructive' as const, onPress: () => void removeOwnPost(post) },
@@ -2732,6 +2765,36 @@ export default function HomeScreen() {
             colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primaryAction: c.primaryAction, primaryTint: c.primaryTint }}
             onComplete={() => setInterestOnboardingOpen(false)}
           />
+          <Modal visible={!!editingPost} transparent animationType="slide" onRequestClose={() => setEditingPost(null)}>
+            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' }}>
+              <View style={{ backgroundColor: c.surface, padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, gap: 12 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Text style={{ color: c.text, fontSize: 18, fontWeight: '800' }}>Edit post</Text>
+                  <Pressable onPress={() => setEditingPost(null)} disabled={editPostBusy}><X size={20} color={c.text} /></Pressable>
+                </View>
+                <TextInput
+                  value={editPostContent}
+                  onChangeText={setEditPostContent}
+                  maxLength={3000}
+                  multiline
+                  placeholder="Update your post..."
+                  placeholderTextColor={c.muted}
+                  textAlignVertical="top"
+                  style={{ minHeight: 130, maxHeight: 240, color: c.text, backgroundColor: c.surfaceAlt, borderRadius: 10, padding: 13 }}
+                />
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+                  {['Gist', 'Question', 'Event', 'Help', 'Tech', 'Sports'].map(tag => (
+                    <Pressable key={tag} onPress={() => setEditPostTag(tag)} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, backgroundColor: editPostTag === tag ? c.primaryTint : c.surfaceAlt, borderWidth: 1, borderColor: editPostTag === tag ? c.primary : c.border }}>
+                      <Text style={{ color: editPostTag === tag ? c.primary : c.text, fontSize: 11, fontWeight: '700' }}>{tag}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Pressable onPress={() => void savePostEdit()} disabled={editPostBusy || !editPostContent.trim()} style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: c.primaryAction, opacity: editPostBusy || !editPostContent.trim() ? 0.55 : 1 }}>
+                  {editPostBusy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Save changes</Text>}
+                </Pressable>
+              </View>
+            </KeyboardAvoidingView>
+          </Modal>
           <Modal visible={!!quotePost} transparent animationType="slide" onRequestClose={() => setQuotePost(null)}>
             <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' }}>
               <View style={{ backgroundColor: c.surface, padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
