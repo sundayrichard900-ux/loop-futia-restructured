@@ -104,7 +104,7 @@ export async function loadProfileCommunities(userId: string): Promise<ProfileCom
 
 export type CommunityMember = {
   userId: string; displayName: string; username: string; avatarUrl: string | null;
-  role: 'owner' | 'moderator' | 'member'; joinedAt: string;
+  role: 'owner' | 'moderator' | 'member'; joinedAt: string | null;
 };
 
 export async function loadCommunityMembers(communityId: string): Promise<CommunityMember[]> {
