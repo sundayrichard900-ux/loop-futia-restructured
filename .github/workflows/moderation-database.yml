@@ -30,7 +30,7 @@ jobs:
             postgres -c config_file=/etc/postgresql/postgresql.conf
 
           for attempt in {1..40}; do
-            if docker exec loop-moderation-db pg_isready -U postgres -d postgres; then
+            if docker exec loop-moderation-db pg_isready -U supabase_admin -d postgres; then
               exit 0
             fi
             sleep 2
@@ -39,33 +39,21 @@ jobs:
           docker logs loop-moderation-db
           exit 1
 
-      - name: Inspect isolated database bootstrap roles
-        run: |
-          docker exec loop-moderation-db psql -U postgres -d postgres -c "
-            select current_user as connected_role;
-            select rolname, rolcanlogin, rolsuper, rolcreaterole, rolbypassrls
-            from pg_roles
-            where rolname in ('postgres', 'supabase_admin', 'supabase_auth_admin', 'service_role');
-            select nspname, pg_get_userbyid(nspowner) as schema_owner,
-                   has_schema_privilege(current_user, nspname, 'CREATE') as can_create
-            from pg_namespace where nspname = 'auth';
-          "
-
       - name: Create disposable test baseline
         run: |
-          docker exec -i loop-moderation-db psql -U postgres -d postgres \
+          docker exec -i loop-moderation-db psql -U supabase_admin -d postgres \
             -v ON_ERROR_STOP=1 -f - \
             < supabase/tests/fixtures/loop_public_post_review_queue_baseline.sql
 
       - name: Apply review-queue migration to disposable database
         run: |
-          docker exec -i loop-moderation-db psql -U postgres -d postgres \
+          docker exec -i loop-moderation-db psql -U supabase_admin -d postgres \
             -v ON_ERROR_STOP=1 -f - \
             < supabase/migrations/20261231210000_add_loop_public_post_review_queue.sql
 
       - name: Run pgTAP integration suite
         run: |
-          docker exec -i loop-moderation-db psql -U postgres -d postgres \
+          docker exec -i loop-moderation-db psql -U supabase_admin -d postgres \
             -v ON_ERROR_STOP=1 -f - \
             < supabase/tests/loop_public_post_review_queue_test.sql
 
