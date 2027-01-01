@@ -11,7 +11,24 @@ declare
   v_second_id uuid;
   v_budget_tokens bigint;
   v_usage_confirmed boolean;
+  v_telemetry jsonb;
 begin
+  if not has_function_privilege('service_role', 'public.get_loop_ai_admin_telemetry()', 'EXECUTE') then
+    raise exception 'service_role must be able to read LOOP AI telemetry';
+  end if;
+  if has_function_privilege('anon', 'public.get_loop_ai_admin_telemetry()', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.get_loop_ai_admin_telemetry()', 'EXECUTE') then
+    raise exception 'client roles must not be able to read LOOP AI telemetry directly';
+  end if;
+  select public.get_loop_ai_admin_telemetry() into v_telemetry;
+  if not (v_telemetry ? 'runtime' and v_telemetry ? 'providerBudgets'
+      and v_telemetry ? 'quotaBuckets' and v_telemetry ? 'recentUsage') then
+    raise exception 'admin telemetry snapshot must include operational sections';
+  end if;
+  if position('content' in v_telemetry::text) > 0 or position('prompt' in v_telemetry::text) > 0 then
+    raise exception 'admin telemetry must not expose content or prompts';
+  end if;
+
   if not has_function_privilege(
     'service_role',
     'public.consume_loop_ai_quota(text,text,text,text,integer,integer)',
