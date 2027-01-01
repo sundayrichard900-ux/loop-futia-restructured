@@ -99,6 +99,13 @@ begin
   select * into v_result from public.consume_loop_ai_quota('classify_public_content','synthetic_test','groq','synthetic-model',120,16384);
   if not v_result.allowed then raise exception 'reconciled usage should release budget'; end if;
 
+  update private.loop_ai_provider_token_budgets
+  set daily_token_limit=100000, monthly_token_limit=40000 where provider='groq';
+  select * into v_result from public.consume_loop_ai_quota('classify_public_content','synthetic_test','groq','synthetic-model',120,16384);
+  if v_result.allowed or v_result.reason <> 'provider_monthly_token_budget_exhausted' then
+    raise exception 'provider monthly token budget must block an over-budget reservation';
+  end if;
+
   select * into v_result
   from public.consume_loop_ai_quota(
     'classify_public_content',
@@ -135,7 +142,8 @@ begin
     'synthetic_test',
     'groq',
     'synthetic-model',
-    120
+    120,
+    16384
   );
 
   if v_result.allowed or v_result.reason <> 'disabled' then
