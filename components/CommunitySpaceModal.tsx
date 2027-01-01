@@ -127,19 +127,26 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
             <Text style={{ color: colors.muted, fontSize: 11 }}>{community.memberCount} members</Text>
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 36 }}>
-            <View style={{ padding: 13, borderRadius: 13, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
-              <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', marginBottom: 9 }}>Start a discussion</Text>
-              <TextInput value={draft} onChangeText={setDraft} multiline maxLength={3000}
-                placeholder="Share something with this community..." placeholderTextColor={colors.muted}
-                style={{ minHeight: 76, maxHeight: 150, color: colors.text, fontSize: 14, textAlignVertical: 'top' }} />
-              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 8 }}>
-                <Pressable onPress={() => void publish()} disabled={!draft.trim() || publishing}
-                  style={{ backgroundColor: colors.primaryAction, borderRadius: 9, paddingHorizontal: 15, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 7, opacity: !draft.trim() || publishing ? 0.55 : 1 }}>
-                  {publishing ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Send size={14} color="#FFFFFF" />}
-                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Post</Text>
-                </Pressable>
+            {community.membership === 'active' ? (
+              <View style={{ padding: 13, borderRadius: 13, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+                <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', marginBottom: 9 }}>Start a discussion</Text>
+                <TextInput value={draft} onChangeText={setDraft} multiline maxLength={3000}
+                  placeholder="Share something with this community..." placeholderTextColor={colors.muted}
+                  style={{ minHeight: 76, maxHeight: 150, color: colors.text, fontSize: 14, textAlignVertical: 'top' }} />
+                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 8 }}>
+                  <Pressable onPress={() => void publish()} disabled={!draft.trim() || publishing}
+                    style={{ backgroundColor: colors.primaryAction, borderRadius: 9, paddingHorizontal: 15, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 7, opacity: !draft.trim() || publishing ? 0.55 : 1 }}>
+                    {publishing ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Send size={14} color="#FFFFFF" />}
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Post</Text>
+                  </Pressable>
+                </View>
               </View>
-            </View>
+            ) : (
+              <View style={{ padding: 13, borderRadius: 13, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+                <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>Join to participate</Text>
+                <Text style={{ color: colors.muted, fontSize: 12, marginTop: 5 }}>You can read this open community. Join it to publish discussions.</Text>
+              </View>
+            )}
             {error ? <Text accessibilityRole="alert" style={{ color: '#D94848', fontSize: 12, marginTop: 12 }}>{error}</Text> : null}
             {loading ? <ActivityIndicator color={colors.primaryAction} style={{ marginTop: 28 }} /> : null}
             {!loading && posts.length === 0 ? (
