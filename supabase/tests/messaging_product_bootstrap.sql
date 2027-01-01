@@ -120,6 +120,7 @@ grant execute on all functions in schema private to authenticated;
 
 grant select,insert,update,delete on public.community_members to authenticated;
 grant select,insert,update,delete on public.conversations,public.conversation_members,public.messages to authenticated;
+grant select on public.message_receipts to authenticated;
 grant select,insert,update,delete on public.profiles,public.communities,public.posts,public.comments,public.post_likes to authenticated;
 
 insert into public.profiles(id,display_name,username) values
