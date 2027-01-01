@@ -180,7 +180,13 @@ async function enrichPosts(rows: PostRow[], viewerId: string): Promise<SocialPos
       liked: likedByViewer.has(post.id),
       commentCount: commentCounts.get(post.id) ?? 0,
       profile,
-      media: Array.isArray(post.media) ? post.media : [],
+      media: (Array.isArray(post.media) ? post.media : []).map(item => {
+        const kind = item.kind ?? (item.mimeType?.startsWith('image/') ? 'image' : item.mimeType?.startsWith('audio/') ? 'audio' : undefined);
+        const url = item.url || (item.path && kind === 'image'
+          ? supabase.storage.from('loop-post-media').getPublicUrl(item.path).data.publicUrl
+          : '');
+        return { ...item, ...(kind ? { kind } : {}), ...(url ? { url } : {}) };
+      }),
     };
   });
 }
@@ -365,7 +371,13 @@ export async function createTextPost(
     liked: false,
     commentCount: 0,
     profile: authorProfile,
-    media: Array.isArray(post.media) ? post.media : [],
+    media: (Array.isArray(post.media) ? post.media : []).map(item => {
+      const kind = item.kind ?? (item.mimeType?.startsWith('image/') ? 'image' : item.mimeType?.startsWith('audio/') ? 'audio' : undefined);
+      const url = item.url || (item.path && kind === 'image'
+        ? supabase.storage.from('loop-post-media').getPublicUrl(item.path).data.publicUrl
+        : '');
+      return { ...item, ...(kind ? { kind } : {}), ...(url ? { url } : {}) };
+    }),
   } satisfies SocialPost;
 }
 
