@@ -30,22 +30,25 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   const [comments, setComments] = useState<Record<string, SocialComment[]>>({});
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [commentBusy, setCommentBusy] = useState<string | null>(null);
+  const communityId = community?.id;
 
   const refresh = useCallback(async () => {
-    if (!community || !userId) return;
+    if (!communityId || !userId) return;
     setLoading(true);
     setError('');
     try {
-      setPosts(await loadCommunityFeed(community.id, userId));
+      setPosts(await loadCommunityFeed(communityId, userId));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Community discussions could not be loaded.');
     } finally {
       setLoading(false);
     }
-  }, [community?.id, userId]);
+  }, [communityId, userId]);
 
   useEffect(() => {
-    if (visible) void refresh();
+    if (!visible) return;
+    const frame = requestAnimationFrame(() => { void refresh(); });
+    return () => cancelAnimationFrame(frame);
   }, [visible, refresh]);
 
   const publish = async () => {
