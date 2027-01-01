@@ -57,13 +57,12 @@ export async function loadConversations(userId: string): Promise<ConversationSum
   const memberships = (data ?? []) as unknown as MemberRow[];
   const ids = memberships.map(row => row.conversation_id);
   if (!ids.length) return [];
-  const [membersResult, messagesResult] = await Promise.all([
+  const [membersResult, inboxResult] = await Promise.all([
     supabase.from('conversation_members').select('conversation_id,user_id').in('conversation_id', ids),
-    supabase.from('messages').select('id,conversation_id,sender_id,body,message_type,created_at')
-      .in('conversation_id', ids).is('deleted_at', null).order('created_at', { ascending: false }).limit(Math.min(ids.length * 5, 500)),
+    supabase.rpc('get_conversation_inbox_summaries'),
   ]);
   if (membersResult.error) throw membersResult.error;
-  if (messagesResult.error) throw messagesResult.error;
+  if (inboxResult.error) throw inboxResult.error;
   const profileIds = [...new Set((membersResult.data ?? []).map(row => row.user_id).filter(id => id !== userId))];
   const profilesResult = profileIds.length
     ? await supabase.from('profiles').select('id,display_name,username,avatar_url').in('id', profileIds)
@@ -88,33 +87,30 @@ export async function loadConversations(userId: string): Promise<ConversationSum
     list.push({ id: profile.id, name: profile.display_name || profile.username, avatarUrl: profile.avatar_url });
     membersByConversation.set(row.conversation_id, list);
   }
-  const latestByConversation = new Map<string, { created_at: string; message_type: string; body: string }>();
-  for (const message of messagesResult.data ?? []) {
-    if (!latestByConversation.has(message.conversation_id)) latestByConversation.set(message.conversation_id, message);
-  }
-  const { data: unreadRows, error: unreadError } = await supabase.rpc('get_conversation_unread_counts');
-  if (unreadError) throw unreadError;
-  const unreadCounts = new Map<string, number>(
-    (unreadRows ?? []).map((row: { conversation_id: string; unread_count: number | string }) => [
-      row.conversation_id,
-      Number(row.unread_count),
-    ])
+  const inboxSummaries = new Map(
+    (inboxResult.data ?? []).map((row: {
+      conversation_id: string;
+      unread_count: number | string;
+      latest_message_body: string | null;
+      latest_message_type: string | null;
+      latest_message_at: string | null;
+    }) => [row.conversation_id, row])
   );
   return memberships.filter(row => row.conversations).map((membership, index) => {
     const conversation = membership.conversations!;
     const allMembers = membersByConversation.get(conversation.id) ?? [];
     const members = allMembers.filter(member => !excludedUsers.has(member.id));
     if (conversation.kind === 'direct' && allMembers.some(member => excludedUsers.has(member.id))) return null;
-    const latest = latestByConversation.get(conversation.id);
+    const latest = inboxSummaries.get(conversation.id);
     const directPerson = members[0];
     const title = conversation.kind === 'group' ? conversation.title ?? 'Group conversation' : directPerson?.name ?? 'LOOP member';
-    const preview = latest ? (latest.message_type === 'image' ? 'Photo' : latest.message_type === 'audio' ? 'Voice message' : latest.body) : 'No messages yet';
+    const preview = latest?.latest_message_type ? (latest.latest_message_type === 'image' ? 'Photo' : latest.latest_message_type === 'audio' ? 'Voice message' : latest.latest_message_body ?? '') : 'No messages yet';
     return {
       id: conversation.id, kind: conversation.kind, title,
       subtitle: conversation.kind === 'group' ? (members.length + 1) + ' members' : 'Direct message',
       avatarUrl: conversation.kind === 'direct' ? directPerson?.avatarUrl ?? null : null,
-      lastMessage: preview, lastMessageAt: latest?.created_at ?? conversation.last_message_at,
-      unreadCount: unreadCounts.get(conversation.id) ?? 0, pinned: !!membership.pinned_at, members,
+      lastMessage: preview, lastMessageAt: latest?.latest_message_at ?? conversation.last_message_at,
+      unreadCount: Number(latest?.unread_count ?? 0), pinned: !!membership.pinned_at, members,
     };
   }).filter((item): item is ConversationSummary => item !== null).sort((a, b) => Number(b.pinned) - Number(a.pinned) || new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
 }
