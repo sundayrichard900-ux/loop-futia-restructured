@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, View } from 'react-native';
 import { ThemedText as Text, ThemedTextInput as TextInput } from './ThemedText';
 import { CalendarDays, MapPin, Video, Users, Plus, X, Pencil, Ban } from 'lucide-react-native';
 import {
@@ -224,7 +224,7 @@ export function CommunityEventsPanel({ communityId, canParticipate, canManage, c
                 <Text style={{ color: colors.muted, fontSize: 11 }}>{new Date(event.startsAt).toLocaleString()}{event.endsAt ? ' – ' + new Date(event.endsAt).toLocaleTimeString() : ''}</Text>
               </View>
               {event.location ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><MapPin size={14} color={colors.muted} /><Text style={{ color: colors.muted, fontSize: 11 }}>{event.location}</Text></View> : null}
-              {event.onlineUrl ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><Video size={14} color={colors.muted} /><Text style={{ color: colors.primaryAction, fontSize: 11 }}>{event.onlineUrl}</Text></View> : null}
+              {event.onlineUrl ? <Pressable onPress={() => { void Linking.openURL(event.onlineUrl).catch(() => Alert.alert('Link unavailable','This event link could not be opened.')); }} accessibilityRole="link" style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><Video size={14} color={colors.muted} /><Text style={{ color: colors.primaryAction, fontSize: 11, flex: 1 }}>{event.onlineUrl}</Text></Pressable> : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                 <Users size={14} color={colors.muted} />
                 <Text style={{ color: colors.muted, fontSize: 11 }}>{event.goingCount} going · {event.interestedCount} interested{event.capacity !== null ? ' · ' + event.capacity + ' capacity' : ''}</Text>
