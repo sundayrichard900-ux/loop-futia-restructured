@@ -78,7 +78,7 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
       const localIsNewer = !!cached?.updatedAt && (!data?.updated_at || cached.updatedAt > data.updated_at);
       const next: StoredPreferences = {
         userId,
-        ...(localIsNewer && cached ? cached : remote),
+        ...(localIsNewer && cached ? { ...cached, fontTheme: normalizeFontTheme(cached.fontTheme) } : remote),
         updatedAt: localIsNewer ? cached?.updatedAt : data?.updated_at ?? new Date().toISOString(),
       };
       setStoredPreferences(next);
