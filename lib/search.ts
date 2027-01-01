@@ -42,7 +42,7 @@ export async function searchLoop(query: string, viewerId: string): Promise<LoopS
   if (communityResult.error) throw communityResult.error;
   const topicCounts = new Map<string, number>();
   for (const post of posts) {
-    const tags = post.content.match(/#[\\p{L}\\p{N}_]{2,30}/gu) ?? [];
+    const tags = post.content.match(/#[\p{L}\p{N}_]{2,30}/gu) ?? [];
     for (const tag of tags) {
       const normalized = tag.toLowerCase();
       topicCounts.set(normalized, (topicCounts.get(normalized) ?? 0) + 1);
