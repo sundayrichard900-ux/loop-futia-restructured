@@ -2185,8 +2185,15 @@ export default function HomeScreen() {
       const unreadCount = notifications.filter(item => !item.readAt).length;
       const openNotification = async (item: LoopNotification) => {
         if (!item.readAt) {
-          try { await markNotificationRead(item.id); } catch (error) { setNotificationsError(error instanceof Error ? error.message : 'Could not update notification.'); }
-          setNotifications(current => current.map(value => value.id === item.id ? { ...value, readAt: new Date().toISOString() } : value));
+          try {
+            await markNotificationRead(item.id);
+            setNotifications(current => current.map(value => value.id === item.id
+              ? { ...value, readAt: new Date().toISOString() }
+              : value));
+            setNotificationsError('');
+          } catch (error) {
+            setNotificationsError(error instanceof Error ? error.message : 'Could not update notification.');
+          }
         }
         if (item.entityType === 'conversation' && item.entityId) {
           setSelectedChat(item.entityId);
