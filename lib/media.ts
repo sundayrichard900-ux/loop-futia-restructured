@@ -33,9 +33,12 @@ async function uploadUri(uri: string, bucket: 'loop-post-media' | 'loop-voice' |
   const fileBytes = decode(base64);
   if (!fileBytes.byteLength) throw new Error('The selected media file is empty or unreadable.');
   const path = user.id + (subfolder ? '/' + subfolder : '') + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 10) + '.' + extensionFor(mimeType);
-  const { data: signed, error: signedError } = await supabase.storage.from(bucket).createSignedUploadUrl(path);
-  if (signedError) throw signedError;
-  const { error: uploadError } = await supabase.storage.from(bucket).uploadToSignedUrl(signed.path, signed.token, fileBytes, { contentType: mimeType, upsert: false });
+  // Supabase's React Native upload flow accepts the decoded ArrayBuffer
+  // directly. Avoid uploadToSignedUrl here: its Blob path is not supported by
+  // the Android React Native runtime used by Expo Go.
+  const { data: stored, error: uploadError } = await supabase.storage
+    .from(bucket)
+    .upload(path, fileBytes, { contentType: mimeType, upsert: false });
   if (uploadError) throw uploadError;
 
   if (bucket === 'loop-post-media' || bucket === 'loop-post-audio') {
