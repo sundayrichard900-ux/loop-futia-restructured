@@ -54,7 +54,7 @@ export type SocialPost = {
   profile: Profile | null;
   media: Array<{ path?: string; url?: string; mimeType?: string; kind?: string; aspectRatio?: number }>;
   communityId?: string | null;
-  feedId?: isRepost?: boolean; repostQuote?: string; repostedAt?: string; isPinned?: boolean;
+  feedId?: string; isRepost?: boolean; repostQuote?: string; repostedAt?: string; isPinned?: boolean;
 };
 
 export type SocialComment = {
