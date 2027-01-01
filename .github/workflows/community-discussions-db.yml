@@ -13,6 +13,7 @@ on:
       - feature/community-settings
       - feature/community-invite-management
       - feature/community-events
+      - feature/community-chat
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/**'
@@ -102,6 +103,9 @@ jobs:
 
       - name: Apply community events migration
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101240000_add_community_events.sql
+
+      - name: Apply community group chat migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101250000_add_community_group_chat.sql
 
       - name: Verify member access, private visibility and interaction restrictions
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_discussions_access.sql
