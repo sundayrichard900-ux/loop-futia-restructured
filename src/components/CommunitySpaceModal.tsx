@@ -158,7 +158,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
     setExpandedPost(post.id);
     if (comments[String(post.id)]) return;
     try {
-      const rows = await loadComments(post.id);
+      const rows = await loadComments(post.id, userId);
       setComments(current => ({ ...current, [String(post.id)]: rows }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Comments could not be loaded.');
@@ -172,7 +172,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
     setCommentBusy(key);
     try {
       await createComment(post.id, userId, content, null, profile);
-      const rows = await loadComments(post.id);
+      const rows = await loadComments(post.id, userId);
       setComments(current => ({ ...current, [key]: rows }));
       setPosts(current => current.map(item => item.id === post.id
         ? { ...item, commentCount: item.commentCount + 1 } : item));
@@ -192,7 +192,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
     setReplyBusy(parentKey);
     try {
       await createComment(post.id, userId, content, parent.id, profile);
-      const rows = await loadComments(post.id);
+      const rows = await loadComments(post.id, userId);
       setComments(current => ({ ...current, [postKey]: rows }));
       setPosts(current => current.map(item => item.id === post.id
         ? { ...item, commentCount: item.commentCount + 1 } : item));
