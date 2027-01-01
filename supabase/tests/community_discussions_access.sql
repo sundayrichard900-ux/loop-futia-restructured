@@ -10,6 +10,7 @@ end $$;
 
 set role authenticated;
 create temporary table community_event_test_ids (open_event uuid, private_event uuid);
+create temporary table community_chat_test_ids (open_conversation uuid, private_conversation uuid);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 
 do $$
@@ -980,6 +981,107 @@ begin
     null;
   end;
 end $community_events_member_permissions$;
+
+-- Community group chats mirror active membership and preserve message isolation.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+do $community_chat_create$
+declare v_open uuid; v_count integer; v_role text;
+begin
+  v_open := public.get_community_conversation('10000000-0000-0000-0000-000000000001');
+  insert into community_chat_test_ids(open_conversation) values(v_open);
+
+  select count(*) into v_count from public.conversation_members where conversation_id=v_open;
+  if v_count <> 3 then raise exception 'Community chat should include only active community members'; end if;
+
+  select role into v_role from public.conversation_members
+  where conversation_id=v_open and user_id='00000000-0000-0000-0000-000000000001';
+  if v_role <> 'owner' then raise exception 'Community owner role should map to chat owner'; end if;
+  select role into v_role from public.conversation_members
+  where conversation_id=v_open and user_id='00000000-0000-0000-0000-000000000006';
+  if v_role <> 'admin' then raise exception 'Community moderator role should map to chat admin'; end if;
+
+  insert into public.messages(conversation_id,sender_id,body)
+  values(v_open,auth.uid(),'Community chat message from active member');
+end $community_chat_create$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $community_chat_nonmember$
+declare v_open uuid; v_count integer; v_denied boolean := false;
+begin
+  select open_conversation into v_open from community_chat_test_ids;
+  select count(*) into v_count from public.messages where conversation_id=v_open;
+  if v_count <> 0 then raise exception 'Non-member must not read community chat history'; end if;
+
+  begin
+    perform public.get_community_conversation('10000000-0000-0000-0000-000000000001');
+  exception when raise_exception then
+    if sqlerrm='Join this community to access its chat' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Non-member must not open community chat'; end if;
+end $community_chat_nonmember$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+select public.join_open_community('10000000-0000-0000-0000-000000000001');
+do $community_chat_join$
+declare v_open uuid; v_count integer; v_same uuid;
+begin
+  select open_conversation into v_open from community_chat_test_ids;
+  select count(*) into v_count from public.conversation_members
+  where conversation_id=v_open and user_id=auth.uid();
+  if v_count <> 1 then raise exception 'Joining a community should add the user to its chat'; end if;
+  v_same := public.get_community_conversation('10000000-0000-0000-0000-000000000001');
+  if v_same <> v_open then raise exception 'Community chat should be unique and reused'; end if;
+  insert into public.messages(conversation_id,sender_id,body)
+  values(v_open,auth.uid(),'Message after joining community chat');
+end $community_chat_join$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
+select public.review_community_membership(
+  '10000000-0000-0000-0000-000000000001',
+  '00000000-0000-0000-0000-000000000002',
+  'banned'
+);
+do $community_chat_ban_sync$
+declare v_open uuid; v_count integer;
+begin
+  select open_conversation into v_open from community_chat_test_ids;
+  select count(*) into v_count from public.conversation_members
+  where conversation_id=v_open and user_id='00000000-0000-0000-0000-000000000002';
+  if v_count <> 0 then raise exception 'Banned members must be removed from community chat'; end if;
+end $community_chat_ban_sync$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+select public.leave_community('10000000-0000-0000-0000-000000000001');
+do $community_chat_leave_sync$
+declare v_open uuid; v_count integer;
+begin
+  select open_conversation into v_open from community_chat_test_ids;
+  select count(*) into v_count from public.conversation_members
+  where conversation_id=v_open and user_id=auth.uid();
+  if v_count <> 0 then raise exception 'Leaving a community must remove chat access'; end if;
+  select count(*) into v_count from public.messages where conversation_id=v_open;
+  if v_count <> 0 then raise exception 'Former members must lose access to chat history'; end if;
+end $community_chat_leave_sync$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+do $community_private_chat$
+declare v_private uuid; v_denied boolean := false; v_count integer;
+begin
+  v_private := public.get_community_conversation('20000000-0000-0000-0000-000000000002');
+  update community_chat_test_ids set private_conversation=v_private;
+  insert into public.messages(conversation_id,sender_id,body)
+  values(v_private,auth.uid(),'Private community chat message');
+
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',false);
+  select count(*) into v_count from public.messages where conversation_id=v_private;
+  if v_count <> 0 then raise exception 'Non-member must not read private community chat'; end if;
+  begin
+    perform public.get_community_conversation('20000000-0000-0000-0000-000000000002');
+  exception when raise_exception then
+    if sqlerrm='Join this community to access its chat' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Non-member must not open private community chat'; end if;
+end $community_private_chat$;
 
 select set_config('request.jwt.claim.sub','',false);
 do $anonymous$
