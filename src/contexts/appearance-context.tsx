@@ -21,7 +21,7 @@ type AppearanceContextValue = PreferenceValues & {
   setAccentTheme: (value: AccentTheme) => Promise<void>;
   setFontTheme: (value: FontTheme) => Promise<void>;
 };
-type StoredPreferences = PreferenceValues & { userId: string | null };
+type StoredPreferences = PreferenceValues & { userId: string | null; updatedAt?: string };
 
 const defaults: PreferenceValues = { appearanceMode: 'system', accentTheme: 'blue', fontTheme: 'system' };
 const AppearanceContext = createContext<AppearanceContextValue | null>(null);
@@ -50,7 +50,7 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
 
       const { data, error } = await supabase
         .from('user_appearance_preferences')
-        .select('appearance_mode, accent_theme, font_theme')
+        .select('appearance_mode, accent_theme, font_theme, updated_at')
         .eq('user_id', userId)
         .maybeSingle();
       if (!active || version !== preferenceLoadVersion.current) return;
@@ -63,7 +63,14 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
         accentTheme: data?.accent_theme && data.accent_theme in AccentThemes ? data.accent_theme as AccentTheme : cached?.accentTheme ?? defaults.accentTheme,
         fontTheme: data?.font_theme && data.font_theme in FontThemes ? data.font_theme as FontTheme : cached?.fontTheme ?? defaults.fontTheme,
       };
-      const next = { userId, ...remote };
+      // A newer local choice must survive a failed cloud write (for example,
+      // while the database font constraint migration is still unapplied).
+      const localIsNewer = !!cached?.updatedAt && (!data?.updated_at || cached.updatedAt > data.updated_at);
+      const next: StoredPreferences = {
+        userId,
+        ...(localIsNewer && cached ? cached : remote),
+        updatedAt: localIsNewer ? cached?.updatedAt : data?.updated_at ?? new Date().toISOString(),
+      };
       setStoredPreferences(next);
       await cacheValue(preferenceKey(userId), next);
     };
@@ -78,7 +85,7 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
       try { cached = await readCachedValue<StoredPreferences>(key); } catch (error) {
         console.warn('Local appearance settings could not be read:', error);
       }
-      const next: StoredPreferences = { ...defaults, ...(cached ?? {}), ...patch, userId };
+      const next: StoredPreferences = { ...defaults, ...(cached ?? {}), ...patch, userId, updatedAt: new Date().toISOString() };
       try { await cacheValue(key, next); } catch (error) {
         console.warn('Local appearance settings could not be saved:', error);
       }
