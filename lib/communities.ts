@@ -14,8 +14,10 @@ export async function loadCommunities(userId: string, search = '', scope: Commun
   let request = supabase.from('communities').select('id,slug,name,description,category,privacy,created_by,created_at,directory_approved')
     .order('created_at', { ascending: false }).limit(100);
   const term = search.trim().replace(/[%_,]/g, ' ').slice(0, 50);
-  if (term) request = request.or('name.ilike.%' + term + '%,description.ilike.%' + term + '%,category.ilike.%' + term + '%');
-  else if (scope === 'Discover') request = request.eq('directory_approved', true);
+  if (term) {
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(term)) request = request.eq('id', term);
+    else request = request.or('name.ilike.%' + term + '%,description.ilike.%' + term + '%,category.ilike.%' + term + '%');
+  } else if (scope === 'Discover') request = request.eq('directory_approved', true);
   else if (scope === 'Admin review') request = request.eq('directory_approved', false);
   const { data, error } = await request;
   if (error) throw error;
