@@ -22,6 +22,7 @@ type PostRow = {
   created_at: string;
   media?: Array<{ path?: string; url?: string; mimeType?: string; kind?: string; aspectRatio?: number }>;
   audience?: string;
+  community_id?: string | null;
 };
 
 type LikeRow = {
@@ -52,7 +53,8 @@ export type SocialPost = {
   commentCount: number;
   profile: Profile | null;
   media: Array<{ path?: string; url?: string; mimeType?: string; kind?: string; aspectRatio?: number }>;
-  feedId?: string; isRepost?: boolean; repostQuote?: string; repostedAt?: string; isPinned?: boolean;
+  communityId?: string | null;
+  feedId?: isRepost?: boolean; repostQuote?: string; repostedAt?: string; isPinned?: boolean;
 };
 
 export type SocialComment = {
@@ -182,6 +184,7 @@ async function enrichPosts(rows: PostRow[], viewerId: string): Promise<SocialPos
       liked: likedByViewer.has(post.id),
       commentCount: commentCounts.get(post.id) ?? 0,
       profile,
+      communityId: post.community_id ?? null,
       media: (Array.isArray(post.media) ? post.media : []).map(item => {
         const kind = item.kind ?? (item.mimeType?.startsWith('image/') ? 'image' : item.mimeType?.startsWith('audio/') ? 'audio' : undefined);
         const url = item.url || (item.path && kind === 'image'
@@ -219,7 +222,7 @@ async function queryPostPage(
 ) {
   let query = supabase
     .from('posts')
-    .select('id, user_id, content, tag, created_at, media, audience')
+    .select('id, user_id, content, tag, created_at, media, audience, community_id')
     .order('created_at', { ascending: false })
     .order('id', { ascending: false });
 
@@ -341,13 +344,15 @@ export async function loadFeedPage(
     if (privacyError) throw privacyError;
 
     if (privacyPreferences?.personalization_enabled && posts.length) {
-      const [interestResult, following, likedResult, savedResult] = await Promise.all([
+      const [interestResult, following, communityResult, likedResult, savedResult] = await Promise.all([
         supabase.from('user_interests').select('interest').eq('user_id', viewerId),
         loadFollowingIds(viewerId),
+        supabase.from('community_members').select('community_id').eq('user_id', viewerId).eq('status', 'active'),
         supabase.from('post_likes').select('post_id').eq('user_id', viewerId).order('created_at', { ascending: false }).limit(100),
         supabase.from('post_bookmarks').select('post_id').eq('user_id', viewerId).order('created_at', { ascending: false }).limit(100),
       ]);
       if (interestResult.error) throw interestResult.error;
+      if (communityResult.error) throw communityResult.error;
       if (likedResult.error) throw likedResult.error;
       if (savedResult.error) throw savedResult.error;
       const historyIds = [...new Set([
@@ -366,12 +371,14 @@ export async function loadFeedPage(
       }
       const interests = (interestResult.data ?? []).map(row => row.interest.toLowerCase());
       const followedSet = new Set(following);
+      const communitySet = new Set((communityResult.data ?? []).map(row => row.community_id));
       const ranked = posts.map(post => {
         const content = post.content.toLowerCase();
         const tag = post.tag.toLowerCase();
         const interestHits = interests.filter(interest => content.includes(interest) || tag.includes(interest)).length;
         const interestScore = Math.min(30, interestHits * 10);
         const relationshipScore = followedSet.has(post.userId) ? 20 : 0;
+        const communityScore = post.communityId && communitySet.has(post.communityId) ? 10 : 0;
         const engagementScore = Math.min(20, Math.log1p(post.likes + post.commentCount * 2) * 5);
         const ageHours = Math.max(0, (Date.now() - new Date(post.createdAt).getTime()) / 3_600_000);
         const freshnessScore = 15 * Math.exp(-ageHours / 96);
@@ -379,7 +386,7 @@ export async function loadFeedPage(
         const discoveryScore = followedSet.has(post.userId) ? 0 : 5;
         const feedback = feedbackByPost.get(String(post.id));
         const feedbackAdjustment = feedback === 'show_more' ? 12 : feedback === 'show_less' ? -25 : 0;
-        return { post, score: interestScore + relationshipScore + engagementScore + freshnessScore + historyScore + discoveryScore + feedbackAdjustment };
+        return { post, score: interestScore + relationshipScore + communityScore + engagementScore + freshnessScore + historyScore + discoveryScore + feedbackAdjustment };
       }).sort((a, b) => b.score - a.score || new Date(b.post.createdAt).getTime() - new Date(a.post.createdAt).getTime());
       posts = diversifyRankedPosts(ranked);
     } else {
