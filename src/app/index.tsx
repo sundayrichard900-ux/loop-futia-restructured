@@ -26,6 +26,10 @@ import { useAppearance } from '@/contexts/appearance-context';
 import { Avatar } from '@/components/Avatar';
 import { NewChatModal } from '@/components/NewChatModal';
 import { CommunityCreateModal } from '@/components/CommunityCreateModal';
+import { CommunityEventsPanel } from '@/components/CommunityEventsPanel';
+import { CommunityInsightsPanel } from '@/components/CommunityInsightsPanel';
+import { CommunityResourcesPanel } from '@/components/CommunityResourcesPanel';
+import { getCommunityConversation } from '../../lib/community-chat';
 import { CommunityRequestsModal } from '@/components/CommunityRequestsModal';
 import { InterestOnboardingModal } from '@/components/InterestOnboardingModal';
 import { StoriesStrip } from '@/components/StoriesStrip';
@@ -174,6 +178,9 @@ export default function HomeScreen() {
   const [communityError, setCommunityError] = useState('');
   const [communityBusyIds, setCommunityBusyIds] = useState<Record<string, boolean>>({});
   const [communityCreateOpen, setCommunityCreateOpen] = useState(false);
+  const [eventsCommunity, setEventsCommunity] = useState<Community | null>(null);
+  const [insightsCommunity, setInsightsCommunity] = useState<Community | null>(null);
+  const [resourcesCommunity, setResourcesCommunity] = useState<Community | null>(null);
 
   const [composerReturnTab, setComposerReturnTab] = useState('Home');
   const [audience, setAudience] = useState('Everyone');
@@ -2015,6 +2022,32 @@ export default function HomeScreen() {
                   <Text style={{ color: c.text, fontSize: 14, fontWeight: '800', flexShrink: 1 }}>{item.name}</Text>
                   <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>{item.category} · {memberLabel} · {item.privacy === 'open' ? 'Open' : 'Private'}</Text>
                   {item.description ? <Text style={{ color: c.muted, fontSize: 12, marginTop: 5, lineHeight: 17 }}>{item.description}</Text> : null}
+                  {item.membership === 'active' || item.privacy === 'open' ? (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 9 }}>
+                      <Pressable onPress={() => setEventsCommunity(item)} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border }}>
+                        <Text style={{ color: c.primary, fontSize: 11, fontWeight: '800' }}>Events</Text>
+                      </Pressable>
+                      <Pressable onPress={() => setResourcesCommunity(item)} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border }}>
+                        <Text style={{ color: c.primary, fontSize: 11, fontWeight: '800' }}>Resources</Text>
+                      </Pressable>
+                      {(item.role === 'owner' || item.role === 'moderator') ? (
+                        <Pressable onPress={() => setInsightsCommunity(item)} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border }}>
+                          <Text style={{ color: c.primary, fontSize: 11, fontWeight: '800' }}>Insights</Text>
+                        </Pressable>
+                      ) : null}
+                      {item.membership === 'active' ? <Pressable onPress={() => { void (async () => {
+                        try {
+                          const conversationId = await getCommunityConversation(item.id);
+                          setSelectedChat(conversationId);
+                          setActiveTab('Chats');
+                        } catch (error) {
+                          Alert.alert('Community chat unavailable', error instanceof Error ? error.message : 'Could not open this community chat.');
+                        }
+                      })(); }} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border }}>
+                        <Text style={{ color: c.primary, fontSize: 11, fontWeight: '800' }}>Group chat</Text>
+                      </Pressable> : null}
+                    </View>
+                  ) : null}
                 </View>
                 {membershipLabel ? (
                   <View style={{ alignItems: 'flex-end', gap: 6 }}>
@@ -2590,6 +2623,21 @@ export default function HomeScreen() {
               }
             }}
           />
+          <Modal visible={!!resourcesCommunity} animationType="slide" onRequestClose={() => setResourcesCommunity(null)}>
+            <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: Platform.OS === 'ios' ? 54 : 28, paddingHorizontal: 16, paddingBottom: 16 }}>
+              {resourcesCommunity ? <CommunityResourcesPanel communityId={resourcesCommunity.id} canParticipate={resourcesCommunity.membership === 'active'} canManage={resourcesCommunity.role === 'owner' || resourcesCommunity.role === 'moderator'} colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primaryAction: c.primaryAction }} onClose={() => setResourcesCommunity(null)} /> : null}
+            </View>
+          </Modal>
+          <Modal visible={!!insightsCommunity} animationType="slide" onRequestClose={() => setInsightsCommunity(null)}>
+            <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: Platform.OS === 'ios' ? 54 : 28, paddingHorizontal: 16, paddingBottom: 16 }}>
+              {insightsCommunity ? <CommunityInsightsPanel communityId={insightsCommunity.id} communityName={insightsCommunity.name} colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primaryAction: c.primaryAction }} onClose={() => setInsightsCommunity(null)} /> : null}
+            </View>
+          </Modal>
+          <Modal visible={!!eventsCommunity} animationType="slide" onRequestClose={() => setEventsCommunity(null)}>
+            <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: Platform.OS === 'ios' ? 54 : 28, paddingHorizontal: 16, paddingBottom: 16 }}>
+              {eventsCommunity ? <CommunityEventsPanel communityId={eventsCommunity.id} canParticipate={eventsCommunity.membership === 'active'} canManage={eventsCommunity.role === 'owner' || eventsCommunity.role === 'moderator'} colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primaryAction: c.primaryAction }} onClose={() => setEventsCommunity(null)} /> : null}
+            </View>
+          </Modal>
           <CommunityCreateModal
             visible={communityCreateOpen}
             colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primaryAction: c.primaryAction }}
