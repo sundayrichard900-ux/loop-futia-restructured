@@ -3,7 +3,7 @@ import {
   ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, TextInput, View,
 } from 'react-native';
 import { ArrowLeft, Heart, MessageCircle, Send } from 'lucide-react-native';
-import { createComment, createCommunityPost, loadComments, loadCommunityFeed, setPostLiked, type Profile, type SocialComment, type SocialPost } from '../../lib/social';
+import { createComment, createCommunityPost, loadComments, loadCommunityFeed, setCommunityPostPinned, setPostLiked, type Profile, type SocialComment, type SocialPost } from '../../lib/social';
 import { submitContentReport, type ContentReportReason } from '../../lib/reports';
 import type { Community } from '../../lib/communities';
 
@@ -50,8 +50,10 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   const [reportDetails, setReportDetails] = useState('');
   const [reportBusy, setReportBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [pinBusyPostId, setPinBusyPostId] = useState<string | null>(null);
   const communityId = community?.id;
   const canParticipate = community?.membership === 'active';
+  const canModerate = community?.membership === 'active' && (community.role === 'owner' || community.role === 'moderator');
 
   const refresh = useCallback(async () => {
     if (!communityId || !userId) return;
@@ -98,6 +100,24 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
       setPosts(current => current.map(item => item.id === post.id
         ? { ...item, liked: post.liked, likes: post.likes } : item));
       setError(cause instanceof Error ? cause.message : 'Like could not be saved.');
+    }
+  };
+
+  const togglePinned = async (post: SocialPost) => {
+    const key = String(post.id);
+    if (!canModerate || pinBusyPostId) return;
+    setPinBusyPostId(key);
+    setError('');
+    try {
+      await setCommunityPostPinned(post.id, !post.isPinned);
+      setPosts(current => current.map(item => item.id === post.id
+        ? { ...item, isPinned: !post.isPinned } : item)
+        .sort((a, b) => Number(!!b.isPinned) - Number(!!a.isPinned)
+          || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Pin status could not be changed.');
+    } finally {
+      setPinBusyPostId(null);
     }
   };
 
@@ -251,7 +271,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
               const key = String(post.id);
               return (
                 <View key={key} style={{ marginTop: 13, padding: 14, borderRadius: 13, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
-                  <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800' }}>{post.author} <Text style={{ color: colors.muted, fontWeight: '500' }}>{post.handle} · {post.time}</Text></Text>
+                  <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800' }}>{post.author} <Text style={{ color: colors.muted, fontWeight: '500' }}>{post.handle} · {post.time}{post.isPinned ? ' · Pinned' : ''}</Text></Text>
                   {post.content ? <Text style={{ color: colors.text, fontSize: 14, lineHeight: 21, marginTop: 9 }}>{post.content}</Text> : null}
                   {post.media.filter(item => item.kind === 'image' && item.url).map((item, index) => (
                     <Image key={item.path ?? String(index)} source={{ uri: item.url }} resizeMode="cover"
@@ -270,6 +290,13 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
                       <MessageCircle size={17} color={colors.muted} />
                       <Text style={{ color: colors.muted, fontSize: 12 }}>{post.commentCount}</Text>
                     </Pressable>
+                    {canModerate ? (
+                      <Pressable onPress={() => void togglePinned(post)} disabled={pinBusyPostId === key}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 5, opacity: pinBusyPostId === key ? 0.55 : 1 }}>
+                        {pinBusyPostId === key ? <ActivityIndicator size="small" color={colors.primaryAction} /> : null}
+                        <Text style={{ color: colors.primaryAction, fontSize: 11, fontWeight: '800' }}>{post.isPinned ? 'Unpin' : 'Pin'}</Text>
+                      </Pressable>
+                    ) : null}
                   </View>
                   {post.userId !== userId ? (
                     <Pressable onPress={() => {
