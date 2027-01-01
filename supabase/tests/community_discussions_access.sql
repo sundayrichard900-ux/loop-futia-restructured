@@ -771,6 +771,18 @@ begin
   select id into v_invite_id from public.community_invites
   where token_hash <> v_stored_hash
   order by created_at desc limit 1;
+
+  v_denied := false;
+  begin
+    perform public.redeem_community_invite(v_token_to_revoke);
+  exception when raise_exception then
+    if sqlerrm='You are already a member' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Existing members must not consume invite uses'; end if;
+  if (select uses from public.community_invites where id=v_invite_id) <> 0 then
+    raise exception 'Already-member redemption must not increment invite usage';
+  end if;
+
   perform public.revoke_community_invite(v_invite_id);
   perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
   v_denied := false;
