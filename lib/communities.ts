@@ -93,6 +93,7 @@ export type CommunityInvite = {
   maxUses: number | null;
   uses: number;
   expiresAt: string | null;
+  isExpired: boolean;
   createdAt: string;
 };
 
@@ -109,6 +110,7 @@ export async function loadCommunityInvites(communityId: string): Promise<Communi
     maxUses: row.max_uses,
     uses: row.uses,
     expiresAt: row.expires_at,
+    isExpired: !!row.expires_at && new Date(row.expires_at).getTime() <= Date.now(),
     createdAt: row.created_at,
   }));
 }
