@@ -106,7 +106,7 @@ export async function loadConversations(userId: string): Promise<ConversationSum
     const latest = inboxSummaries.get(conversation.id);
     const directPerson = members[0];
     const title = conversation.kind === 'group' ? conversation.title ?? 'Group conversation' : directPerson?.name ?? 'LOOP member';
-    const preview = latest?.latest_message_type ? (latest.latest_message_type === 'image' ? 'Photo' : latest.latest_message_type === 'audio' ? 'Voice message' : latest.latest_message_body ?? '') : 'No messages yet';
+    const preview = latest?.latest_message_type ? (latest.latest_message_type === 'image' ? 'Photo' : latest.latest_message_type === 'audio' ? 'Voice message' : latest.latest_message_body || 'Message deleted') : 'No messages yet';
     return {
       id: conversation.id, kind: conversation.kind, title,
       subtitle: conversation.kind === 'group' ? (members.length + 1) + ' members' : 'Direct message',
@@ -229,7 +229,7 @@ export async function deleteMessage(messageId: string): Promise<void> {
   const user = (await supabase.auth.getUser()).data.user;
   if (!user) throw new Error('Sign in to delete messages.');
   const { data, error } = await supabase.from('messages')
-    .update({ body: '', media: [], deleted_at: new Date().toISOString() })
+    .update({ body: '', media: [], message_type: 'text', deleted_at: new Date().toISOString() })
     .eq('id', messageId).eq('sender_id', user.id).is('deleted_at', null)
     .select('id').maybeSingle();
   if (error) throw error;
