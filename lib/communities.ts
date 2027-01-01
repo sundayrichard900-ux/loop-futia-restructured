@@ -161,3 +161,11 @@ export async function loadCommunityModerationEvents(communityId: string, limit =
     };
   });
 }
+
+export async function transferCommunityOwnership(communityId: string, newOwnerId: string): Promise<void> {
+  const { error } = await supabase.rpc('transfer_community_ownership', {
+    p_community_id: communityId,
+    p_new_owner_id: newOwnerId,
+  });
+  if (error) throw error;
+}
