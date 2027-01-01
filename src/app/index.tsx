@@ -2968,36 +2968,7 @@ export default function HomeScreen() {
             colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primaryAction: c.primaryAction, primaryTint: c.primaryTint }}
             onComplete={() => setInterestOnboardingOpen(false)}
           />
-          <Modal visible={!!editingPost} transparent animationType="slide" onRequestClose={() => setEditingPost(null)}>
-            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' }}>
-              <View style={{ backgroundColor: c.surface, padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, gap: 12 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <Text style={{ color: c.text, fontSize: 18, fontWeight: '800' }}>Edit post</Text>
-                  <Pressable onPress={() => setEditingPost(null)} disabled={editPostBusy}><X size={20} color={c.text} /></Pressable>
-                </View>
-                <TextInput
-                  value={editPostContent}
-                  onChangeText={setEditPostContent}
-                  maxLength={3000}
-                  multiline
-                  placeholder="Update your post..."
-                  placeholderTextColor={c.muted}
-                  textAlignVertical="top"
-                  style={{ minHeight: 130, maxHeight: 240, color: c.text, backgroundColor: c.surfaceAlt, borderRadius: 10, padding: 13 }}
-                />
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-                  {['Gist', 'Question', 'Event', 'Help', 'Tech', 'Sports'].map(tag => (
-                    <Pressable key={tag} onPress={() => setEditPostTag(tag)} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, backgroundColor: editPostTag === tag ? c.primaryTint : c.surfaceAlt, borderWidth: 1, borderColor: editPostTag === tag ? c.primary : c.border }}>
-                      <Text style={{ color: editPostTag === tag ? c.primary : c.text, fontSize: 11, fontWeight: '700' }}>{tag}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-                <Pressable onPress={() => void savePostEdit()} disabled={editPostBusy || !editPostContent.trim()} style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: c.primaryAction, opacity: editPostBusy || !editPostContent.trim() ? 0.55 : 1 }}>
-                  {editPostBusy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Save changes</Text>}
-                </Pressable>
-              </View>
-            </KeyboardAvoidingView>
-          </Modal>
+
           <Modal visible={!!quotePost} transparent animationType="slide" onRequestClose={() => setQuotePost(null)}>
             <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' }}>
               <View style={{ backgroundColor: c.surface, padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
@@ -3977,6 +3948,34 @@ export default function HomeScreen() {
         ) : selectedPostId !== null ? discussion : activeTab === 'Home' ? home : otherTab()}
       </ScrollView>
 
+          <Modal visible={!!editingPost} transparent animationType="slide" onRequestClose={() => { if (!editPostBusy) setEditingPost(null); }}>
+            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' }}>
+              <View style={{ backgroundColor: c.surface, padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, gap: 12 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Text style={{ color: c.text, fontSize: 18, fontWeight: '800' }}>Edit post</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Close post editor" hitSlop={10} onPress={() => { if (!editPostBusy) setEditingPost(null); }} disabled={editPostBusy} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+                    <X size={20} color={c.text} />
+                  </Pressable>
+                </View>
+                <TextInput value={editPostContent} onChangeText={setEditPostContent} maxLength={3000} multiline placeholder="Update your post..." placeholderTextColor={c.muted} textAlignVertical="top" style={{ minHeight: 130, maxHeight: 240, color: c.text, backgroundColor: c.surfaceAlt, borderRadius: 10, padding: 13 }} />
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+                  {['Gist', 'Question', 'Event', 'Help', 'Tech', 'Sports'].map(tag => (
+                    <Pressable key={tag} onPress={() => setEditPostTag(tag)} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, backgroundColor: editPostTag === tag ? c.primaryTint : c.surfaceAlt, borderWidth: 1, borderColor: editPostTag === tag ? c.primary : c.border }}>
+                      <Text style={{ color: editPostTag === tag ? c.primary : c.text, fontSize: 11, fontWeight: '700' }}>{tag}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <Pressable accessibilityRole="button" onPress={() => setEditingPost(null)} disabled={editPostBusy} style={{ minHeight: 48, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: c.border, opacity: editPostBusy ? 0.5 : 1 }}>
+                    <Text style={{ color: c.text, fontWeight: '700' }}>Cancel</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => void savePostEdit()} disabled={editPostBusy || !editPostContent.trim()} style={{ minHeight: 48, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: c.primaryAction, opacity: editPostBusy || !editPostContent.trim() ? 0.55 : 1 }}>
+                    {editPostBusy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Save changes</Text>}
+                  </Pressable>
+                </View>
+              </View>
+            </KeyboardAvoidingView>
+          </Modal>
           <CommunityCreateModal
             visible={communityCreateOpen}
             colors={{ background: c.bg, surface: c.surface, text: c.text, muted: c.muted, border: c.border, primaryAction: c.primaryAction }}
