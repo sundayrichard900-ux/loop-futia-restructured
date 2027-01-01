@@ -37,13 +37,17 @@ export const AccentThemes = {
 
 export type AccentTheme = keyof typeof AccentThemes;
 
-// Font presets use platform-native families already available on iOS, Android
-// and the web. No remote font download or additional runtime dependency is needed.
+// Use platform-installed font families so font changes apply immediately on Android
+// and iOS without network downloads or font-loading races.
 export const FontThemes = {
-  system: { label: 'System', ios: 'system-ui', android: 'sans-serif', web: 'var(--font-display)', default: 'normal' },
-  serif: { label: 'Serif', ios: 'Georgia', android: 'serif', web: 'var(--font-serif)', default: 'serif' },
-  rounded: { label: 'Rounded', ios: 'Avenir Next', android: 'sans-serif-rounded', web: 'var(--font-rounded)', default: 'sans-serif' },
-  mono: { label: 'Monospace', ios: 'Menlo', android: 'monospace', web: 'var(--font-mono)', default: 'monospace' },
+  system: { label: 'System', ios: 'system-ui', android: 'sans-serif', web: 'system-ui', default: 'normal' },
+  modern: { label: 'Modern', ios: 'Avenir Next', android: 'sans-serif-medium', web: 'Arial, sans-serif', default: 'sans-serif' },
+  rounded: { label: 'Rounded', ios: 'Avenir Next', android: 'sans-serif-rounded', web: 'Trebuchet MS, sans-serif', default: 'sans-serif' },
+  condensed: { label: 'Condensed', ios: 'Arial Narrow', android: 'sans-serif-condensed', web: 'Arial Narrow, sans-serif', default: 'sans-serif-condensed' },
+  light: { label: 'Light', ios: 'Helvetica Neue', android: 'sans-serif-light', web: 'Helvetica Neue, sans-serif', default: 'sans-serif-light' },
+  serif: { label: 'Serif', ios: 'Georgia', android: 'serif', web: 'Georgia, serif', default: 'serif' },
+  classic: { label: 'Classic', ios: 'Times New Roman', android: 'serif', web: 'Times New Roman, serif', default: 'serif' },
+  mono: { label: 'Monospace', ios: 'Menlo', android: 'monospace', web: 'monospace', default: 'monospace' },
 } as const;
 
 export type FontTheme = keyof typeof FontThemes;
@@ -55,7 +59,7 @@ export const FontFamilies = Object.fromEntries(
       android: preset.android,
       web: preset.web,
       default: preset.default,
-    }) ?? 'normal',
+    }) ?? 'sans-serif',
   ]),
 ) as Record<FontTheme, string>;
 
