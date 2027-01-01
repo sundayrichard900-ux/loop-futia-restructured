@@ -6,7 +6,6 @@ on:
       - feature/global-platform-privacy-trust-auth
       - feature/customizable-accent-themes
       - feature/production-frontend-refactor
-      - feature/manage-blocked-muted-accounts
   pull_request:
     branches:
       - main
