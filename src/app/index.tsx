@@ -3714,6 +3714,19 @@ export default function HomeScreen() {
               <Text style={{ color: '#D94848', fontSize: 13 }}>{searchError}</Text>
             ) : searchResults ? (
               <>
+                {searchResults.topics.length > 0 ? (
+                  <View style={{ gap: 10 }}>
+                    <Text style={{ color: c.text, fontSize: 15, fontWeight: '800' }}>Topics in these posts</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                      {searchResults.topics.map(topic => (
+                        <Pressable key={topic.tag} onPress={() => setSearchQuery(topic.tag)} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, backgroundColor: c.primaryTint, borderWidth: 1, borderColor: c.border }}>
+                          <Text style={{ color: c.primary, fontSize: 12, fontWeight: '700' }}>{topic.tag}</Text>
+                          <Text style={{ color: c.muted, fontSize: 10, marginTop: 2 }}>{topic.count} {topic.count === 1 ? 'post' : 'posts'}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
                 {searchResults.people.length > 0 ? (
                   <View style={{ gap: 9 }}>
                     <Text style={{ color: c.text, fontSize: 15, fontWeight: '800' }}>People</Text>
@@ -3766,7 +3779,7 @@ export default function HomeScreen() {
                     ))}
                   </View>
                 ) : null}
-                {searchResults.people.length + searchResults.posts.length + searchResults.communities.length === 0 ? (
+                {searchResults.people.length + searchResults.posts.length + searchResults.communities.length + searchResults.topics.length === 0 ? (
                   <Text style={{ color: c.muted, fontSize: 13 }}>No people, posts or communities matched this search.</Text>
                 ) : null}
               </>
