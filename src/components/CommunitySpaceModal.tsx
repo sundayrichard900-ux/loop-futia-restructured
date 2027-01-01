@@ -2,12 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, TextInput, View,
 } from 'react-native';
-import { ArrowLeft, Heart, MessageCircle, Send } from 'lucide-react-native';
+import { ArrowLeft, Heart, MessageCircle, Send, Settings } from 'lucide-react-native';
 import { createComment, createCommunityPollPost, createCommunityPost, loadComments, loadCommunityFeed, setCommunityPostPinned, setPostLiked, type Profile, type SocialComment, type SocialPost } from '../../lib/social';
 import { loadPolls, voteOnCommunityPoll, type PostPoll } from '../../lib/polls';
 import { submitContentReport, type ContentReportReason } from '../../lib/reports';
 import { CommunityModerationPanel } from './CommunityModerationPanel';
 import { CommunityMembersPanel } from './CommunityMembersPanel';
+import { CommunitySettingsModal } from './CommunitySettingsModal';
 import type { Community } from '../../lib/communities';
 
 type CommunityColors = {
@@ -33,9 +34,10 @@ type Props = {
   profile: Profile | null;
   colors: CommunityColors;
   onClose: () => void;
+  onCommunityUpdated?: () => void;
 };
 
-export function CommunitySpaceModal({ visible, community, userId, profile, colors, onClose }: Props) {
+export function CommunitySpaceModal({ visible, community, userId, profile, colors, onClose, onCommunityUpdated }: Props) {
   const [posts, setPosts] = useState<SocialPost[]>([]);
   const [loading, setLoading] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -65,6 +67,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   const [pinBusyPostId, setPinBusyPostId] = useState<string | null>(null);
   const [showModeration, setShowModeration] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const communityId = community?.id;
   const canParticipate = community?.membership === 'active';
   const canModerate = community?.membership === 'active' && (community.role === 'owner' || community.role === 'moderator');
@@ -329,6 +332,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
 
   if (!community) return null;
   return (
+    <>
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}>
         <View style={{ height: '94%', backgroundColor: colors.background, borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: 'hidden' }}>
@@ -349,6 +353,11 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
                 <Pressable onPress={() => { setShowModeration(true); setShowMembers(false); }} style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
                   <Text style={{ color: colors.primaryAction, fontSize: 11, fontWeight: '800' }}>Moderation</Text>
                 </Pressable>
+                {community.role === 'owner' ? (
+                  <Pressable onPress={() => setShowSettings(true)} accessibilityRole="button" accessibilityLabel="Community settings" style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
+                    <Settings size={17} color={colors.primaryAction} />
+                  </Pressable>
+                ) : null}
               </>
             ) : null}
           </View>
@@ -545,5 +554,18 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
         </View>
       </View>
     </Modal>
+    {community.role === 'owner' ? (
+      <CommunitySettingsModal
+        visible={showSettings}
+        community={community}
+        colors={colors}
+        onClose={() => setShowSettings(false)}
+        onSaved={() => {
+          setShowSettings(false);
+          onCommunityUpdated?.();
+        }}
+      />
+    ) : null}
+    </>
   );
 }
