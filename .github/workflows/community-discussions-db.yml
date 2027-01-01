@@ -7,6 +7,7 @@ on:
       - feature/community-post-pinning
       - feature/community-polls
       - feature/community-moderation-queue
+      - feature/community-member-roles
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/**'
@@ -14,7 +15,9 @@ on:
       - 'lib/social.ts'
       - 'lib/polls.ts'
       - 'lib/community-moderation.ts'
+      - 'lib/community-members.ts'
       - 'src/components/CommunityModerationPanel.tsx'
+      - 'src/components/CommunityMembersPanel.tsx'
       - 'src/components/CommunitySpaceModal.tsx'
       - 'src/app/index.tsx'
       - 'package.json'
@@ -25,6 +28,7 @@ on:
       - feature/community-discussions
       - feature/community-post-pinning
       - feature/community-polls
+      - feature/community-moderation-queue
       - main
     paths:
       - 'supabase/migrations/**'
@@ -71,6 +75,9 @@ jobs:
 
       - name: Apply community moderation queue migration
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101190000_add_community_moderation_queue.sql
+
+      - name: Apply community member role migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101200000_add_community_member_role_management.sql
 
       - name: Verify member access, private visibility and interaction restrictions
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_discussions_access.sql

@@ -15,7 +15,12 @@ grant execute on function auth.uid() to anon, authenticated;
 create schema if not exists private;
 grant usage on schema private to authenticated;
 
-create table public.profiles (id uuid primary key);
+create table public.profiles (
+  id uuid primary key,
+  display_name text,
+  username text,
+  avatar_url text
+);
 create table public.communities (
   id uuid primary key,
   privacy text not null check (privacy in ('open','private'))
@@ -25,6 +30,7 @@ create table public.community_members (
   user_id uuid not null,
   status text not null check (status in ('pending','active','declined','banned')),
   role text not null default 'member',
+  created_at timestamptz not null default now(),
   primary key (community_id,user_id)
 );
 create table public.follows (follower_id uuid, following_id uuid);
@@ -163,21 +169,21 @@ create policy "Fixture baseline likes access" on public.post_likes
 for all to authenticated using (true) with check (true);
 grant select,insert,update,delete on public.comments,public.post_likes to authenticated;
 
-insert into public.profiles(id) values
-('00000000-0000-0000-0000-000000000001'),
-('00000000-0000-0000-0000-000000000002'),
-('00000000-0000-0000-0000-000000000003'),
-('00000000-0000-0000-0000-000000000004'),
-('00000000-0000-0000-0000-000000000005'),
-('00000000-0000-0000-0000-000000000006'),
-('00000000-0000-0000-0000-000000000007');
+insert into public.profiles(id,display_name,username) values
+('00000000-0000-0000-0000-000000000001','Owner One','ownerone'),
+('00000000-0000-0000-0000-000000000002','Visitor Two','visitortwo'),
+('00000000-0000-0000-0000-000000000003','Pending Three','pendingthree'),
+('00000000-0000-0000-0000-000000000004','Member Four','memberfour'),
+('00000000-0000-0000-0000-000000000005','Member Five','memberfive'),
+('00000000-0000-0000-0000-000000000006','Moderator Six','moderatorsix'),
+('00000000-0000-0000-0000-000000000007','Moderator Seven','moderatorseven');
 
 insert into public.communities(id,privacy) values
 ('10000000-0000-0000-0000-000000000001','open'),
 ('20000000-0000-0000-0000-000000000002','private');
 insert into public.community_members(community_id,user_id,status,role) values
-('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','active','member'),
-('20000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','active','member'),
+('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','active','owner'),
+('20000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','active','owner'),
 ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000004','active','member'),
 ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000005','active','member'),
 ('20000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000004','active','member'),

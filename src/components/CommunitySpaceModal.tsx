@@ -7,6 +7,7 @@ import { createComment, createCommunityPollPost, createCommunityPost, loadCommen
 import { loadPolls, voteOnCommunityPoll, type PostPoll } from '../../lib/polls';
 import { submitContentReport, type ContentReportReason } from '../../lib/reports';
 import { CommunityModerationPanel } from './CommunityModerationPanel';
+import { CommunityMembersPanel } from './CommunityMembersPanel';
 import type { Community } from '../../lib/communities';
 
 type CommunityColors = {
@@ -59,6 +60,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   const [notice, setNotice] = useState('');
   const [pinBusyPostId, setPinBusyPostId] = useState<string | null>(null);
   const [showModeration, setShowModeration] = useState(false);
+  const [showMembers, setShowMembers] = useState(false);
   const communityId = community?.id;
   const canParticipate = community?.membership === 'active';
   const canModerate = community?.membership === 'active' && (community.role === 'owner' || community.role === 'moderator');
@@ -283,14 +285,27 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
             </View>
             <Text style={{ color: colors.muted, fontSize: 11 }}>{community.memberCount} members</Text>
             {canModerate ? (
-              <Pressable onPress={() => setShowModeration(true)} style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
-                <Text style={{ color: colors.primaryAction, fontSize: 11, fontWeight: '800' }}>Moderation</Text>
-              </Pressable>
+              <>
+                <Pressable onPress={() => { setShowMembers(true); setShowModeration(false); }} style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
+                  <Text style={{ color: colors.primaryAction, fontSize: 11, fontWeight: '800' }}>Members</Text>
+                </Pressable>
+                <Pressable onPress={() => { setShowModeration(true); setShowMembers(false); }} style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
+                  <Text style={{ color: colors.primaryAction, fontSize: 11, fontWeight: '800' }}>Moderation</Text>
+                </Pressable>
+              </>
             ) : null}
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 36 }}>
             {showModeration ? (
               <CommunityModerationPanel communityId={community.id} colors={colors} onClose={() => setShowModeration(false)} />
+            ) : showMembers ? (
+              <CommunityMembersPanel
+                communityId={community.id}
+                currentUserId={userId}
+                role={community.role === 'owner' ? 'owner' : 'moderator'}
+                colors={colors}
+                onClose={() => setShowMembers(false)}
+              />
             ) : (
               <>
             {community.membership === 'active' ? (
