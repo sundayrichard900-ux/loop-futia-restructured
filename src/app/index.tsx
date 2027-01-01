@@ -3489,7 +3489,7 @@ const s = StyleSheet.create({
     letterSpacing: 1.2,
   },
   shareCardBrand: {
-    color: c.muted, fontSize: 9, fontWeight: '800',
+    color: '#94A3B8', fontSize: 9, fontWeight: '800',
   },
   shareButtons: { gap: 9, marginTop: 15 },
   shareOption: {
