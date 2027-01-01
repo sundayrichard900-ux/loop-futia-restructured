@@ -246,7 +246,7 @@ export async function markConversationRead(conversationId: string) {
 export function subscribeToConversation(conversationId: string, onMessage: (message: ChatMessage) => void, onTyping?: (userIds: string[]) => void) {
   const channel = supabase.channel('loop-conversation-' + conversationId);
   channel.on('postgres_changes', {
-    event: 'INSERT', schema: 'public', table: 'messages', filter: 'conversation_id=eq.' + conversationId,
+    event: '*', schema: 'public', table: 'messages', filter: 'conversation_id=eq.' + conversationId,
   }, async payload => {
     const row = payload.new as any;
     const { data: profile } = await supabase.from('profiles').select('display_name,avatar_url').eq('id', row.sender_id).maybeSingle();
