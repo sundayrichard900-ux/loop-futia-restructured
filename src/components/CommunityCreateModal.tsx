@@ -32,7 +32,7 @@ export function CommunityCreateModal({ visible, colors, onClose, onCreated }: Pr
       <View style={{ backgroundColor: colors.background, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, paddingBottom: 30 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800' }}>Create a community</Text>
-          <Pressable onPress={onClose} hitSlop={12}><X color={colors.text} size={22} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close community creation" onPress={onClose} hitSlop={8} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><X color={colors.text} size={22} /></Pressable>
         </View>
         <TextInput value={name} onChangeText={setName} placeholder="Community name" placeholderTextColor={colors.muted} maxLength={70} style={field} />
         <TextInput value={description} onChangeText={setDescription} placeholder="What is this community about?" placeholderTextColor={colors.muted} maxLength={500} multiline style={[field,{minHeight:76,textAlignVertical:'top'}]} />
