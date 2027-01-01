@@ -174,4 +174,6 @@ create policy "Fixture polls visible with parent post" on public.post_polls
 for select to authenticated using (exists(select 1 from public.posts p where p.id=post_polls.post_id));
 create policy "Fixture poll options visible with parent post" on public.poll_options
 for select to authenticated using (exists(select 1 from public.posts p where p.id=poll_options.post_id));
-grant select on public.post_polls,public.poll_options to authenticated;
+create policy "Fixture poll votes visible with parent post" on public.poll_votes
+for select to authenticated using (exists(select 1 from public.posts p where p.id=poll_votes.post_id));
+grant select on public.post_polls,public.poll_options,public.poll_votes to authenticated;
