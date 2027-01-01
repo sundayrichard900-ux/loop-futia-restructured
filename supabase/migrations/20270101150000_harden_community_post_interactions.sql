@@ -28,11 +28,15 @@ on public.comments as restrictive
 for update to authenticated
 using (
   user_id = (select auth.uid())
-  and exists (select 1 from public.posts p where p.id = comments.post_id)
+  and exists (select 1 from public.posts p where p.id = comments.post_id and (p.community_id is null or private.is_community_member(p.community_id)))
 )
 with check (
   user_id = (select auth.uid())
-  and exists (select 1 from public.posts p where p.id = comments.post_id)
+  and exists (select 1 from public.posts p where p.id = comments.post_id and (p.community_id is null or private.is_community_member(p.community_id)))
+  and (comments.parent_comment_id is null or exists (
+    select 1 from public.comments parent
+    where parent.id = comments.parent_comment_id and parent.post_id = comments.post_id
+  ))
 );
 
 create policy "Comment owners can delete visible-post comments"
@@ -40,7 +44,7 @@ on public.comments as restrictive
 for delete to authenticated
 using (
   user_id = (select auth.uid())
-  and exists (select 1 from public.posts p where p.id = comments.post_id)
+  and exists (select 1 from public.posts p where p.id = comments.post_id and (p.community_id is null or private.is_community_member(p.community_id)))
 );
 
 create policy "Post likes inherit parent post visibility"
@@ -63,5 +67,5 @@ on public.post_likes as restrictive
 for delete to authenticated
 using (
   user_id = (select auth.uid())
-  and exists (select 1 from public.posts p where p.id = post_likes.post_id)
+  and exists (select 1 from public.posts p where p.id = post_likes.post_id and (p.community_id is null or private.is_community_member(p.community_id)))
 );
