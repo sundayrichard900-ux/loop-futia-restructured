@@ -92,16 +92,14 @@ export async function loadConversations(userId: string): Promise<ConversationSum
   for (const message of messagesResult.data ?? []) {
     if (!latestByConversation.has(message.conversation_id)) latestByConversation.set(message.conversation_id, message);
   }
-  const unreadCounts = await Promise.all(memberships.map(async membership => {
-    const conversation = membership.conversations;
-    if (!conversation) return 0;
-    let query = supabase.from('messages').select('id', { count: 'exact', head: true })
-      .eq('conversation_id', conversation.id).neq('sender_id', userId);
-    if (membership.last_read_at) query = query.gt('created_at', membership.last_read_at);
-    const result = await query;
-    if (result.error) throw result.error;
-    return result.count ?? 0;
-  }));
+  const { data: unreadRows, error: unreadError } = await supabase.rpc('get_conversation_unread_counts');
+  if (unreadError) throw unreadError;
+  const unreadCounts = new Map<string, number>(
+    (unreadRows ?? []).map((row: { conversation_id: string; unread_count: number | string }) => [
+      row.conversation_id,
+      Number(row.unread_count),
+    ])
+  );
   return memberships.filter(row => row.conversations).map((membership, index) => {
     const conversation = membership.conversations!;
     const allMembers = membersByConversation.get(conversation.id) ?? [];
@@ -116,7 +114,7 @@ export async function loadConversations(userId: string): Promise<ConversationSum
       subtitle: conversation.kind === 'group' ? (members.length + 1) + ' members' : 'Direct message',
       avatarUrl: conversation.kind === 'direct' ? directPerson?.avatarUrl ?? null : null,
       lastMessage: preview, lastMessageAt: latest?.created_at ?? conversation.last_message_at,
-      unreadCount: unreadCounts[index] ?? 0, pinned: !!membership.pinned_at, members,
+      unreadCount: unreadCounts.get(conversation.id) ?? 0, pinned: !!membership.pinned_at, members,
     };
   }).filter((item): item is ConversationSummary => item !== null).sort((a, b) => Number(b.pinned) - Number(a.pinned) || new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
 }
