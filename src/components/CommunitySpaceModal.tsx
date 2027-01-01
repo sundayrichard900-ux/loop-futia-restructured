@@ -58,6 +58,10 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   const [reportDetails, setReportDetails] = useState('');
   const [reportBusy, setReportBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [reportingCommentId, setReportingCommentId] = useState<string | null>(null);
+  const [commentReportReason, setCommentReportReason] = useState<ContentReportReason>('spam');
+  const [commentReportDetails, setCommentReportDetails] = useState('');
+  const [commentReportBusy, setCommentReportBusy] = useState(false);
   const [pinBusyPostId, setPinBusyPostId] = useState<string | null>(null);
   const [showModeration, setShowModeration] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
@@ -220,6 +224,23 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
     }
   };
 
+  const sendCommentReport = async (comment: SocialComment) => {
+    if (!userId || commentReportBusy) return;
+    setCommentReportBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await submitContentReport(userId, 'comment', String(comment.id), commentReportReason, commentReportDetails);
+      setReportingCommentId(null);
+      setCommentReportDetails('');
+      setNotice('Comment report submitted for moderation review.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The comment report could not be submitted.');
+    } finally {
+      setCommentReportBusy(false);
+    }
+  };
+
   const sendReply = async (post: SocialPost, parent: SocialComment) => {
     const parentKey = String(parent.id);
     const postKey = String(post.id);
@@ -247,11 +268,47 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
       <View key={commentKey} style={{ paddingVertical: 7, marginLeft: Math.min(depth, 4) * 12 }}>
         <Text style={{ color: colors.text, fontSize: 12, fontWeight: '800' }}>{comment.author} <Text style={{ color: colors.muted, fontWeight: '400' }}>· {comment.time}</Text></Text>
         <Text style={{ color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 3 }}>{comment.content}</Text>
-        {canParticipate ? (
-          <Pressable onPress={() => setReplyingTo(current => current === comment.id ? null : comment.id)}
-            style={{ alignSelf: 'flex-start', paddingVertical: 5 }}>
-            <Text style={{ color: colors.primaryAction, fontSize: 11, fontWeight: '700' }}>Reply</Text>
-          </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {canParticipate ? (
+            <Pressable onPress={() => setReplyingTo(current => current === comment.id ? null : comment.id)}
+              style={{ alignSelf: 'flex-start', paddingVertical: 5 }}>
+              <Text style={{ color: colors.primaryAction, fontSize: 11, fontWeight: '700' }}>Reply</Text>
+            </Pressable>
+          ) : null}
+          {comment.authorId !== userId ? (
+            <Pressable onPress={() => {
+              setReportingCommentId(current => current === commentKey ? null : commentKey);
+              setCommentReportReason('spam');
+              setCommentReportDetails('');
+              setError('');
+            }} style={{ alignSelf: 'flex-start', paddingVertical: 5 }}>
+              <Text style={{ color: colors.muted, fontSize: 10, fontWeight: '700' }}>Report</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {reportingCommentId === commentKey ? (
+          <View style={{ marginTop: 6, padding: 9, borderRadius: 9, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }}>
+            <Text style={{ color: colors.text, fontSize: 11, fontWeight: '800', marginBottom: 7 }}>Report this comment</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+              {REPORT_REASONS.map(reason => (
+                <Pressable key={reason.value} onPress={() => setCommentReportReason(reason.value)}
+                  style={{ paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, backgroundColor: commentReportReason === reason.value ? colors.primaryAction : colors.surface, borderWidth: 1, borderColor: commentReportReason === reason.value ? colors.primaryAction : colors.border }}>
+                  <Text style={{ color: commentReportReason === reason.value ? '#FFFFFF' : colors.text, fontSize: 9, fontWeight: '700' }}>{reason.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <TextInput value={commentReportDetails} onChangeText={setCommentReportDetails} multiline maxLength={1000}
+              placeholder="Additional details (optional)" placeholderTextColor={colors.muted}
+              style={{ minHeight: 42, marginTop: 7, color: colors.text, fontSize: 11, textAlignVertical: 'top' }} />
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 12, marginTop: 5 }}>
+              <Pressable onPress={() => setReportingCommentId(null)} disabled={commentReportBusy}>
+                <Text style={{ color: colors.muted, fontSize: 10, fontWeight: '700' }}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={() => void sendCommentReport(comment)} disabled={commentReportBusy}>
+                {commentReportBusy ? <ActivityIndicator size="small" color={colors.primaryAction} /> : <Text style={{ color: colors.primaryAction, fontSize: 10, fontWeight: '800' }}>Submit report</Text>}
+              </Pressable>
+            </View>
+          </View>
         ) : null}
         {canParticipate && replyingTo === comment.id ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
