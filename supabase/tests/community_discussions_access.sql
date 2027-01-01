@@ -32,6 +32,15 @@ begin
 
   v_denied := false;
   begin
+    insert into public.posts(user_id,content,community_id,audience)
+    values(auth.uid(),'Open community direct insert attempt','10000000-0000-0000-0000-000000000001','everyone');
+  exception when insufficient_privilege then
+    v_denied := true;
+  end;
+  if not v_denied then raise exception 'Direct insert into an open community must require membership'; end if;
+
+  v_denied := false;
+  begin
     perform public.create_community_post('20000000-0000-0000-0000-000000000002','RPC outsider attempt','General');
   exception when raise_exception then
     if sqlerrm = 'Join this community before posting' then v_denied := true; else raise; end if;
