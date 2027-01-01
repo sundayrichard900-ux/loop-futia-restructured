@@ -3334,7 +3334,7 @@ export default function HomeScreen() {
             autoFocus
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search LOOP conversations"
+            placeholder="Search people, posts and communities"
             placeholderTextColor={c.muted}
             style={[s.searchInput, { color: c.text }]}
             returnKeyType="search"
@@ -3353,9 +3353,75 @@ export default function HomeScreen() {
           { paddingHorizontal: activeTab === 'Home' && selectedPostId === null ? 0 : 16, paddingBottom: 110 },
         ]}
       >
-        {selectedPostId !== null
-          ? discussion
-          : activeTab === 'Home' ? home : otherTab()}
+        {showSearch ? (
+          <View style={{ paddingTop: 18, paddingHorizontal: 16, gap: 18 }}>
+            {searchQuery.trim().length < 2 ? (
+              <Text style={{ color: c.muted, fontSize: 13 }}>Enter at least 2 characters to search LOOP.</Text>
+            ) : searchLoading ? (
+              <ActivityIndicator color={c.primary} style={{ marginTop: 20 }} />
+            ) : searchError ? (
+              <Text style={{ color: '#D94848', fontSize: 13 }}>{searchError}</Text>
+            ) : searchResults ? (
+              <>
+                {searchResults.people.length > 0 ? (
+                  <View style={{ gap: 9 }}>
+                    <Text style={{ color: c.text, fontSize: 15, fontWeight: '800' }}>People</Text>
+                    {searchResults.people.map(person => (
+                      <Pressable key={person.id} onPress={() => {
+                        setViewProfile(person);
+                        setProfileTab('Posts');
+                        setActiveTab('Profile');
+                        setShowSearch(false);
+                        setSearchQuery('');
+                      }} style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: c.border }}>
+                        <Text style={{ color: c.text, fontWeight: '700', fontSize: 14 }}>{person.display_name || person.username}</Text>
+                        <Text style={{ color: c.muted, fontSize: 12, marginTop: 3 }}>@{person.username}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+                {searchResults.posts.length > 0 ? (
+                  <View style={{ gap: 9 }}>
+                    <Text style={{ color: c.text, fontSize: 15, fontWeight: '800' }}>Posts</Text>
+                    {searchResults.posts.map(post => (
+                      <Pressable key={String(post.id)} onPress={() => {
+                        setPosts(current => [post, ...current.filter(value => value.id !== post.id)]);
+                        setSelectedPostId(post.id);
+                        setActiveTab('Home');
+                        setShowSearch(false);
+                        setSearchQuery('');
+                      }} style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: c.border, gap: 4 }}>
+                        <Text style={{ color: c.text, fontWeight: '700', fontSize: 13 }}>{post.author} <Text style={{ color: c.muted, fontWeight: '400' }}>{post.handle}</Text></Text>
+                        <Text numberOfLines={3} style={{ color: c.text, fontSize: 13, lineHeight: 19 }}>{post.content || 'Shared media'}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+                {searchResults.communities.length > 0 ? (
+                  <View style={{ gap: 9 }}>
+                    <Text style={{ color: c.text, fontSize: 15, fontWeight: '800' }}>Communities</Text>
+                    {searchResults.communities.map(community => (
+                      <Pressable key={community.id} onPress={() => {
+                        setCommunityQuery(community.name);
+                        setCommunityScope('Discover');
+                        setActiveTab('Communities');
+                        setShowSearch(false);
+                        setSearchQuery('');
+                      }} style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: c.border, gap: 3 }}>
+                        <Text style={{ color: c.text, fontWeight: '700', fontSize: 14 }}>{community.name}</Text>
+                        <Text style={{ color: c.muted, fontSize: 12 }}>{community.category} · {community.privacy === 'private' ? 'Private' : 'Open'}</Text>
+                        {community.description ? <Text numberOfLines={2} style={{ color: c.muted, fontSize: 12 }}>{community.description}</Text> : null}
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+                {searchResults.people.length + searchResults.posts.length + searchResults.communities.length === 0 ? (
+                  <Text style={{ color: c.muted, fontSize: 13 }}>No people, posts or communities matched this search.</Text>
+                ) : null}
+              </>
+            ) : null}
+          </View>
+        ) : selectedPostId !== null ? discussion : activeTab === 'Home' ? home : otherTab()}
       </ScrollView>
 
       {selectedPostId === null && activeTab !== 'Create' && <View style={[s.bottomNav, { backgroundColor: c.nav, borderColor: c.border, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 10) }]}>
