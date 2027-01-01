@@ -12,7 +12,6 @@ on:
       - feature/community-member-moderation-actions
       - feature/community-settings
       - feature/community-invite-management
-      - feature/community-invite-management
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/**'
@@ -40,7 +39,7 @@ on:
       - feature/community-comment-reporting
       - feature/community-member-moderation-actions
       - feature/community-settings
-      - feature/invite-management
+      - feature/community-invite-management
       - main
     paths:
       - 'supabase/migrations/**'
