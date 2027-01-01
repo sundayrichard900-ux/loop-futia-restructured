@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Avatar } from './Avatar';
 import {
   loadCommunityMemberDirectory,
@@ -82,7 +82,7 @@ export function CommunityMembersPanel({ communityId, currentUserId, role, colors
       {error ? <Text accessibilityRole="alert" style={{ color: '#D94848', fontSize: 12 }}>{error}</Text> : null}
       {notice ? <Text accessibilityRole="status" style={{ color: colors.primaryAction, fontSize: 12 }}>{notice}</Text> : null}
       {loading ? <ActivityIndicator color={colors.primaryAction} style={{ marginTop: 18 }} /> : null}
-      <ScrollView contentContainerStyle={{ paddingBottom: 20 }}>
+      <View style={{ paddingBottom: 20 }}>
         {members.map(member => (
           <View key={member.user_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, borderBottomWidth: 1, borderColor: colors.border }}>
             <Avatar name={member.display_name ?? member.username ?? 'LOOP member'} imageUrl={member.avatar_url} size={40} />
@@ -107,7 +107,7 @@ export function CommunityMembersPanel({ communityId, currentUserId, role, colors
         {!loading && members.length === 0 ? (
           <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 30, fontSize: 12 }}>No active members found.</Text>
         ) : null}
-      </ScrollView>
+      </View>
     </View>
   );
 }
