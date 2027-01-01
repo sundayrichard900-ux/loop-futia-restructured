@@ -211,4 +211,104 @@ begin
 end $$;
 
 reset role;
-select 'Community discussion and interaction access tests passed' as result;
+
+-- Community member management: owner, moderator and member boundaries.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $member_management$
+declare v_denied boolean := false; v_role text; v_status text;
+begin
+  perform public.manage_community_member(
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000004',
+    'promote_moderator'
+  );
+  select role into v_role from public.community_members
+  where community_id='10000000-0000-0000-0000-000000000001'
+    and user_id='00000000-0000-0000-0000-000000000004';
+  if v_role <> 'moderator' then raise exception 'Owner should be able to promote a member'; end if;
+end
+$member_management$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+do $moderator_limits$
+declare v_denied boolean := false; v_role text;
+begin
+  begin
+    perform public.manage_community_member(
+      '10000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000005',
+      'promote_moderator'
+    );
+  exception when raise_exception then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Moderator must not grant moderator roles'; end if;
+
+  begin
+    perform public.manage_community_member(
+      '10000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000001',
+      'remove'
+    );
+  exception when raise_exception then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Moderator must not remove the community owner'; end if;
+
+  v_denied := false;
+  perform public.manage_community_member(
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000005',
+    'ban'
+  );
+  select status into v_role from public.community_members
+  where community_id='10000000-0000-0000-0000-000000000001'
+    and user_id='00000000-0000-0000-0000-000000000005';
+  if v_role <> 'banned' then raise exception 'Moderator should be able to ban an ordinary member'; end if;
+end
+$moderator_limits$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $owner_limits$
+declare v_denied boolean := false; v_role text;
+begin
+  perform public.manage_community_member(
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000004',
+    'demote_moderator'
+  );
+  select role into v_role from public.community_members
+  where community_id='10000000-0000-0000-0000-000000000001'
+    and user_id='00000000-0000-0000-0000-000000000004';
+  if v_role <> 'member' then raise exception 'Owner should be able to demote a moderator'; end if;
+
+  v_denied := false;
+  begin
+    perform public.manage_community_member(
+      '10000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000001',
+      'remove'
+    );
+  exception when raise_exception then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Self-removal through management RPC must be denied'; end if;
+end
+$owner_limits$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+do $non_member_limits$
+declare v_denied boolean := false;
+begin
+  begin
+    perform public.manage_community_member(
+      '10000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000004',
+      'remove'
+    );
+  exception when raise_exception then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Non-moderator must not manage community members'; end if;
+end
+$non_member_limits$;
+
+set local role authenticated;
+reset role;
+select 'Community discussion and interaction tests passed' as result;

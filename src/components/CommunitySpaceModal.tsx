@@ -2,10 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, TextInput, View,
 } from 'react-native';
-import { ArrowLeft, Heart, MessageCircle, Send } from 'lucide-react-native';
+import { ArrowLeft, Heart, MessageCircle, Send, Users } from 'lucide-react-native';
 import { createComment, createCommunityPost, loadComments, loadCommunityFeed, setPostLiked, type Profile, type SocialComment, type SocialPost } from '../../lib/social';
 import { submitContentReport, type ContentReportReason } from '../../lib/reports';
 import type { Community } from '../../lib/communities';
+import { CommunityMembersModal } from './CommunityMembersModal';
 
 type CommunityColors = {
   background: string; surface: string; text: string; muted: string;
@@ -50,6 +51,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   const [reportDetails, setReportDetails] = useState('');
   const [reportBusy, setReportBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [membersOpen, setMembersOpen] = useState(false);
   const communityId = community?.id;
   const canParticipate = community?.membership === 'active';
 
@@ -204,6 +206,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
 
   if (!community) return null;
   return (
+    <>
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}>
         <View style={{ height: '94%', backgroundColor: colors.background, borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: 'hidden' }}>
@@ -215,7 +218,13 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
               <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>{community.name}</Text>
               <Text style={{ color: colors.muted, fontSize: 11, marginTop: 3 }}>Community discussion</Text>
             </View>
-            <Text style={{ color: colors.muted, fontSize: 11 }}>{community.memberCount} members</Text>
+            {canParticipate ? (
+              <Pressable onPress={() => setMembersOpen(true)} accessibilityRole="button" accessibilityLabel="View community members"
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: colors.border }}>
+                <Users size={14} color={colors.primaryAction} />
+                <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>{community.memberCount}</Text>
+              </Pressable>
+            ) : <Text style={{ color: colors.muted, fontSize: 11 }}>{community.memberCount} members</Text>}
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 36 }}>
             {community.membership === 'active' ? (
@@ -329,5 +338,16 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
         </View>
       </View>
     </Modal>
+    <CommunityMembersModal
+      visible={membersOpen}
+      communityId={community.id}
+      communityName={community.name}
+      currentUserId={userId}
+      currentRole={community.role}
+      colors={colors}
+      onClose={() => setMembersOpen(false)}
+      onUpdated={() => { void refresh(); }}
+    />
+    </>
   );
 }

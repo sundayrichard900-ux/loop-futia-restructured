@@ -10,12 +10,15 @@ on:
       - '.github/workflows/community-discussions-db.yml'
       - 'lib/social.ts'
       - 'src/components/CommunitySpaceModal.tsx'
+      - 'src/components/CommunityMembersModal.tsx'
+      - 'lib/communities.ts'
       - 'src/app/index.tsx'
       - 'package.json'
       - 'package-lock.json'
   pull_request:
     branches:
       - feature/production-frontend-refactor
+      - feature/community-discussions
       - main
     paths:
       - 'supabase/migrations/**'
@@ -53,6 +56,9 @@ jobs:
 
       - name: Apply community interaction privacy migration
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101150000_harden_community_post_interactions.sql
+
+      - name: Apply community member management RPC
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101170000_add_community_member_management.sql
 
       - name: Verify member access, private visibility and interaction restrictions
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_discussions_access.sql
