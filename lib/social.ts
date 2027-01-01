@@ -240,7 +240,8 @@ export async function loadFeedPage(
   cursor: FeedCursor | null,
   pageSize = FEED_PAGE_SIZE,
   category?: string | null,
-  rankByInterests = false
+  rankByInterests = false,
+  rankByTrending = false
 ): Promise<FeedPage> {
   const followedIds = followingOnly ? await loadFollowingIds(viewerId) : null;
   if (followedIds && followedIds.length === 0) {
@@ -248,7 +249,16 @@ export async function loadFeedPage(
   }
 
   let rows: PostRow[];
-  if (!followedIds) {
+  if (rankByTrending) {
+    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const { data, error } = await supabase.from('posts')
+      .select('id, user_id, content, tag, created_at, media, audience')
+      .gte('created_at', since)
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error) throw error;
+    rows = (data ?? []) as PostRow[];
+  } else if (!followedIds) {
     rows = await queryPostPage(null, cursor, pageSize, category);
   } else {
     const authorBatches: string[][] = [];
@@ -281,6 +291,16 @@ export async function loadFeedPage(
   const mutedIds = new Set((mutedRows ?? []).map(row => row.muted_id));
   const visibleRows = pageRows.filter(post => !mutedIds.has(post.user_id));
   let posts = await enrichPosts(visibleRows, viewerId);
+  if (rankByTrending && posts.length > 1) {
+    const engagement = await Promise.all(posts.map(async post => ({
+      post,
+      score: post.likes + post.commentCount * 2,
+      ageHours: Math.max(1, (Date.now() - new Date(post.createdAt).getTime()) / 3_600_000),
+    })));
+    engagement.sort((a, b) => (b.score / Math.pow(b.ageHours, 0.65)) - (a.score / Math.pow(a.ageHours, 0.65)));
+    posts = engagement.map(item => item.post);
+    return { posts: posts.slice(0, pageSize), nextCursor: null, hasMore: false };
+  }
   if (rankByInterests && posts.length > 1) {
     const { data: privacyPreferences, error: privacyError } = await supabase.from('user_privacy_preferences')
       .select('personalization_enabled').eq('user_id',viewerId).maybeSingle();
