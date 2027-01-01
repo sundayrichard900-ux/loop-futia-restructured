@@ -3244,7 +3244,7 @@ export default function HomeScreen() {
                     <>
                       {([
                         ['analytics_enabled', 'Product analytics', 'Allow optional usage analytics to help improve LOOP. LOOP does not currently collect optional in-app analytics.'],
-                        ['personalization_enabled', 'Personalised recommendations', 'When enabled, your selected interests can influence the order of posts in your For You feed.'],
+                        ['personalization_enabled', 'Personalised recommendations', 'When enabled, your selected interests and your LOOP activity, such as follows, likes, saves and community participation, can influence the order of posts in your For You feed.'],
                         ['marketing_enabled', 'Product updates and offers', 'Allow optional product announcements and promotional messages. LOOP does not currently send promotional messages.'],
                       ] as const).map(([key, label, description]) => (
                         <Pressable
