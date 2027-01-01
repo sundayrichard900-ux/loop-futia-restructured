@@ -4,12 +4,24 @@ import {
 } from 'react-native';
 import { ArrowLeft, Heart, MessageCircle, Send } from 'lucide-react-native';
 import { createComment, createCommunityPost, loadComments, loadCommunityFeed, setPostLiked, type Profile, type SocialComment, type SocialPost } from '../../lib/social';
+import { submitContentReport, type ContentReportReason } from '../../lib/reports';
 import type { Community } from '../../lib/communities';
 
 type CommunityColors = {
   background: string; surface: string; text: string; muted: string;
   border: string; primaryAction: string;
 };
+
+const REPORT_REASONS: Array<{ value: ContentReportReason; label: string }> = [
+  { value: 'spam', label: 'Spam' },
+  { value: 'harassment', label: 'Harassment' },
+  { value: 'hate', label: 'Hate or abuse' },
+  { value: 'violence', label: 'Violence' },
+  { value: 'sexual_content', label: 'Sexual content' },
+  { value: 'misinformation', label: 'Misinformation' },
+  { value: 'impersonation', label: 'Impersonation' },
+  { value: 'other', label: 'Other' },
+];
 
 type Props = {
   visible: boolean;
@@ -33,6 +45,11 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [replyingTo, setReplyingTo] = useState<string | number | null>(null);
   const [replyBusy, setReplyBusy] = useState<string | null>(null);
+  const [reportingPostId, setReportingPostId] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState<ContentReportReason>('spam');
+  const [reportDetails, setReportDetails] = useState('');
+  const [reportBusy, setReportBusy] = useState(false);
+  const [notice, setNotice] = useState('');
   const communityId = community?.id;
   const canParticipate = community?.membership === 'active';
 
@@ -115,6 +132,23 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
       setError(cause instanceof Error ? cause.message : 'Comment could not be sent.');
     } finally {
       setCommentBusy(null);
+    }
+  };
+
+  const sendReport = async (post: SocialPost) => {
+    if (!userId || reportBusy) return;
+    setReportBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await submitContentReport(userId, 'post', String(post.id), reportReason, reportDetails);
+      setReportingPostId(null);
+      setReportDetails('');
+      setNotice('Report submitted for moderation review.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Your report could not be submitted.');
+    } finally {
+      setReportBusy(false);
     }
   };
 
@@ -205,6 +239,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
               </View>
             )}
             {error ? <Text accessibilityRole="alert" style={{ color: '#D94848', fontSize: 12, marginTop: 12 }}>{error}</Text> : null}
+            {notice ? <Text accessibilityRole="status" style={{ color: colors.primaryAction, fontSize: 12, marginTop: 12 }}>{notice}</Text> : null}
             {loading ? <ActivityIndicator color={colors.primaryAction} style={{ marginTop: 28 }} /> : null}
             {!loading && posts.length === 0 ? (
               <View style={{ paddingVertical: 38, alignItems: 'center' }}>
@@ -236,6 +271,40 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
                       <Text style={{ color: colors.muted, fontSize: 12 }}>{post.commentCount}</Text>
                     </Pressable>
                   </View>
+                  {post.userId !== userId ? (
+                    <Pressable onPress={() => {
+                      setReportingPostId(current => current === key ? null : key);
+                      setReportReason('spam');
+                      setReportDetails('');
+                      setError('');
+                    }} style={{ alignSelf: 'flex-start', paddingVertical: 7 }}>
+                      <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '700' }}>Report</Text>
+                    </Pressable>
+                  ) : null}
+                  {reportingPostId === key ? (
+                    <View style={{ marginTop: 7, padding: 11, borderRadius: 10, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }}>
+                      <Text style={{ color: colors.text, fontSize: 12, fontWeight: '800', marginBottom: 8 }}>Why are you reporting this discussion?</Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                        {REPORT_REASONS.map(reason => (
+                          <Pressable key={reason.value} onPress={() => setReportReason(reason.value)}
+                            style={{ paddingHorizontal: 9, paddingVertical: 7, borderRadius: 8, backgroundColor: reportReason === reason.value ? colors.primaryAction : colors.surface, borderWidth: 1, borderColor: reportReason === reason.value ? colors.primaryAction : colors.border }}>
+                            <Text style={{ color: reportReason === reason.value ? '#FFFFFF' : colors.text, fontSize: 10, fontWeight: '700' }}>{reason.label}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                      <TextInput value={reportDetails} onChangeText={setReportDetails} multiline maxLength={1000}
+                        placeholder="Additional details (optional)" placeholderTextColor={colors.muted}
+                        style={{ minHeight: 54, marginTop: 9, color: colors.text, fontSize: 12, textAlignVertical: 'top' }} />
+                      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 14, marginTop: 7 }}>
+                        <Pressable onPress={() => setReportingPostId(null)} disabled={reportBusy}>
+                          <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '700' }}>Cancel</Text>
+                        </Pressable>
+                        <Pressable onPress={() => void sendReport(post)} disabled={reportBusy}>
+                          {reportBusy ? <ActivityIndicator size="small" color={colors.primaryAction} /> : <Text style={{ color: colors.primaryAction, fontSize: 11, fontWeight: '800' }}>Submit report</Text>}
+                        </Pressable>
+                      </View>
+                    </View>
+                  ) : null}
                   {expandedPost === post.id ? (
                     <View style={{ marginTop: 12, borderTopWidth: 1, borderColor: colors.border, paddingTop: 10 }}>
                       {(comments[key] ?? []).map(comment => renderComment(post, comment))}
