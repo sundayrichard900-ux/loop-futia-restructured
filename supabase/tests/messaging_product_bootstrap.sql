@@ -103,11 +103,11 @@ $$;
 create or replace function private.is_blocked(p_other_user_id uuid)
 returns boolean language sql stable security definer
 set search_path=pg_catalog,public,auth
-as $ select false $;
+as $$ select false $$;
 create or replace function private.is_muted(p_other_user_id uuid)
 returns boolean language sql stable security definer
 set search_path=pg_catalog,public,auth
-as $ select false $;
+as $$ select false $$;
 create or replace function private.is_community_moderator(p_community_id uuid)
 returns boolean language sql stable security definer
 set search_path=pg_catalog,public,auth
