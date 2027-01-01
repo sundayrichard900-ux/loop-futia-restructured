@@ -61,6 +61,9 @@ create table public.posts (
   user_id uuid not null references public.profiles(id),
   community_id uuid references public.communities(id),
   content text not null,
+  tag text,
+  media jsonb not null default '[]'::jsonb,
+  audience text not null default 'everyone',
   created_at timestamptz not null default now()
 );
 create table public.comments (
