@@ -34,6 +34,7 @@ create table public.community_members (
   user_id uuid not null,
   status text not null check (status in ('pending','active','declined','banned')),
   role text not null default 'member',
+  joined_at timestamptz,
   created_at timestamptz not null default now(),
   primary key (community_id,user_id)
 );
@@ -41,7 +42,7 @@ create table public.community_invites (
   id uuid primary key default gen_random_uuid(),
   community_id uuid not null references public.communities(id) on delete cascade,
   created_by uuid not null references public.profiles(id),
-  token_hash text not null unique,
+  token text not null unique,
   max_uses integer,
   uses integer not null default 0,
   expires_at timestamptz,
