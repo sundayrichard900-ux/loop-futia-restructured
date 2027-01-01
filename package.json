@@ -49,7 +49,8 @@
     "@expo-google-fonts/playfair-display": "^0.4.2",
     "@expo-google-fonts/poppins": "^0.4.1",
     "@expo-google-fonts/raleway": "^0.4.2",
-    "@expo-google-fonts/space-mono": "^0.4.2"
+    "@expo-google-fonts/space-mono": "^0.4.2",
+    "base64-arraybuffer": "^1.0.2"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
