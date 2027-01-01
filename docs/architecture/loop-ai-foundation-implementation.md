@@ -60,7 +60,7 @@ Do not deploy these functions or apply either migration until the provider's cur
 1. Complete CI verification of moderator authorization changes.
 2. Review both SQL migrations and run Supabase security advisors against a disposable/staging database.
 3. Confirm the platform owner account and preserve the audited initial admin assignment; any future moderator assignments must use a trusted server-side process.
-4. Implement provider-specific quota accounting; keep Cloudflare excluded until its free-neuron budget can be enforced and independently verified. Then review account-level privacy and model terms.
+4. Complete account-specific privacy/retention and model-terms review before considering any real public-post pilot; keep Cloudflare excluded until its free-neuron budget can be enforced and independently verified.
 5. Implement and verify the reported-public-post lookup and human review queue; explicitly exclude private messages and community/private or follower-only posts.
 6. Keep AI recommendations advisory; moderators make the final decision.
 
