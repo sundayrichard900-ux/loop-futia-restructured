@@ -28,15 +28,24 @@ create policy "Community moderators read reports for their community"
 on public.content_reports
 for select to authenticated
 using (
-  target_type in ('post','comment')
-  and exists (
-    select 1
-    from public.posts p
-    left join public.comments c on target_type='comment' and c.id=content_reports.target_id
-    left join public.posts cp on cp.id=c.post_id
-    where p.id=case when target_type='post' then content_reports.target_id else cp.id end
-      and p.community_id is not null
-      and private.is_community_moderator(p.community_id)
+  (
+    target_type='post'
+    and exists (
+      select 1 from public.posts p
+      where p.id=content_reports.target_id
+        and p.community_id is not null
+        and private.is_community_moderator(p.community_id)
+    )
+  )
+  or (
+    target_type='comment'
+    and exists (
+      select 1 from public.comments c
+      join public.posts p on p.id=c.post_id
+      where c.id=content_reports.target_id
+        and p.community_id is not null
+        and private.is_community_moderator(p.community_id)
+    )
   )
 );
 
@@ -116,7 +125,7 @@ declare
   v_note text := left(btrim(coalesce(p_note,'')),1000);
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
-  if p_decision not in ('reviewing','resolved','dismissed') then
+  if p_decision is null or p_decision not in ('reviewing','resolved','dismissed') then
     raise exception 'Invalid moderation decision';
   end if;
   if not private.is_community_moderator(p_community_id) then
