@@ -39,6 +39,18 @@ jobs:
           docker logs loop-moderation-db
           exit 1
 
+      - name: Inspect isolated database bootstrap roles
+        run: |
+          docker exec loop-moderation-db psql -U postgres -d postgres -c "
+            select current_user as connected_role;
+            select rolname, rolcanlogin, rolsuper, rolcreaterole, rolbypassrls
+            from pg_roles
+            where rolname in ('postgres', 'supabase_admin', 'supabase_auth_admin', 'service_role');
+            select nspname, pg_get_userbyid(nspowner) as schema_owner,
+                   has_schema_privilege(current_user, nspname, 'CREATE') as can_create
+            from pg_namespace where nspname = 'auth';
+          "
+
       - name: Create disposable test baseline
         run: |
           docker exec -i loop-moderation-db psql -U postgres -d postgres \
