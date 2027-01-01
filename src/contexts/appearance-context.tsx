@@ -42,7 +42,7 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
     const loadPreferences = async () => {
       const cached = await readCachedValue<StoredPreferences>(preferenceKey(userId));
       if (!active || version !== preferenceLoadVersion.current) return;
-      if (cached) setStoredPreferences({ userId, ...defaults, ...cached, userId });
+      if (cached) setStoredPreferences({ ...defaults, ...cached, userId });
       if (!userId) return;
 
       const { data, error } = await supabase
@@ -75,7 +75,7 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
       try { cached = await readCachedValue<StoredPreferences>(key); } catch (error) {
         console.warn('Local appearance settings could not be read:', error);
       }
-      const next: StoredPreferences = { userId, ...defaults, ...(cached ?? {}), ...patch, userId };
+      const next: StoredPreferences = { ...defaults, ...(cached ?? {}), ...patch, userId };
       try { await cacheValue(key, next); } catch (error) {
         console.warn('Local appearance settings could not be saved:', error);
       }
