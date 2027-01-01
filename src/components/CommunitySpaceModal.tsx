@@ -240,7 +240,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}>
         <View style={{ height: '94%', backgroundColor: colors.background, borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: 'hidden' }}>
           <View style={{ paddingHorizontal: 18, paddingVertical: 15, backgroundColor: colors.surface, borderBottomWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close community">
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Back from community" hitSlop={6} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
               <ArrowLeft size={21} color={colors.text} />
             </Pressable>
             <View style={{ flex: 1 }}>
