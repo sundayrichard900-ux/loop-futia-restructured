@@ -696,6 +696,106 @@ begin
   if not v_denied then raise exception 'Non-member must not edit community details'; end if;
 end $community_settings_nonmember$;
 
+-- Invite tokens are hashed at rest and invite lifecycle writes use trusted RPCs.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+do $invite_non_moderator$
+declare v_denied boolean := false;
+begin
+  begin
+    perform public.create_community_invite(
+      '10000000-0000-0000-0000-000000000001',10,now()+interval '7 days'
+    );
+  exception when raise_exception then
+    if sqlerrm='Moderator permission required' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Ordinary members must not create community invites'; end if;
+end $invite_non_moderator$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
+do $invite_moderator$
+declare
+  v_token text;
+  v_token_to_revoke text;
+  v_invite_id uuid;
+  v_stored_hash text;
+  v_uses integer;
+  v_denied boolean := false;
+begin
+  v_token := public.create_community_invite(
+    '20000000-0000-0000-0000-000000000002',1,now()+interval '7 days'
+  );
+  if length(v_token) <> 64 then raise exception 'Invite token should be high entropy and fixed length'; end if;
+  select id,token_hash into v_invite_id,v_stored_hash
+  from public.community_invites
+  where community_id='20000000-0000-0000-0000-000000000002'
+  order by created_at desc limit 1;
+  if v_stored_hash=v_token or length(v_stored_hash) <> 64 then
+    raise exception 'Invite token must be stored as a SHA-256 digest, never plaintext';
+  end if;
+
+  begin
+    insert into public.community_invites(community_id,created_by,token_hash)
+    values('20000000-0000-0000-0000-000000000002',auth.uid(),repeat('a',64));
+    raise exception 'Direct invite inserts must be denied';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    update public.community_invites set uses=99 where id=v_invite_id;
+    raise exception 'Direct invite updates must be denied';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    delete from public.community_invites where id=v_invite_id;
+    raise exception 'Direct invite deletes must be denied';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  v_denied := false;
+  begin
+    perform public.create_community_invite(
+      '20000000-0000-0000-0000-000000000002',1,now()-interval '1 minute'
+    );
+  exception when raise_exception then
+    if sqlerrm='Invite expiry must be in the future' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Expired invite creation must be rejected'; end if;
+
+  v_token_to_revoke := public.create_community_invite(
+    '20000000-0000-0000-0000-000000000002',null,null
+  );
+  select id into v_invite_id from public.community_invites
+  where token_hash <> v_stored_hash
+  order by created_at desc limit 1;
+  perform public.revoke_community_invite(v_invite_id);
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+  v_denied := false;
+  begin
+    perform public.redeem_community_invite(v_token_to_revoke);
+  exception when raise_exception then
+    if sqlerrm='Invite link is invalid' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Revoked invite must not be redeemable'; end if;
+
+  v_denied := false;
+  begin
+    perform public.redeem_community_invite(v_token);
+  exception when raise_exception then
+    if sqlerrm='Invite link has reached its usage limit' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'One-use invite must reject a second redemption'; end if;
+
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
+  select uses into v_uses from public.community_invites where id=(
+    select id from public.community_invites where token_hash=v_stored_hash
+  );
+  if v_uses <> 1 then raise exception 'Invite redemption count must be incremented atomically'; end if;
+end $invite_moderator$;
+
 select set_config('request.jwt.claim.sub','',false);
 do $anonymous$
 declare v_denied boolean := false;
