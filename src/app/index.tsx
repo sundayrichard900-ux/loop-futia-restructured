@@ -38,7 +38,7 @@ import { uploadProfileAvatar, uploadPostImage, uploadPostAudio, uploadVoiceNote 
 import { isOnboardingCompleted } from '../../lib/onboarding';
 import { VoiceMessagePlayer } from '@/components/VoiceMessagePlayer';
 import { loadPolls, voteOnPoll, type PostPoll } from '../../lib/polls';
-import { loadSavedPostIds, savePost, repostPost, reportContent, setBlocked, setMuted } from '../../lib/safety';
+import { loadSavedPostIds, savePost, repostPost, reportContent, setBlocked, setMuted, loadSafetyAccounts, type SafetyAccount } from '../../lib/safety';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
@@ -229,6 +229,13 @@ export default function HomeScreen() {
     personalization_enabled: false,
     marketing_enabled: false,
   });
+  const [safetyAccountsOpen, setSafetyAccountsOpen] = useState(false);
+  const [safetyAccountsLoading, setSafetyAccountsLoading] = useState(false);
+  const [safetyAccountsError, setSafetyAccountsError] = useState('');
+  const [safetyAccounts, setSafetyAccounts] = useState<{ blocked: SafetyAccount[]; muted: SafetyAccount[] }>({ blocked: [], muted: [] });
+  const [safetyAccountsTab, setSafetyAccountsTab] = useState<'blocked' | 'muted'>('blocked');
+  const [safetyAccountBusyIds, setSafetyAccountBusyIds] = useState<Record<string, boolean>>({});
+
 
   const { session, loading: authLoading, signOut } = useAuth();
   const routeParams = useLocalSearchParams<{ communityInvite?: string; conversationId?: string; postId?: string; profileId?: string }>();
@@ -707,6 +714,39 @@ export default function HomeScreen() {
       setPrivacyPreferencesError(error instanceof Error ? error.message : 'Privacy preferences could not be loaded.');
     } finally {
       setPrivacyPreferencesLoading(false);
+    }
+  };
+
+  const openSafetyAccounts = async () => {
+    setSafetyAccountsOpen(true);
+    setSafetyAccountsLoading(true);
+    setSafetyAccountsError('');
+    try {
+      const result = await loadSafetyAccounts();
+      setSafetyAccounts(result);
+    } catch (error) {
+      setSafetyAccountsError(error instanceof Error ? error.message : 'Safety settings could not be loaded.');
+    } finally {
+      setSafetyAccountsLoading(false);
+    }
+  };
+
+  const removeSafetyAccount = async (account: SafetyAccount, kind: 'blocked' | 'muted') => {
+    const key = kind + ':' + account.id;
+    if (safetyAccountBusyIds[key]) return;
+    setSafetyAccountBusyIds(current => ({ ...current, [key]: true }));
+    setSafetyAccountsError('');
+    try {
+      if (kind === 'blocked') await setBlocked(account.id, false);
+      else await setMuted(account.id, false);
+      setSafetyAccounts(current => ({
+        ...current,
+        [kind]: current[kind].filter(item => item.id !== account.id),
+      }));
+    } catch (error) {
+      setSafetyAccountsError(error instanceof Error ? error.message : 'The safety setting could not be updated.');
+    } finally {
+      setSafetyAccountBusyIds(current => ({ ...current, [key]: false }));
     }
   };
 
@@ -2749,6 +2789,17 @@ export default function HomeScreen() {
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
+                  onPress={() => { void openSafetyAccounts(); }}
+                  style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: c.border, marginTop: 8 }}
+                >
+                  <View>
+                    <Text style={{ color: c.text, fontWeight: '700' }}>Blocked & muted accounts</Text>
+                    <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>Review or restore accounts you have hidden</Text>
+                  </View>
+                  <ChevronRight size={17} color={c.muted} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
                   onPress={() => {
                     setDeleteAccountConfirmation('');
                     setDeleteAccountError('');
@@ -2858,6 +2909,57 @@ export default function HomeScreen() {
                   >
                     {privacyPreferencesSaving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Save preferences</Text>}
                   </Pressable>
+                </ScrollView>
+              </View>
+            </View>
+          </Modal>
+
+          <Modal
+            visible={safetyAccountsOpen}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setSafetyAccountsOpen(false)}
+          >
+            <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}>
+              <View style={{ backgroundColor: c.surface, maxHeight: '88%', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 22 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                  <Text style={{ color: c.text, fontSize: 19, fontWeight: '800' }}>Blocked & muted accounts</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Close blocked and muted accounts" onPress={() => setSafetyAccountsOpen(false)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+                    <X size={20} color={c.text} />
+                  </Pressable>
+                </View>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+                  {(['blocked', 'muted'] as const).map(tab => (
+                    <Pressable key={tab} accessibilityRole="button" accessibilityState={{ selected: safetyAccountsTab === tab }} onPress={() => setSafetyAccountsTab(tab)} style={{ flex: 1, minHeight: 42, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: safetyAccountsTab === tab ? c.primaryTint : c.surfaceAlt, borderWidth: 1, borderColor: safetyAccountsTab === tab ? c.primary : c.border }}>
+                      <Text style={{ color: safetyAccountsTab === tab ? c.primary : c.text, fontWeight: '700', textTransform: 'capitalize' }}>{tab} ({safetyAccounts[tab].length})</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+                  {safetyAccountsLoading ? (
+                    <View accessibilityRole="progressbar" style={{ paddingVertical: 28, alignItems: 'center' }}>
+                      <ActivityIndicator color={c.primary} />
+                      <Text style={{ color: c.muted, fontSize: 12, marginTop: 10 }}>Loading accounts…</Text>
+                    </View>
+                  ) : safetyAccounts[ safetyAccountsTab ].length === 0 ? (
+                    <Text style={{ color: c.muted, fontSize: 13, lineHeight: 20, paddingVertical: 24, textAlign: 'center' }}>
+                      No {safetyAccountsTab} accounts.
+                    </Text>
+                  ) : safetyAccounts[safetyAccountsTab].map(account => {
+                    const key = safetyAccountsTab + ':' + account.id;
+                    return (
+                      <View key={account.id} style={{ minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderColor: c.border, paddingVertical: 10 }}>
+                        <View style={{ flex: 1 }}>
+                          <Text numberOfLines={1} style={{ color: c.text, fontWeight: '700', fontSize: 13 }}>{account.displayName}</Text>
+                          {!!account.username && <Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>@{account.username}</Text>}
+                        </View>
+                        <Pressable accessibilityRole="button" disabled={!!safetyAccountBusyIds[key]} onPress={() => { void removeSafetyAccount(account, safetyAccountsTab); }} style={{ minWidth: 92, minHeight: 38, borderWidth: 1, borderColor: c.border, borderRadius: 8, alignItems: 'center', justifyContent: 'center', opacity: safetyAccountBusyIds[key] ? 0.55 : 1 }}>
+                          {safetyAccountBusyIds[key] ? <ActivityIndicator size="small" color={c.primary} /> : <Text style={{ color: c.primary, fontSize: 12, fontWeight: '700' }}>{safetyAccountsTab === 'blocked' ? 'Unblock' : 'Unmute'}</Text>}
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+                  {!!safetyAccountsError && <Text accessibilityRole="alert" style={{ color: '#B42318', fontSize: 12, lineHeight: 18, marginTop: 12 }}>{safetyAccountsError}</Text>}
                 </ScrollView>
               </View>
             </View>
