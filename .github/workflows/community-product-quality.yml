@@ -3,7 +3,7 @@ name: LOOP community product database and quality checks
 on:
   push:
     branches:
-      - integration/community-product-features
+      - integration/loop-complete-product
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/community_product_*'
