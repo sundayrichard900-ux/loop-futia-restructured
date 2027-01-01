@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, TextInput, View,
 } from 'react-native';
-import { ArrowLeft, Heart, MessageCircle, Send, Settings, Link2 } from 'lucide-react-native';
+import { ArrowLeft, Heart, MessageCircle, Send, Settings, Link2, CalendarDays } from 'lucide-react-native';
 import { createComment, createCommunityPollPost, createCommunityPost, loadComments, loadCommunityFeed, setCommunityPostPinned, setPostLiked, type Profile, type SocialComment, type SocialPost } from '../../lib/social';
 import { loadPolls, voteOnCommunityPoll, type PostPoll } from '../../lib/polls';
 import { submitContentReport, type ContentReportReason } from '../../lib/reports';
@@ -10,6 +10,7 @@ import { CommunityModerationPanel } from './CommunityModerationPanel';
 import { CommunityMembersPanel } from './CommunityMembersPanel';
 import { CommunitySettingsModal } from './CommunitySettingsModal';
 import { CommunityInvitesModal } from './CommunityInvitesModal';
+import { CommunityEventsPanel } from './CommunityEventsPanel';
 import type { Community } from '../../lib/communities';
 
 type CommunityColors = {
@@ -70,6 +71,7 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
   const [showMembers, setShowMembers] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showInvites, setShowInvites] = useState(false);
+  const [showEvents, setShowEvents] = useState(false);
   const communityId = community?.id;
   const canParticipate = community?.membership === 'active';
   const canModerate = community?.membership === 'active' && (community.role === 'owner' || community.role === 'moderator');
@@ -346,6 +348,9 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
               <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>{community.name}</Text>
               <Text style={{ color: colors.muted, fontSize: 11, marginTop: 3 }}>Community discussion</Text>
             </View>
+            <Pressable onPress={() => { setShowEvents(true); setShowMembers(false); setShowModeration(false); }} accessibilityRole="button" accessibilityLabel="Community events" style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
+              <CalendarDays size={17} color={colors.primaryAction} />
+            </Pressable>
             <Text style={{ color: colors.muted, fontSize: 11 }}>{community.memberCount} members</Text>
             {canModerate ? (
               <>
@@ -367,7 +372,15 @@ export function CommunitySpaceModal({ visible, community, userId, profile, color
             ) : null}
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 36 }}>
-            {showModeration ? (
+            {showEvents ? (
+              <CommunityEventsPanel
+                communityId={community.id}
+                canParticipate={canParticipate}
+                canManage={canModerate}
+                colors={colors}
+                onClose={() => setShowEvents(false)}
+              />
+            ) : showModeration ? (
               <CommunityModerationPanel communityId={community.id} colors={colors} onClose={() => setShowModeration(false)} />
             ) : showMembers ? (
               <CommunityMembersPanel
