@@ -192,8 +192,67 @@ begin
   if not v_denied then raise exception 'Pending membership must not permit publishing'; end if;
 end $$;
 
+-- Members cannot pin; only community owners and moderators can.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $pin_nonmember$
+declare v_denied boolean := false;
+begin
+  begin
+    perform public.set_community_post_pinned('30000000-0000-0000-0000-000000000001',true);
+  exception when raise_exception then
+    if sqlerrm = 'Only community owners and moderators can pin discussions' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Non-member must not pin an open community post'; end if;
+end $pin_nonmember$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+do $pin_member$
+declare v_denied boolean := false;
+begin
+  begin
+    perform public.set_community_post_pinned('30000000-0000-0000-0000-000000000001',true);
+  exception when raise_exception then
+    if sqlerrm = 'Only community owners and moderators can pin discussions' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Ordinary member must not pin a community post'; end if;
+end $pin_member$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
+do $pin_moderator$
+declare
+  v_post_three uuid;
+  v_post_four uuid;
+  v_denied boolean := false;
+  v_count integer;
+begin
+  perform public.set_community_post_pinned('30000000-0000-0000-0000-000000000001',true);
+  perform public.set_community_post_pinned('30000000-0000-0000-0000-000000000002',true);
+  v_post_three := public.create_community_post('10000000-0000-0000-0000-000000000001','Third pinned discussion','General');
+  v_post_four := public.create_community_post('10000000-0000-0000-0000-000000000001','Fourth pinned discussion','General');
+  perform public.set_community_post_pinned(v_post_three,true);
+  begin
+    perform public.set_community_post_pinned(v_post_four,true);
+  exception when raise_exception then
+    if sqlerrm = 'A community can have at most three pinned discussions' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Pin limit must be three per community'; end if;
+
+  perform public.set_community_post_pinned(v_post_three,false);
+  perform public.set_community_post_pinned(v_post_four,true);
+  select count(*) into v_count from public.community_pinned_posts;
+  if v_count <> 3 then raise exception 'Moderator should retain exactly three pinned discussions'; end if;
+end $pin_moderator$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $pin_visibility$
+declare v_count integer;
+begin
+  select count(*) into v_count from public.community_pinned_posts;
+  if v_count <> 2 then raise exception 'Open pinned posts should be visible but private pinned posts must remain hidden'; end if;
+end $pin_visibility$;
+
 select set_config('request.jwt.claim.sub','',false);
-do $$
+do $
 declare v_denied boolean := false;
 begin
   begin
