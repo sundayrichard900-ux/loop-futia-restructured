@@ -1,0 +1,50 @@
+name: Community discussion database tests
+
+on:
+  push:
+    branches:
+      - feature/community-discussions
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/**'
+      - '.github/workflows/community-discussions-db.yml'
+  pull_request:
+    branches:
+      - feature/production-frontend-refactor
+      - main
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/**'
+      - '.github/workflows/community-discussions-db.yml'
+
+jobs:
+  postgres-access-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: loop_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d loop_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/loop_test
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Prepare isolated schema and policies
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_discussions_bootstrap.sql
+
+      - name: Apply community publishing migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101140000_add_community_discussion_publishing.sql
+
+      - name: Verify member access, private visibility and insert restrictions
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_discussions_access.sql
