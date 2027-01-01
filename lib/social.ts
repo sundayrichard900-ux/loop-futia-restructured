@@ -414,6 +414,7 @@ export async function loadFeedPage(
       return { post, score: interestScore + relationshipScore + communityScore + engagementScore + freshnessScore + historyScore + discoveryScore + feedbackAdjustment };
     }).sort((a, b) => b.score - a.score || new Date(b.post.createdAt).getTime() - new Date(a.post.createdAt).getTime());
     posts = diversifyRankedPosts(ranked);
+  }
 
   const last = pageRows.at(-1);
   return {
