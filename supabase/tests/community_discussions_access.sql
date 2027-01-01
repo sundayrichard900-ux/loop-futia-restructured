@@ -176,6 +176,83 @@ begin
   if not v_denied then raise exception 'Cross-post reply to inaccessible private comment must be denied'; end if;
 end $reply$;
 
+-- Community polls can be created and voted on only by active members.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+do $community_polls$
+declare
+  v_open_post uuid;
+  v_private_post uuid;
+  v_open_option uuid;
+  v_private_option uuid;
+  v_denied boolean := false;
+  v_count integer;
+begin
+  v_open_post := public.create_community_poll_post(
+    '10000000-0000-0000-0000-000000000001',
+    'Choose a preferred community event',
+    'Which event should we host?',
+    array['Workshop','Meetup','Hackathon']
+  );
+  v_private_post := public.create_community_poll_post(
+    '20000000-0000-0000-0000-000000000002',
+    'Choose a private community activity',
+    'Which activity should members plan?',
+    array['Study group','Project night']
+  );
+  select id into v_open_option from public.poll_options where post_id=v_open_post order by position limit 1;
+  select id into v_private_option from public.poll_options where post_id=v_private_post order by position limit 1;
+
+  select count(*) into v_count from public.poll_options where post_id=v_open_post;
+  if v_count <> 3 then raise exception 'Community poll should create all unique options'; end if;
+
+  v_denied := false;
+  begin
+    perform public.create_community_poll_post(
+      '10000000-0000-0000-0000-000000000001',
+      'Duplicate options',
+      'Duplicate?',
+      array['Same','same']
+    );
+  exception when raise_exception then
+    if sqlerrm = 'Poll options must be unique' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Duplicate poll options must be rejected'; end if;
+
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+  select count(*) into v_count from public.poll_options where post_id=v_open_post;
+  if v_count <> 3 then raise exception 'Open community poll options should be readable to non-members'; end if;
+  select count(*) into v_count from public.poll_options where post_id=v_private_post;
+  if v_count <> 0 then raise exception 'Private community poll options leaked to non-members'; end if;
+
+  v_denied := false;
+  begin
+    perform public.vote_on_community_poll(v_open_post,v_open_option);
+  exception when raise_exception then
+    if sqlerrm = 'Join this community before voting' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Non-member must not vote in an open community poll'; end if;
+
+  v_denied := false;
+  begin
+    perform public.vote_on_community_poll(v_private_post,v_private_option);
+  exception when raise_exception then
+    if sqlerrm = 'Join this community before voting' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Non-member must not vote in a private community poll'; end if;
+
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+  perform public.vote_on_community_poll(v_open_post,v_open_option);
+  perform public.vote_on_community_poll(v_private_post,v_private_option);
+
+  v_denied := false;
+  begin
+    insert into public.poll_votes(post_id,option_id,user_id)
+    values(v_open_post,v_open_option,auth.uid());
+  exception when insufficient_privilege then v_denied := true;
+  end;
+  if not v_denied then raise exception 'Direct poll vote inserts must be denied'; end if;
+end $community_polls$;
+
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
 do $$
 declare v_denied boolean := false; v_count integer;
