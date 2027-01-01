@@ -457,11 +457,15 @@ export default function HomeScreen() {
       });
     void markConversationRead(selectedChat).then(() => loadConversations(userId).then(setChatItems)).catch(error => console.warn('Read receipt update failed:', error));
     const unsubscribe = subscribeToConversation(selectedChat, message => {
-      if (!active || message.senderId === userId) return;
+      if (!active) return;
       setChatMessages(current => {
         const existing = current[selectedChat] ?? [];
-        if (existing.some(item => item.id === message.id || item.clientMessageId === message.clientMessageId)) return current;
-        return { ...current, [selectedChat]: [...existing, message] };
+        const matchIndex = existing.findIndex(item => item.id === message.id || item.clientMessageId === message.clientMessageId);
+        const updated = [...existing];
+        if (matchIndex >= 0) updated[matchIndex] = message;
+        else updated.push(message);
+        void cacheValue('messages:' + userId + ':' + selectedChat, updated).catch(() => undefined);
+        return { ...current, [selectedChat]: updated };
       });
       void markConversationRead(selectedChat).catch(() => undefined);
     }, ids => { if (active) setChatTypingIds(ids.filter(id => id !== userId)); });
