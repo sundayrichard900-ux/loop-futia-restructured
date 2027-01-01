@@ -48,6 +48,17 @@ create table public.post_likes (
   user_id uuid not null,
   primary key (post_id,user_id)
 );
+create table public.content_reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid not null,
+  target_type text not null check (target_type in ('post','comment','profile','message','community')),
+  target_id uuid not null,
+  reason text not null check (reason in ('spam','harassment','hate','violence','sexual_content','misinformation','impersonation','other')),
+  details text not null default '' check (char_length(details) <= 1000),
+  status text not null default 'open',
+  created_at timestamptz not null default now(),
+  unique(reporter_id,target_type,target_id)
+);
 
 create or replace function private.is_community_member(p_community_id uuid)
 returns boolean language sql stable security definer
@@ -107,6 +118,10 @@ grant select,insert on public.posts to authenticated;
 -- policies must narrow them using the parent post's RLS visibility.
 alter table public.comments enable row level security;
 alter table public.post_likes enable row level security;
+alter table public.content_reports enable row level security;
+create policy "Fixture baseline reports access" on public.content_reports
+for all to authenticated using (reporter_id=(select auth.uid())) with check (reporter_id=(select auth.uid()));
+grant select,insert on public.content_reports to authenticated;
 create policy "Fixture baseline comments access" on public.comments
 for all to authenticated using (true) with check (true);
 create policy "Fixture baseline likes access" on public.post_likes
