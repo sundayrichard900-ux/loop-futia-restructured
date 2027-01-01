@@ -9,6 +9,7 @@ on:
       - feature/loop-ai-foundation
       - feature/loop-moderation-review-queue
       - feature/loop-ai-provider-routing
+      - security/dependency-remediation
       - feature/loop-moderation-admin-ui
   pull_request:
     branches:
@@ -17,6 +18,8 @@ on:
       - feature/production-frontend-refactor
       - feature/loop-ai-foundation
       - feature/loop-moderation-review-queue
+      - feature/loop-ai-provider-routing
+      - security/dependency-remediation
 
 jobs:
   quality:
@@ -56,6 +59,14 @@ jobs:
             }));
           }
           NODE
+
+      - name: Explain vulnerable dependency paths
+        run: |
+          for package in node-forge ws ua-parser-js @isaacs/nonrecursive-glob-match css-select css-what domutils minimatch @expo/fingerprint react-native-svg; do
+            echo "::group::npm explain $package"
+            npm explain "$package" || true
+            echo "::endgroup::"
+          done
 
       - name: Check Expo package compatibility
         run: npx expo install --check

@@ -1,0 +1,53 @@
+name: Refresh compatible transitive dependencies
+
+on:
+  push:
+    branches:
+      - security/dependency-remediation
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    if: "!startsWith(github.event.head_commit.message, 'chore(security): refresh compatible transitive dependencies')"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out remediation branch
+        uses: actions/checkout@v4
+        with:
+          ref: security/dependency-remediation
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Update only compatible transitive dependency ranges
+        run: npm update --package-lock-only --ignore-scripts node-forge ws ua-parser-js @isaacs/nonrecursive-glob-match minimatch
+
+      - name: Verify lockfile installation
+        run: npm ci
+
+      - name: Review updated dependency versions
+        run: |
+          npm ls node-forge ws ua-parser-js @isaacs/nonrecursive-glob-match minimatch || true
+          npm audit --json > npm-audit.json || true
+          node -e "const a=require('./npm-audit.json'); console.log('Audit totals after compatible updates:', JSON.stringify(a.metadata?.vulnerabilities ?? {}))"
+
+      - name: Commit lockfile when changed
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "No compatible lockfile updates were available."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "chore(security): refresh compatible transitive dependencies"
+          git push origin HEAD:security/dependency-remediation

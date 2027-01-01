@@ -2,48 +2,42 @@
 
 ## Scope and method
 
-Audited the exact dependency graph in `package-lock.json` using Node.js 22 / npm 10.9.9 and `npm audit --json` in GitHub Actions. This is a dependency advisory inventory, not evidence that LOOP is exploitable in production. Reachability and runtime exposure still need review.
+Audited the locked npm dependency graph with `npm audit --json` in GitHub Actions on Node.js 22 / npm 10. This is an advisory inventory, not proof that every affected package is shipped or reachable from untrusted input. Runtime reachability and build-only exposure still require review.
 
-## Results
+## Remediation result
 
-- 12 reported vulnerabilities: 0 critical, 4 high, 8 moderate.
-- The audit is against the locked dependency graph; do not infer that all affected code is shipped to production or reachable by untrusted input.
+The compatible transitive refresh completed on branch `security/dependency-remediation` and committed as `c1eac84` (`chore(security): refresh compatible transitive dependencies`).
 
-### High severity
+- Before refresh: 12 advisories — 4 high, 8 moderate, 0 critical.
+- After refresh: 8 advisories — 2 high, 6 moderate, 0 critical.
+- The refreshed lockfile installed successfully with `npm ci`.
+- Compatible updates include `node-forge@1.7.0`, `ws@7.5.16`, `ua-parser-js@0.7.42`, `ua-parser-js@1.0.42`, `@isaacs/nonrecursive-glob-match@1.1.15`, and `minimatch@11.0.33`.
+- Expo 58 was retained; no forced fixes, SDK downgrade, broad overrides, or production changes were made.
 
-| Package | Reported affected range | Audit fix signal | Notes |
-|---|---|---|---|
-| `css-select` | `<=6.0.0` | No automatic fix | Associated with vulnerable selector/parser dependencies. |
-| `domutils` | `<=4.0.2` | No automatic fix | Multiple denial-of-service and recursion advisories. |
-| `node-forge` | `<=1.4.6` | Fix available | Advisories include certificate validation and TLS/PKI handling issues. |
-| `ws` | `7.0.0–7.5.15` | Fix available | WebSocket denial-of-service advisories. |
+The quality workflow that ran alongside the refresh passed its TypeScript, lint, Expo compatibility, Deno type-check and AI/moderation tests (32 tests passed). That run checked the pre-refresh revision; a fresh quality run against `c1eac84` is still required before this remediation is considered verified.
 
-### Moderate severity
+## Remaining advisory work
 
-| Package | Reported affected range | Audit fix signal | Notes |
-|---|---|---|---|
-| `@expo/fingerprint` | `>=0.11.12-canary-20250303-4dba60e` | Suggested Expo 52 downgrade | Do not apply; it is incompatible with this app's Expo SDK 58 line. |
-| `@isaacs/nonrecursive-glob-match` | `1.0.1–1.1.10` | Fix available | Minimatch DFA cache retention advisory. |
-| `css-what` | `2.0.0–8.0.0` | No automatic fix | Selector injection/escaping and deeply nested selector stack exhaustion advisories. |
-| `expo` | `>=53.0.0-canary-20241211-61c49bd` | Suggested Expo 52 downgrade | The suggested fix is a major downgrade and must not be applied. |
-| `lucide-react-native` | `*` | No automatic fix | Inherited from the flagged `react-native-svg` dependency. |
-| `minimatch` | `7.0.0–11.0.24` | Audit suggests Expo downgrade | Address through compatible parent/transitive dependency updates, not an Expo downgrade. |
-| `react-native-svg` | `>=10.1.0` | No automatic fix | Audit associates this dependency with the flagged CSS selector chain. |
-| `ua-parser-js` | `<=0.7.41` or `1.0.1–1.0.41` | Fix available | Polynomial regular-expression denial-of-service advisory. |
+The post-refresh audit reports 2 high and 6 moderate advisories. The remaining dependency paths include the React Native SVG selector chain (`react-native-svg`, `css-select`, `css-what`, `domutils`) and Expo / minimatch-related advisories. The current evidence does not justify forcing a major upgrade or downgrading Expo.
 
-## Recommended remediation sequence
+Next steps:
 
-1. **Low-risk transitive updates first:** determine the dependency paths and compatible patched releases for `node-forge`, `ws`, `ua-parser-js`, and `@isaacs/nonrecursive-glob-match`. Prefer updates that remain within existing parent-package semver ranges.
-2. **Expo chain:** inspect the exact `@expo/fingerprint` / `minimatch` dependency path. Do not downgrade Expo 58 to Expo 52. Check whether a supported SDK 58 patch release resolves the chain; otherwise document the upstream blocker.
-3. **React Native SVG / CSS chain:** inspect the exact paths for `css-select`, `css-what`, and `domutils`. Check upstream releases and Expo SDK 58 compatibility before changing `react-native-svg`. Avoid npm overrides until the resulting tree and runtime behavior are verified.
-4. **Validate in isolation:** use a dedicated dependency-remediation branch, update the lockfile reproducibly, then run `npm ci`, `npm audit`, `npx expo install --check`, TypeScript, lint, Deno checks, and the PostgreSQL integration workflow.
-5. **Review reachability and deployment impact:** classify remaining advisories by whether vulnerable code is included in shipped bundles, build tooling only, or server/runtime paths. Keep unresolved advisories documented.
+1. Capture the complete post-refresh `npm audit --json` advisory details and exact dependency paths.
+2. Determine whether each affected package is build-only, bundled, or reachable at runtime.
+3. Inspect Expo SDK 58-compatible upstream releases for the SVG/CSS dependency chain.
+4. Apply only compatibility-verified updates in this isolated branch.
+5. Run a fresh complete CI suite on the latest branch head, including install, audit, Expo compatibility, TypeScript, lint, Deno checks/tests and database integration tests where applicable.
+6. Keep unresolved advisories documented with owner, exposure and upstream blocker.
 
 ## Explicit exclusions
 
 - Do not run `npm audit fix --force`.
 - Do not downgrade the Expo SDK.
-- Do not apply broad npm overrides without verifying compatibility.
+- Do not apply broad npm overrides without verifying the complete dependency tree and runtime behavior.
 - Do not merge or deploy dependency changes as part of this audit.
 
-The CI inventory step prints the advisory counts and package-level remediation signals on subsequent runs. No dependency versions or lockfile entries were changed as part of this assessment.
+## Branch and production status
+
+The work is isolated on `security/dependency-remediation`, with draft PR #9. No production dependency install, migration, deployment, secret change, or paid resource was performed. PR #9 remains unmerged.
+
+The PR is not release approval. Merge only after review of the complete advisory report, fresh CI on the latest head, and compatibility validation.
