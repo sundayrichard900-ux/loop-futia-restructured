@@ -121,11 +121,22 @@ export async function loadConversations(userId: string): Promise<ConversationSum
   }).filter((item): item is ConversationSummary => item !== null).sort((a, b) => Number(b.pinned) - Number(a.pinned) || new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
 }
 
-export async function loadMessages(conversationId: string, before?: string, pageSize = 50): Promise<ChatMessage[]> {
+export async function loadMessages(
+  conversationId: string,
+  before?: { createdAt: string; id: string },
+  pageSize = 50
+): Promise<ChatMessage[]> {
   let request = supabase.from('messages')
     .select('id,conversation_id,client_message_id,sender_id,body,message_type,media,reply_to_id,created_at,edited_at,deleted_at')
-    .eq('conversation_id', conversationId).order('created_at', { ascending: false }).limit(pageSize);
-  if (before) request = request.lt('created_at', before);
+    .eq('conversation_id', conversationId)
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(Math.max(1, Math.min(pageSize, 100)));
+  if (before) {
+    request = request.or(
+      `created_at.lt.${before.createdAt},and(created_at.eq.${before.createdAt},id.lt.${before.id})`
+    );
+  }
   const { data, error } = await request;
   if (error) throw error;
   const rows = data ?? [];
