@@ -53,7 +53,7 @@ Only synthetic test payloads can reach the classification provider. The gateway 
 
 ## Deployment boundary
 
-Do not deploy these functions or apply either migration until the provider's current privacy/retention terms and account-specific free quota have been checked, the required secrets have been configured securely, the initial moderator assignment process has been reviewed, provider fallback and the moderation queue have been implemented, and synthetic tests have passed. Deployment, secret configuration, moderator provisioning and migration application are separate approved steps.
+Do not deploy these functions or apply either migration until the provider's current privacy/retention terms and account-specific free quota have been checked, provider-specific quota enforcement is implemented for every enabled provider, the required secrets have been configured securely, the initial moderator assignment process has been reviewed, the public-post review queue is ready, and synthetic/database tests have passed. Cloudflare must remain disabled until its free-neuron budget can be enforced and independently verified. Deployment, secret configuration, moderator provisioning and migration application are separate approved steps.
 
 ## Next implementation gates
 
