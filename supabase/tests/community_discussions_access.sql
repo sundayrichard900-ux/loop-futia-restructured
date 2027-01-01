@@ -9,6 +9,7 @@ begin
 end $$;
 
 set role authenticated;
+create temporary table community_event_test_ids (open_event uuid, private_event uuid);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 
 do $$
@@ -808,6 +809,177 @@ begin
   );
   if v_uses <> 1 then raise exception 'Invite redemption count must be incremented atomically'; end if;
 end $invite_moderator$;
+
+-- Community event visibility, creation, RSVP limits and cancellation.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
+do $community_events_create$
+declare v_open uuid; v_private uuid; v_denied boolean := false;
+begin
+  v_open := public.create_community_event(
+    '10000000-0000-0000-0000-000000000001',
+    'Open community meetup',
+    'A scheduled meetup for open community members.',
+    now()+interval '3 days',
+    now()+interval '3 days 2 hours',
+    'Main hall',
+    '',
+    2
+  );
+  v_private := public.create_community_event(
+    '20000000-0000-0000-0000-000000000002',
+    'Private planning session',
+    'A private community event.',
+    now()+interval '5 days',
+    now()+interval '5 days 2 hours',
+    '',
+    'https://events.example.test/private',
+    20
+  );
+  insert into community_event_test_ids(open_event,private_event) values(v_open,v_private);
+
+  v_denied := false;
+  begin
+    perform public.create_community_event(
+      '10000000-0000-0000-0000-000000000001',
+      'Bad link event',
+      '',
+      now()+interval '3 days',
+      null,
+      '',
+      'javascript:alert(1)',
+      null
+    );
+  exception when raise_exception then
+    if sqlerrm='Online event link must use http or https' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Unsafe event URLs must be rejected'; end if;
+end $community_events_create$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $community_events_open_visibility$
+declare v_count integer; v_denied boolean := false; v_open uuid;
+begin
+  select open_event into v_open from community_event_test_ids;
+  select count(*) into v_count from public.get_community_events('10000000-0000-0000-0000-000000000001');
+  if v_count <> 1 then raise exception 'Open community events should be visible to non-members'; end if;
+
+  begin
+    perform public.set_community_event_rsvp(v_open,'going');
+  exception when raise_exception then
+    if sqlerrm='Join this community before responding' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Open community non-members must not RSVP'; end if;
+end $community_events_open_visibility$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',false);
+do $community_events_private_visibility$
+declare v_denied boolean := false;
+begin
+  begin
+    perform * from public.get_community_events('20000000-0000-0000-0000-000000000002');
+  exception when raise_exception then
+    if sqlerrm='Community access required' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Private community events must not leak to non-members'; end if;
+end $community_events_private_visibility$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+do $community_events_rsvp$
+declare v_open uuid; v_private uuid; v_denied boolean := false; v_count integer; v_response text;
+begin
+  select open_event,private_event into v_open,v_private from community_event_test_ids;
+  perform public.set_community_event_rsvp(v_open,'going');
+  perform public.set_community_event_rsvp(v_private,'interested');
+
+  select viewer_response into v_response
+  from public.get_community_events('10000000-0000-0000-0000-000000000001')
+  where event_id=v_open;
+  if v_response <> 'going' then raise exception 'Viewer RSVP state must be returned'; end if;
+
+  select going_count into v_count
+  from public.get_community_events('10000000-0000-0000-0000-000000000001')
+  where event_id=v_open;
+  if v_count <> 1 then raise exception 'Going RSVP count must be accurate'; end if;
+
+  begin
+    insert into public.community_event_rsvps(event_id,user_id,response)
+    values(v_open,auth.uid(),'going');
+    raise exception 'Direct RSVP writes must be denied';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $community_events_rsvp$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $community_events_capacity$
+declare v_open uuid; v_denied boolean := false; v_count integer;
+begin
+  select open_event into v_open from community_event_test_ids;
+  perform public.set_community_event_rsvp(v_open,'going');
+  select going_count into v_count
+  from public.get_community_events('10000000-0000-0000-0000-000000000001')
+  where event_id=v_open;
+  if v_count <> 2 then raise exception 'Event should have two confirmed RSVPs'; end if;
+
+  v_denied := false;
+  begin
+    perform public.update_community_event(
+      v_open,'Open community meetup','Lower capacity test',
+      now()+interval '3 days',now()+interval '3 days 2 hours','Main hall','',1
+    );
+  exception when raise_exception then
+    if sqlerrm='Capacity cannot be lower than current confirmed RSVPs' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Capacity cannot be lowered below confirmed RSVPs'; end if;
+end $community_events_capacity$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
+do $community_events_full$
+declare v_open uuid; v_denied boolean := false; v_response text;
+begin
+  select open_event into v_open from community_event_test_ids;
+  begin
+    perform public.set_community_event_rsvp(v_open,'going');
+  exception when raise_exception then
+    if sqlerrm='This event is full' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Event capacity must be enforced'; end if;
+
+  v_response := public.set_community_event_rsvp(v_open,'interested');
+  if v_response <> 'interested' then raise exception 'Interested RSVP should not consume capacity'; end if;
+
+  perform public.cancel_community_event(v_open);
+  v_denied := false;
+  begin
+    perform public.set_community_event_rsvp(v_open,'not_going');
+  exception when raise_exception then
+    if sqlerrm='This event is cancelled' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Cancelled events must reject RSVP changes'; end if;
+end $community_events_full$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+do $community_events_member_permissions$
+declare v_denied boolean := false; v_open uuid; v_count integer;
+begin
+  select open_event into v_open from community_event_test_ids;
+  begin
+    perform public.create_community_event(
+      '10000000-0000-0000-0000-000000000001',
+      'Member-created event','',now()+interval '4 days',null,'','',null
+    );
+  exception when raise_exception then
+    if sqlerrm='Community moderator permission required' then v_denied := true; else raise; end if;
+  end;
+  if not v_denied then raise exception 'Ordinary members must not create community events'; end if;
+
+  begin
+    select count(*) into v_count from public.community_events;
+    raise exception 'Direct event table reads must be denied';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $community_events_member_permissions$;
 
 select set_config('request.jwt.claim.sub','',false);
 do $anonymous$
