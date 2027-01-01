@@ -11,6 +11,7 @@ on:
       - feature/community-comment-reporting
       - feature/community-member-moderation-actions
       - feature/community-settings
+      - feature/community-invite-management
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/**'
@@ -36,6 +37,7 @@ on:
       - feature/community-member-roles
       - feature/community-comment-reporting
       - feature/community-member-moderation-actions
+      - feature/community-settings
       - main
     paths:
       - 'supabase/migrations/**'
@@ -91,6 +93,9 @@ jobs:
 
       - name: Apply community settings management migration
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101220000_add_community_settings_management.sql
+
+      - name: Apply community invite token hardening migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101230000_harden_community_invite_tokens_and_lifecycle.sql
 
       - name: Verify member access, private visibility and interaction restrictions
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_discussions_access.sql
