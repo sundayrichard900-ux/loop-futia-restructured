@@ -50,7 +50,7 @@ export function NewChatModal({ visible, userId, colors, onClose, onCreated }: Pr
       <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: 22 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingBottom: 16 }}>
           <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800' }}>New chat</Text>
-          <Pressable accessibilityLabel="Close new chat" onPress={onClose} hitSlop={12}><X color={colors.text} size={22} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close new chat" onPress={onClose} hitSlop={8} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><X color={colors.text} size={22} /></Pressable>
         </View>
         <View style={{ marginHorizontal: 18, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12 }}>
           <Search color={colors.muted} size={18} />
