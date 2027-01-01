@@ -41,16 +41,12 @@ async function uploadUri(uri: string, bucket: 'loop-post-media' | 'loop-voice' |
   if (signedError) throw signedError;
   const { error: uploadError } = await supabase.storage.from(bucket).uploadToSignedUrl(signed.path, signed.token, fileBytes, { contentType: mimeType, upsert: false });
   if (uploadError) throw uploadError;
-  const path = user.id + (subfolder ? '/' + subfolder : '') + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 10) + '.' + extensionFor(mimeType);
-  const { data: signed, error: signedError } = await supabase.storage.from(bucket).createSignedUploadUrl(path);
-  if (signedError) throw signedError;
-  const { error: uploadError } = await supabase.storage.from(bucket).uploadToSignedUrl(signed.path, signed.token, blob, { contentType: mimeType, upsert: false });
-  if (uploadError) throw uploadError;
+
   if (bucket === 'loop-post-media' || bucket === 'loop-post-audio') {
     const { data } = supabase.storage.from(bucket).getPublicUrl(path);
     return { path, url: data.publicUrl, mimeType, size: fileBytes.byteLength };
   }
-  return { path, url: '', mimeType, size: blob.size };
+  return { path, url: '', mimeType, size: fileBytes.byteLength };
 }
 export async function pickAndUploadImages(maxSelection = 4): Promise<UploadedMedia[]> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
