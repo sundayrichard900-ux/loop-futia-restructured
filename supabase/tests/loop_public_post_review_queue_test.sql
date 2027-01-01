@@ -1,5 +1,5 @@
 -- Integration tests for the public-global-post human review queue.
--- Run with: supabase test db
+-- Run by .github/workflows/moderation-database.yml against an ephemeral PostgreSQL 17 database.
 -- All fixtures are created inside this transaction and rolled back.
 
 begin;
