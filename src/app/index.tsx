@@ -191,6 +191,7 @@ export default function HomeScreen() {
   const [audienceOpen, setAudienceOpen] = useState(false);
   const [postCategory, setPostCategory] = useState('Gist');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [photoMimeType, setPhotoMimeType] = useState('image/jpeg');
   const [photoAspectRatio, setPhotoAspectRatio] = useState(1.5);
   const [voiceUri, setVoiceUri] = useState<string | null>(null);
   const [pollOpen, setPollOpen] = useState(false);
@@ -1202,9 +1203,11 @@ export default function HomeScreen() {
         mediaTypes: ['images'],
         allowsEditing: true,
         quality: 0.8,
+        copyToCacheDirectory: true,
       });
       if (!result.canceled && result.assets?.[0]?.uri) {
         setPhotoUri(result.assets[0].uri);
+        setPhotoMimeType(result.assets[0].mimeType ?? 'image/jpeg');
         if (result.assets[0].width && result.assets[0].height) setPhotoAspectRatio(result.assets[0].width / result.assets[0].height);
       }
     } catch {
@@ -1270,7 +1273,7 @@ export default function HomeScreen() {
     try {
       const media: { path: string; url: string; mimeType: string; kind: string; aspectRatio?: number }[] = [];
       if (photoUri) {
-        const uploaded = await uploadPostImage(photoUri, photoAspectRatio);
+        const uploaded = await uploadPostImage(photoUri, photoAspectRatio, photoMimeType);
         media.push({ ...uploaded, kind: 'image' });
       }
       if (voiceUri) {
@@ -1297,6 +1300,7 @@ export default function HomeScreen() {
       setDraftSaved(false);
       void cacheValue('post-draft:' + session.user.id, null).catch(() => undefined);
       setPhotoUri(null);
+      setPhotoMimeType('image/jpeg');
       setPhotoAspectRatio(1.5);
       setVoiceUri(null);
       setPollOpen(false);
@@ -1992,7 +1996,7 @@ export default function HomeScreen() {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) throw new Error('Photo library permission is required.');
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.78 });
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.78, copyToCacheDirectory: true });
       if (result.canceled || !result.assets[0]) return;
       const ratio = result.assets[0].width && result.assets[0].height ? result.assets[0].width / result.assets[0].height : undefined;
       const uploaded = await uploadPostImage(result.assets[0].uri, ratio);
@@ -2673,7 +2677,7 @@ export default function HomeScreen() {
                   try {
                     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
                     if (!permission.granted) throw new Error('Photo library permission is required.');
-                    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1,1], quality: 0.78 });
+                    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1,1], quality: 0.78, copyToCacheDirectory: true });
                     if (!result.canceled && result.assets[0]) setEditAvatarUri(result.assets[0].uri);
                   } catch (error) { Alert.alert('Photo unavailable', error instanceof Error ? error.message : 'Could not select a profile photo.'); }
                 }} style={{ minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: c.border, borderRadius: 9, marginTop: 14, paddingHorizontal: 13 }}>
@@ -3364,7 +3368,7 @@ export default function HomeScreen() {
                   style={{ width: 220, height: Math.max(110, Math.min(260, 220 / photoAspectRatio)), borderRadius: 12 }} resizeMode="contain"
                 />
                 <Pressable
-                  onPress={() => setPhotoUri(null)}
+                  onPress={() => { setPhotoUri(null); setPhotoMimeType('image/jpeg'); }}
                   style={{
                     position: 'absolute', right: 7, top: 7,
                     backgroundColor: c.surfaceAlt, borderRadius: 14, padding: 5,
