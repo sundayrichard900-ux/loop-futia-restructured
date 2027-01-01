@@ -73,41 +73,10 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: "Platform admin access is required." }, 403);
   }
 
-  const now = new Date();
-  const dayKey = now.toISOString().slice(0, 10);
-  const monthKey = now.toISOString().slice(0, 7);
-  const since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
-  const privateDb = admin.schema("private");
-
-  const [configResult, budgetsResult, bucketsResult, eventsResult] = await Promise.all([
-    privateDb.from("loop_ai_runtime_config")
-      .select("enabled,synthetic_only,approved_providers,global_daily_request_limit,global_monthly_request_limit,task_daily_request_limit,updated_at")
-      .eq("singleton", true)
-      .maybeSingle(),
-    privateDb.from("loop_ai_provider_token_budgets")
-      .select("provider,daily_token_limit,monthly_token_limit,updated_at")
-      .order("provider", { ascending: true }),
-    privateDb.from("loop_ai_quota_buckets")
-      .select("bucket_period,bucket_key,task_key,request_count,token_count,updated_at")
-      .in("bucket_period", ["day", "month"])
-      .in("bucket_key", [dayKey, monthKey]),
-    privateDb.from("loop_ai_usage_events")
-      .select("id,task,provider,model,input_chars,input_tokens,output_tokens,reserved_tokens,usage_confirmed,latency_ms,outcome,created_at")
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(50),
-  ]);
-
-  if (configResult.error || budgetsResult.error || bucketsResult.error || eventsResult.error) {
+  const { data, error } = await admin.rpc("get_loop_ai_admin_telemetry");
+  if (error || !data || typeof data !== "object" || Array.isArray(data)) {
     return jsonResponse({ error: "AI operations data could not be loaded." }, 503);
   }
 
-  return jsonResponse({
-    generatedAt: now.toISOString(),
-    runtime: configResult.data ?? null,
-    providerBudgets: budgetsResult.data ?? [],
-    quotaBuckets: bucketsResult.data ?? [],
-    recentUsage: eventsResult.data ?? [],
-    windowDays: 30,
-  });
+  return jsonResponse(data as Record<string, unknown>);
 });
