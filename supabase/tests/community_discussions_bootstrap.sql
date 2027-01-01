@@ -168,6 +168,57 @@ as $helper$ select false $helper$;
 
 grant execute on all functions in schema private to authenticated;
 
+create or replace function public.join_open_community(p_community_id uuid)
+returns text language plpgsql security definer
+set search_path=pg_catalog,public,auth
+as $join_open$
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if not exists(select 1 from public.communities where id=p_community_id and privacy='open') then
+    raise exception 'Open community required';
+  end if;
+  insert into public.community_members(community_id,user_id,status,role)
+  values(p_community_id,auth.uid(),'active','member')
+  on conflict(community_id,user_id) do update set status='active';
+  return 'joined';
+end;
+$join_open$;
+
+create or replace function public.review_community_membership(
+  p_community_id uuid,p_user_id uuid,p_decision text
+)
+returns text language plpgsql security definer
+set search_path=pg_catalog,public,auth,private
+as $review_membership$
+begin
+  if auth.uid() is null or not private.is_community_moderator(p_community_id) then
+    raise exception 'Moderator permission required';
+  end if;
+  if p_decision not in ('active','declined','banned') then raise exception 'Invalid membership decision'; end if;
+  update public.community_members set status=p_decision
+  where community_id=p_community_id and user_id=p_user_id;
+  if not found then raise exception 'Membership not found'; end if;
+  return p_decision;
+end;
+$review_membership$;
+
+create or replace function public.leave_community(p_community_id uuid)
+returns void language plpgsql security definer
+set search_path=pg_catalog,public,auth
+as $leave_community$
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  delete from public.community_members
+  where community_id=p_community_id and user_id=auth.uid();
+  if not found then raise exception 'You are not an active member'; end if;
+end;
+$leave_community$;
+grant execute on function public.join_open_community(uuid) to authenticated;
+grant execute on function public.review_community_membership(uuid,uuid,text) to authenticated;
+grant execute on function public.leave_community(uuid) to authenticated;
+
+
+
 alter table public.conversations enable row level security;
 alter table public.conversation_members enable row level security;
 alter table public.messages enable row level security;
