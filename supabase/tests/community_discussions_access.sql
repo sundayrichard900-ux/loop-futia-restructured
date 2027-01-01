@@ -251,6 +251,7 @@ begin
   end;
   if not v_denied then raise exception 'Moderator must not remove the community owner'; end if;
 
+  v_denied := false;
   perform public.manage_community_member(
     '10000000-0000-0000-0000-000000000001',
     '00000000-0000-0000-0000-000000000005',
@@ -277,6 +278,7 @@ begin
     and user_id='00000000-0000-0000-0000-000000000004';
   if v_role <> 'member' then raise exception 'Owner should be able to demote a moderator'; end if;
 
+  v_denied := false;
   begin
     perform public.manage_community_member(
       '10000000-0000-0000-0000-000000000001',
