@@ -8,6 +8,11 @@ on:
       - 'supabase/migrations/**'
       - 'supabase/tests/**'
       - '.github/workflows/community-discussions-db.yml'
+      - 'lib/social.ts'
+      - 'src/components/CommunitySpaceModal.tsx'
+      - 'src/app/index.tsx'
+      - 'package.json'
+      - 'package-lock.json'
   pull_request:
     branches:
       - feature/production-frontend-refactor
@@ -51,3 +56,22 @@ jobs:
 
       - name: Verify member access, private visibility and interaction restrictions
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_discussions_access.sql
+
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Check Expo package compatibility
+        run: npx expo install --check
+      - name: Type-check
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npm run lint
