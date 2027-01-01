@@ -1010,18 +1010,24 @@ begin
   if not v_denied then raise exception 'Unsafe resource URLs must be rejected'; end if;
 end $community_resources_submit$;
 
-select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-do $community_resources_open_read$
-declare v_count integer; v_denied boolean := false;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',false);
+do $community_resources_private_read$
+declare v_denied boolean := false;
 begin
-  select count(*) into v_count from public.get_community_resources('10000000-0000-0000-0000-000000000001');
-  if v_count <> 0 then raise exception 'Pending resources must not be public'; end if;
   begin
     perform * from public.get_community_resources('20000000-0000-0000-0000-000000000002');
   exception when raise_exception then
     if sqlerrm='Community access required' then v_denied := true; else raise; end if;
   end;
   if not v_denied then raise exception 'Private community resources must not leak to non-members'; end if;
+end $community_resources_private_read$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $community_resources_open_read$
+declare v_count integer; v_denied boolean := false;
+begin
+  select count(*) into v_count from public.get_community_resources('10000000-0000-0000-0000-000000000001');
+  if v_count <> 0 then raise exception 'Pending resources must not be public'; end if;
 
   v_denied := false;
   begin
@@ -1066,13 +1072,19 @@ end $community_resources_publication$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
 do $community_resources_remove$
-declare v_open uuid; v_count integer;
+declare v_open uuid;
 begin
   select open_approved into v_open from community_resource_test_ids;
   perform public.review_community_resource(v_open,'removed');
-  select count(*) into v_count from public.get_community_resources('10000000-0000-0000-0000-000000000001');
-  if v_count <> 1 then raise exception 'Removed resources must disappear while the moderator still sees rejected items'; end if;
 end $community_resources_remove$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $community_resources_removed_public$
+declare v_count integer;
+begin
+  select count(*) into v_count from public.get_community_resources('10000000-0000-0000-0000-000000000001');
+  if v_count <> 0 then raise exception 'Removed resources must disappear from public community view'; end if;
+end $community_resources_removed_public$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
 do $community_resources_private_author$
