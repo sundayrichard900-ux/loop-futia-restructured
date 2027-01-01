@@ -109,9 +109,6 @@ jobs:
       - name: Apply community group chat migration
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101250000_add_community_group_chat.sql
 
-      - name: Apply community group chat migration
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101250000_add_community_group_chat.sql
-
       - name: Verify member access, private visibility and interaction restrictions
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_discussions_access.sql
 
