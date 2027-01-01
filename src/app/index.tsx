@@ -35,7 +35,7 @@ import { getCommunityConversation } from '../../lib/community-chat';
 import { InterestOnboardingModal } from '@/components/InterestOnboardingModal';
 import { StoriesStrip } from '@/components/StoriesStrip';
 import { createClientMessageId, loadConversations, loadMessages, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, setConversationPinned, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
-import { loadCommunities, joinCommunity, leaveCommunity, createCommunityInvite, redeemCommunityInvite, type Community } from '../../lib/communities';
+import { loadCommunities, joinCommunity, leaveCommunity, createCommunityInvite, redeemCommunityInvite, isPlatformAdmin, setCommunityDirectoryApproval, type Community } from '../../lib/communities';
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages, clearExpiredCache } from '../../lib/offline-cache';
 import { loadNotifications, loadNotificationPreferences, saveNotificationPreferences, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification, type NotificationPreferences } from '../../lib/notifications';
 import { searchLoop, type LoopSearchResults } from '../../lib/search';
@@ -186,7 +186,8 @@ export default function HomeScreen() {
   const [editPostBusy, setEditPostBusy] = useState(false);
   const shareCardRef = useRef<any>(null);
   const [communityQuery, setCommunityQuery] = useState('');
-  const [communityScope, setCommunityScope] = useState<'Discover' | 'Joined' | 'Requests'>('Discover');
+  const [communityScope, setCommunityScope] = useState<'Discover' | 'Joined' | 'Requests' | 'Admin review'>('Discover');
+  const [communityIsAdmin, setCommunityIsAdmin] = useState(false);
   const [communityItems, setCommunityItems] = useState<Community[]>([]);
   const [communityLoading, setCommunityLoading] = useState(false);
   const [communityError, setCommunityError] = useState('');
@@ -387,12 +388,13 @@ export default function HomeScreen() {
     let active = true;
     setCommunityLoading(true);
     setCommunityError('');
-    loadCommunities(userId, communityQuery)
+    isPlatformAdmin().then(value => { if (active) setCommunityIsAdmin(value); }).catch(error => console.warn('Platform admin status unavailable:', error));
+    loadCommunities(userId, communityQuery, communityScope)
       .then(items => { if (active) setCommunityItems(items); })
       .catch(error => { if (active) setCommunityError(error instanceof Error ? error.message : 'Communities could not be loaded.'); })
       .finally(() => { if (active) setCommunityLoading(false); });
     return () => { active = false; };
-  }, [session?.user.id, activeTab, communityQuery]);
+  }, [session?.user.id, activeTab, communityQuery, communityScope]);
 
   useEffect(() => {
     const userId = session?.user.id;
@@ -2189,6 +2191,7 @@ export default function HomeScreen() {
         if (communityScope === 'Joined' && item.membership !== 'active') return false;
         if (communityScope === 'Requests' && item.membership !== 'pending') return false;
         if (communityScope === 'Discover' && (item.membership === 'active' || item.membership === 'pending')) return false;
+        if (communityScope === 'Admin review' && (item.directoryApproved || !communityIsAdmin)) return false;
         return true;
       });
       const confirmLeaveCommunity = (item: Community) => {
@@ -2199,7 +2202,7 @@ export default function HomeScreen() {
         setCommunityItems(current => current.filter(community => community.id !== item.id));
         try {
           await leaveCommunity(item.id);
-          if (session?.user.id) setCommunityItems(await loadCommunities(session.user.id,communityQuery));
+          if (session?.user.id) setCommunityItems(await loadCommunities(session.user.id,communityQuery,communityScope));
         } catch (error) {
           if (session?.user.id) setCommunityItems(await loadCommunities(session.user.id,communityQuery).catch(() => []));
           Alert.alert('Could not leave community',error instanceof Error?error.message:'Please try again.');
@@ -2246,7 +2249,7 @@ export default function HomeScreen() {
             <TextInput value={communityQuery} onChangeText={setCommunityQuery} placeholder="Search communities" placeholderTextColor={c.muted} style={{ flex: 1, height: 44, paddingHorizontal: 10, color: c.text, fontSize: 14 }} />
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, maxHeight: 44 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
-            {(['Discover','Joined','Requests'] as const).map(item => (
+            {(['Discover','Joined','Requests',...(communityIsAdmin ? ['Admin review' as const] : [])] as const).map(item => (
               <Pressable key={item} onPress={() => setCommunityScope(item)} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: communityScope === item ? c.primaryAction : c.surfaceAlt }}>
                 <Text style={{ color: communityScope === item ? '#FFFFFF' : c.muted, fontWeight: '700', fontSize: 12 }}>{item}</Text>
               </Pressable>
@@ -2298,7 +2301,19 @@ export default function HomeScreen() {
                     </View>
                   ) : null}
                 </View>
-                {membershipLabel ? (
+                {communityScope === 'Admin review' && communityIsAdmin ? (
+                  <Pressable disabled={!!communityBusyIds[item.id]} onPress={async () => {
+                    setCommunityBusyIds(current => ({ ...current, [item.id]: true }));
+                    try {
+                      await setCommunityDirectoryApproval(item.id, true);
+                      setCommunityItems(current => current.filter(value => value.id !== item.id));
+                    } catch (error) {
+                      setCommunityError(error instanceof Error ? error.message : 'Community approval failed.');
+                    } finally { setCommunityBusyIds(current => ({ ...current, [item.id]: false })); }
+                  }} style={{ borderRadius: 8, paddingHorizontal: 11, paddingVertical: 8, backgroundColor: c.primaryAction, opacity: communityBusyIds[item.id] ? 0.55 : 1 }}>
+                    <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>{communityBusyIds[item.id] ? '...' : 'Approve'}</Text>
+                  </Pressable>
+                ) : membershipLabel ? (
                   <View style={{ alignItems: 'flex-end', gap: 6 }}>
                     <View style={{ borderWidth: 1, borderColor: c.border, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}>
                       <Text style={{ color: c.muted, fontSize: 10, fontWeight: '700' }}>{membershipLabel}</Text>
@@ -2335,7 +2350,7 @@ export default function HomeScreen() {
                 {communityScope === 'Joined' ? 'No joined communities yet' : communityScope === 'Requests' ? 'No pending requests' : 'No communities found'}
               </Text>
               <Text style={{ color: c.muted, fontSize: 12, textAlign: 'center', marginTop: 6, lineHeight: 18 }}>
-                {communityScope === 'Discover' ? 'Create a community or try another search.' : 'Your community memberships will appear here.'}
+                {communityScope === 'Discover' ? 'Search to find other communities, including those not listed by default.' : communityScope === 'Admin review' ? 'New communities awaiting directory approval will appear here.' : 'Your community memberships will appear here.'}
               </Text>
             </View>
           )}
