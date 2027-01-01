@@ -9,7 +9,7 @@ import {
   setAudioModeAsync,
 } from 'expo-audio';
 import {
-  View, Text as NativeText, Image, ScrollView, Pressable, Dimensions, TextInput as NativeTextInput, Share, Modal, Alert, ActivityIndicator, AppState,
+  View, Text as NativeText, Image, ScrollView, Pressable, TextInput as NativeTextInput, Share, Modal, Alert, ActivityIndicator, AppState,
   StyleSheet, StatusBar, KeyboardAvoidingView, Platform, type TextProps, type TextInputProps,
 } from 'react-native';
 import ViewShot from 'react-native-view-shot';
