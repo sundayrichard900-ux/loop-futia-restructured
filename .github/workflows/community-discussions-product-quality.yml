@@ -1,0 +1,77 @@
+name: LOOP community discussions product checks
+
+on:
+  push:
+    branches:
+      - integration/loop-complete-product
+    paths:
+      - 'lib/social.ts'
+      - 'lib/polls.ts'
+      - 'src/components/CommunitySpaceModal.tsx'
+      - 'src/app/index.tsx'
+      - 'supabase/migrations/20270101140000_add_community_discussion_publishing.sql'
+      - 'supabase/migrations/20270101170000_add_community_post_pinning.sql'
+      - 'supabase/migrations/20270101180000_add_community_polls.sql'
+      - 'supabase/tests/community_discussions_product_*'
+      - '.github/workflows/community-discussions-product-quality.yml'
+  pull_request:
+    branches:
+      - integration/loop-global-core-features
+    paths:
+      - 'lib/social.ts'
+      - 'lib/polls.ts'
+      - 'src/components/CommunitySpaceModal.tsx'
+      - 'src/app/index.tsx'
+      - 'supabase/migrations/20270101140000_add_community_discussion_publishing.sql'
+      - 'supabase/migrations/20270101170000_add_community_post_pinning.sql'
+      - 'supabase/migrations/20270101180000_add_community_polls.sql'
+      - 'supabase/tests/community_discussions_product_*'
+      - '.github/workflows/community-discussions-product-quality.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: loop_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d loop_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/loop_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare isolated community schema
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_discussions_product_bootstrap.sql
+      - name: Apply community publishing migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101140000_add_community_discussion_publishing.sql
+      - name: Apply community pinning migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101170000_add_community_post_pinning.sql
+      - name: Apply community polls migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101180000_add_community_polls.sql
+      - name: Verify discussions, pins and polls
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/community_discussions_product_features.sql
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx expo install --check
+      - run: npx tsc --noEmit
+      - run: npm run lint

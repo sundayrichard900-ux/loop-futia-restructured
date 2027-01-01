@@ -52,7 +52,7 @@ export type SocialPost = {
   commentCount: number;
   profile: Profile | null;
   media: Array<{ path?: string; url?: string; mimeType?: string; kind?: string; aspectRatio?: number }>;
-  feedId?: string; isRepost?: boolean; repostQuote?: string; repostedAt?: string;
+  feedId?: string; isRepost?: boolean; repostQuote?: string; repostedAt?: string; isPinned?: boolean;
 };
 
 export type SocialComment = {
@@ -314,6 +314,18 @@ export async function loadFeedPage(
   };
 }
 
+export async function searchPosts(query: string, viewerId: string, limit = 12): Promise<SocialPost[]> {
+  const term = query.trim().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').slice(0, 50);
+  if (term.length < 2) return [];
+  const { data, error } = await supabase.from('posts')
+    .select('id,user_id,content,tag,created_at,media,audience')
+    .ilike('content', '%' + term + '%')
+    .order('created_at', { ascending: false })
+    .limit(Math.max(1, Math.min(limit, 30)));
+  if (error) throw error;
+  return enrichPosts((data ?? []) as PostRow[], viewerId);
+}
+
 export async function createTextPost(
   content: string,
   tag: string,
@@ -538,4 +550,81 @@ export async function loadSavedPosts(viewerId: string): Promise<SocialPost[]> {
   const posts = await enrichPosts((data ?? []) as PostRow[],viewerId);
   const byId = new Map(posts.map(post => [String(post.id),post]));
   return ids.map(id => byId.get(id)).filter((post): post is SocialPost => !!post);
+}
+
+
+export async function loadCommunityFeed(communityId: string, viewerId: string): Promise<SocialPost[]> {
+  const [postsResult, pinnedResult] = await Promise.all([
+    supabase.from('posts')
+      .select('id,user_id,content,tag,created_at,media,audience')
+      .eq('community_id', communityId)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(40),
+    supabase.from('community_pinned_posts')
+      .select('post_id')
+      .eq('community_id', communityId),
+  ]);
+  if (postsResult.error) throw postsResult.error;
+  if (pinnedResult.error) throw pinnedResult.error;
+  const pinnedIds = new Set((pinnedResult.data ?? []).map(row => String(row.post_id)));
+  const posts = await enrichPosts((postsResult.data ?? []) as PostRow[], viewerId);
+  return posts.map(post => ({ ...post, isPinned: pinnedIds.has(String(post.id)) }))
+    .sort((a, b) => Number(!!b.isPinned) - Number(!!a.isPinned)
+      || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+export async function createCommunityPollPost(
+  communityId: string,
+  content: string,
+  question: string,
+  options: string[],
+  viewerId: string,
+  authorProfile: Profile | null
+): Promise<SocialPost> {
+  const { data: postId, error: createError } = await supabase.rpc('create_community_poll_post', {
+    p_community_id: communityId,
+    p_content: content.trim(),
+    p_question: question.trim(),
+    p_options: options.map(option => option.trim()),
+    p_ends_at: null,
+  });
+  if (createError) throw createError;
+  const { data, error } = await supabase.from('posts')
+    .select('id,user_id,content,tag,created_at,media,audience')
+    .eq('id', postId)
+    .single();
+  if (error) throw error;
+  const rows = await enrichPosts([data as PostRow], viewerId);
+  return { ...rows[0], profile: authorProfile, isPinned: false };
+}
+
+export async function setCommunityPostPinned(postId: string | number, pinned: boolean) {
+  const { error } = await supabase.rpc('set_community_post_pinned', {
+    p_post_id: String(postId),
+    p_pinned: pinned,
+  });
+  if (error) throw error;
+}
+
+export async function createCommunityPost(
+  communityId: string,
+  content: string,
+  viewerId: string,
+  authorProfile: Profile | null
+): Promise<SocialPost> {
+  const { data: postId, error: createError } = await supabase.rpc('create_community_post', {
+    p_community_id: communityId,
+    p_content: content.trim(),
+    p_tag: 'Community',
+  });
+  if (createError) throw createError;
+  const { data, error } = await supabase.from('posts')
+    .select('id,user_id,content,tag,created_at,media,audience')
+    .eq('id', postId)
+    .single();
+  if (error) throw error;
+  const rows = await enrichPosts([data as PostRow], viewerId);
+  const post = rows[0];
+  return { ...post, profile: authorProfile, isPinned: false };
 }

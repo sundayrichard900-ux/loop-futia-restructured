@@ -66,6 +66,26 @@ Deno.serve(async request => {
     if ((blockResult.data ?? []).length || (muteResult.data ?? []).length) {
       return new Response(JSON.stringify({ sent: 0, reason: 'Recipient filters this actor.' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
+
+    const { data: preferences, error: preferencesError } = await admin
+      .from('user_notification_preferences')
+      .select('push_enabled,social_enabled,messaging_enabled,community_enabled')
+      .eq('user_id', notification.recipient_id)
+      .maybeSingle();
+    if (preferencesError) throw preferencesError;
+    const socialKinds = new Set(['like', 'comment', 'reply', 'follow', 'repost']);
+    const communityKinds = new Set(['community_request', 'community_join']);
+    const categoryEnabled = socialKinds.has(notification.kind)
+      ? preferences?.social_enabled !== false
+      : notification.kind === 'message'
+        ? preferences?.messaging_enabled !== false
+        : communityKinds.has(notification.kind)
+          ? preferences?.community_enabled !== false
+          : true;
+    if (preferences?.push_enabled === false || !categoryEnabled) {
+      return new Response(JSON.stringify({ sent: 0, reason: 'Recipient notification preferences disable this category.' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
     const { data: recipientTokens, error: tokenError } = await admin.from('push_tokens')
       .select('token').eq('user_id', notification.recipient_id);
     if (tokenError) throw tokenError;
