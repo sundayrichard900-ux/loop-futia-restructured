@@ -40,7 +40,7 @@ export type AccentTheme = keyof typeof AccentThemes;
 // Real bundled Google Fonts. These are loaded once in the root navigator and
 // use identical family names on Android, iOS and web.
 export const FontThemes = {
-  system: { label: 'System', family: 'System', group: 'Essentials' },
+  system: { label: 'System', family: Platform.select({ ios: 'System', android: 'sans-serif', web: 'system-ui', default: 'sans-serif' }) ?? 'sans-serif', group: 'Essentials' },
   inter: { label: 'Inter', family: 'Inter_400Regular', group: 'Sans serif' },
   interLight: { label: 'Inter Light', family: 'Inter_300Light', group: 'Sans serif' },
   interSemiBold: { label: 'Inter SemiBold', family: 'Inter_600SemiBold', group: 'Sans serif' },
