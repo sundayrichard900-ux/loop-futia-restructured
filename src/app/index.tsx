@@ -34,7 +34,7 @@ import { CommunityResourcesPanel } from '@/components/CommunityResourcesPanel';
 import { getCommunityConversation } from '../../lib/community-chat';
 import { InterestOnboardingModal } from '@/components/InterestOnboardingModal';
 import { StoriesStrip } from '@/components/StoriesStrip';
-import { createClientMessageId, loadConversations, loadMessages, flushQueuedMessages, editMessage, deleteMessage, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, setConversationPinned, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
+import { createClientMessageId, loadConversations, loadMessages, editMessage, deleteMessage, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, setConversationPinned, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
 import { loadCommunities, joinCommunity, leaveCommunity, createCommunityInvite, redeemCommunityInvite, isPlatformAdmin, setCommunityDirectoryApproval, type Community } from '../../lib/communities';
 import { cacheValue, readCachedValue, queueMessage, removeQueuedMessage, updateQueuedMessageFailure, listQueuedMessages, clearExpiredCache } from '../../lib/offline-cache';
 import { loadNotifications, loadNotificationPreferences, saveNotificationPreferences, markAllNotificationsRead, markNotificationRead, subscribeToNotifications, type LoopNotification, type NotificationPreferences } from '../../lib/notifications';
@@ -436,16 +436,6 @@ export default function HomeScreen() {
           setChatHasMore(messages.length === 50);
         }
         void cacheValue('messages:' + session.user.id + ':' + selectedChat, merged).catch(() => undefined);
-        // Retry locally queued messages when this conversation is opened and the network is available.
-        void flushQueuedMessages(userId, selectedChat).then(async result => {
-          if (!active || result.sent === 0) return;
-          const refreshed = await loadMessages(selectedChat);
-          if (!active) return;
-          setChatMessages(current => ({ ...current, [selectedChat]: refreshed }));
-          void cacheValue('messages:' + userId + ':' + selectedChat, refreshed).catch(() => undefined);
-          setChatError(result.remaining ? 'Some messages are still waiting for a connection.' : '');
-          void loadConversations(userId).then(setChatItems).catch(() => undefined);
-        }).catch(error => console.warn('Queued message retry deferred:', error));
       })
       .catch(async error => {
         const cached = await readCachedValue<ChatMessage[]>('messages:' + session.user.id + ':' + selectedChat).catch(() => null);
