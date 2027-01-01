@@ -6,6 +6,7 @@ declare
   v_result record;
   v_provider text;
   v_outcome text;
+  v_input_tokens integer;
 begin
   if not has_function_privilege(
     'service_role',
@@ -53,6 +54,7 @@ begin
     'succeeded',
     25,
     0,
+    0,
     'cloudflare-workers-ai',
     '@cf/test/model'
   ) then
@@ -64,17 +66,18 @@ begin
     'succeeded',
     25,
     0,
+    0,
     'groq',
     'synthetic-model'
   ) then
     raise exception 'usage finalization should accept the approved provider';
   end if;
 
-  select provider, outcome into v_provider, v_outcome
+  select provider, outcome, input_tokens into v_provider, v_outcome, v_input_tokens
   from private.loop_ai_usage_events
   where id = v_result.usage_event_id;
 
-  if v_provider <> 'groq' or v_outcome <> 'succeeded' then
+  if v_provider <> 'groq' or v_outcome <> 'succeeded' or v_input_tokens <> 0 then
     raise exception 'usage event must retain the actual approved provider and final outcome';
   end if;
 

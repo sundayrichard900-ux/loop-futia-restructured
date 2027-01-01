@@ -3,11 +3,13 @@ import {
   type ClassificationInput,
   type ClassificationProvider,
   type ContentClassification,
+  type ProviderUsage,
 } from "./contracts.ts";
 
 export interface RoutedClassification {
   provider: string;
   classification: ContentClassification;
+  usage: ProviderUsage | null;
 }
 
 function isRetryableProviderFailure(error: unknown): error is AIProviderError {
@@ -44,6 +46,7 @@ export async function classifyWithFallback(
       return {
         provider: provider.name,
         classification: await provider.classify(input),
+        usage: provider.usage ?? null,
       };
     } catch (error) {
       if (!isRetryableProviderFailure(error)) throw error;

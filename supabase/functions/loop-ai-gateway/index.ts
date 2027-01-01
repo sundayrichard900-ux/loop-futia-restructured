@@ -91,12 +91,15 @@ async function finishUsage(
   startedAt: number,
   provider: string,
   model: string,
+  inputTokens: number,
+  outputTokens: number,
 ): Promise<boolean> {
   const { error } = await admin.rpc("finish_loop_ai_usage", {
     p_usage_event_id: usageEventId,
     p_outcome: outcome,
     p_latency_ms: Math.max(0, Math.min(120_000, Math.round(performance.now() - startedAt))),
-    p_output_tokens: 0,
+    p_output_tokens: outputTokens,
+    p_input_tokens: inputTokens,
     p_provider: provider,
     p_model: model,
   });
@@ -191,7 +194,7 @@ Deno.serve(async (request) => {
     });
     let recorded = false;
     try {
-      recorded = await finishUsage(admin, usageEventId, "succeeded", startedAt, routed.provider, model);
+      recorded = await finishUsage(admin, usageEventId, "succeeded", startedAt, routed.provider, model, routed.usage?.inputTokens ?? 0, routed.usage?.outputTokens ?? 0);
     } catch {
       recorded = false;
     }
@@ -209,7 +212,7 @@ Deno.serve(async (request) => {
       : error instanceof AIProviderError && error.code === "quota_exhausted" ? "quota_exhausted"
       : "failed";
     try {
-      await finishUsage(admin, usageEventId, outcome, startedAt, provider.name, model);
+      await finishUsage(admin, usageEventId, outcome, startedAt, provider.name, model, provider.usage?.inputTokens ?? 0, provider.usage?.outputTokens ?? 0);
     } catch {
       // The usage event remains marked as started for later operational review.
     }

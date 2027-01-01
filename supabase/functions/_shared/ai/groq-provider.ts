@@ -4,6 +4,7 @@ import {
   type ClassificationInput,
   type ClassificationProvider,
   type ContentClassification,
+  type ProviderUsage,
 } from "./contracts.ts";
 
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
@@ -21,6 +22,7 @@ export class GroqClassificationProvider implements ClassificationProvider {
   private readonly apiKey: string;
   private readonly model: string;
   private readonly fetcher: typeof fetch;
+  usage: ProviderUsage | null = null;
 
   constructor(options: GroqProviderOptions = {}) {
     this.apiKey = options.apiKey ?? Deno.env.get("LOOP_AI_GROQ_API_KEY") ?? "";
@@ -29,6 +31,7 @@ export class GroqClassificationProvider implements ClassificationProvider {
   }
 
   async classify(input: ClassificationInput): Promise<ContentClassification> {
+    this.usage = null;
     if (!this.apiKey || !this.model) {
       throw new AIProviderError("configuration", "The Groq provider is not configured.");
     }
@@ -102,6 +105,14 @@ export class GroqClassificationProvider implements ClassificationProvider {
       const payload: unknown = await response.json();
       if (!payload || typeof payload !== "object") {
         throw new AIProviderError("invalid_response", "The Groq response is malformed.");
+      }
+      const usage = (payload as { usage?: unknown }).usage;
+      if (usage && typeof usage === "object" && !Array.isArray(usage)) {
+        const tokens = usage as { prompt_tokens?: unknown; completion_tokens?: unknown };
+        if (Number.isSafeInteger(tokens.prompt_tokens) && Number.isSafeInteger(tokens.completion_tokens) &&
+            (tokens.prompt_tokens as number) >= 0 && (tokens.completion_tokens as number) >= 0) {
+          this.usage = { inputTokens: tokens.prompt_tokens as number, outputTokens: tokens.completion_tokens as number };
+        }
       }
       const choices = (payload as { choices?: unknown }).choices;
       if (!Array.isArray(choices) || !choices[0] || typeof choices[0] !== "object") {

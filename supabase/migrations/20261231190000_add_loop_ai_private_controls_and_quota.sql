@@ -36,6 +36,7 @@ create table private.loop_ai_usage_events (
   provider text not null check (provider in ('groq', 'cloudflare-workers-ai')),
   model text not null check (char_length(model) between 1 and 100),
   input_chars integer not null check (input_chars between 1 and 3000),
+  input_tokens integer not null default 0 check (input_tokens >= 0),
   output_tokens integer not null default 0 check (output_tokens >= 0),
   latency_ms integer check (latency_ms is null or latency_ms between 0 and 120000),
   outcome text not null default 'started'
@@ -166,6 +167,7 @@ create or replace function public.finish_loop_ai_usage(
   p_outcome text,
   p_latency_ms integer,
   p_output_tokens integer,
+  p_input_tokens integer,
   p_provider text,
   p_model text
 )
@@ -187,7 +189,9 @@ begin
      or p_latency_ms is null
      or p_latency_ms not between 0 and 120000
      or p_output_tokens is null
-     or p_output_tokens < 0 then
+     or p_output_tokens < 0
+     or p_input_tokens is null
+     or p_input_tokens < 0 then
     return false;
   end if;
 
@@ -204,6 +208,7 @@ begin
       model = p_model,
       outcome = p_outcome,
       latency_ms = p_latency_ms,
+      input_tokens = p_input_tokens,
       output_tokens = p_output_tokens
   where id = p_usage_event_id
     and outcome = 'started';
@@ -214,7 +219,7 @@ $$;
 
 revoke all on function public.consume_loop_ai_quota(text, text, text, text, integer)
   from public, anon, authenticated;
-revoke all on function public.finish_loop_ai_usage(uuid, text, integer, integer, text, text)
+revoke all on function public.finish_loop_ai_usage(uuid, text, integer, integer, integer, text, text)
   from public, anon, authenticated;
 
 grant execute on function public.consume_loop_ai_quota(text, text, text, text, integer)
