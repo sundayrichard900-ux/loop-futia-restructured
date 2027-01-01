@@ -7,12 +7,15 @@ on:
       - feature/community-post-pinning
       - feature/community-polls
       - feature/community-moderation-queue
+      - feature/community-moderation-queue
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/**'
       - '.github/workflows/community-discussions-db.yml'
       - 'lib/social.ts'
       - 'lib/polls.ts'
+      - 'lib/community-moderation.ts'
+      - 'src/components/CommunityModerationPanel.tsx'
       - 'src/components/CommunitySpaceModal.tsx'
       - 'src/app/index.tsx'
       - 'package.json'
@@ -66,6 +69,9 @@ jobs:
 
       - name: Apply community polls migration
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101180000_add_community_polls.sql
+
+      - name: Apply community moderation queue migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101190000_add_community_moderation_queue.sql
 
       - name: Apply community moderation queue migration
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20270101190000_add_community_moderation_queue.sql
