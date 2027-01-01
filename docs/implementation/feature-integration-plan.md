@@ -67,3 +67,8 @@ Do not remove existing access checks, RLS policies, block/mute enforcement, or p
 - Production rollout: explicit approval after migration reconciliation, backup/recovery checks and device testing.
 
 Until these inputs are supplied, code and test foundations may be prepared, but the corresponding live integrations must remain disabled.
+
+
+## Community product features rebuilt independently
+
+The community events, group chat, insights and resource-library product features are being implemented on the global-core integration branch without importing the stacked security/trust feature branches. Their product-level access checks rely on the existing community membership and role model. The implementation remains isolated in a draft pull request and is not deployed.
