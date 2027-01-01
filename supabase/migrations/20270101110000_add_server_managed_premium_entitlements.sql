@@ -44,8 +44,8 @@ begin
       else 'free'
     end,
     case
-      when ue.status = 'active' and (ue.expires_at is null or ue.expires_at > now())
-        then ue.status
+      when ue.status = 'active' and ue.expires_at is not null and ue.expires_at <= now()
+        then 'expired'
       else coalesce(ue.status, 'inactive')
     end,
     case
