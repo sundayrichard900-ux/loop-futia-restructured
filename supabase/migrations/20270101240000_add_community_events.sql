@@ -110,6 +110,9 @@ begin
   if char_length(coalesce(p_location,''))>200 or char_length(coalesce(p_online_url,''))>500 then
     raise exception 'Event location or link is too long';
   end if;
+  if coalesce(p_online_url,'')<>'' and p_online_url !~ '^https?://' then
+    raise exception 'Online event link must use http or https';
+  end if;
   if p_capacity is not null and p_capacity not between 1 and 10000 then raise exception 'Invalid event capacity'; end if;
 
   insert into public.community_events(
@@ -155,6 +158,15 @@ begin
     raise exception 'Event location or link is too long';
   end if;
   if p_capacity is not null and p_capacity not between 1 and 10000 then raise exception 'Invalid event capacity'; end if;
+  if p_online_url is not null and p_online_url<>'' and p_online_url !~ '^https?://' then
+    raise exception 'Online event link must use http or https';
+  end if;
+  if p_capacity is not null and (
+    select count(*) from public.community_event_rsvps
+    where event_id=p_event_id and response='going'
+  ) > p_capacity then
+    raise exception 'Capacity cannot be lower than current confirmed RSVPs';
+  end if;
 
   update public.community_events
   set title=btrim(p_title),description=coalesce(p_description,''),starts_at=p_starts_at,
@@ -198,7 +210,7 @@ declare
   v_going_count integer;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
-  if p_response not in ('going','interested','not_going') then raise exception 'Invalid RSVP response'; end if;
+  if p_response is null or p_response not in ('going','interested','not_going') then raise exception 'Invalid RSVP response'; end if;
   select * into v_event from public.community_events where id=p_event_id for update;
   if v_event.id is null then raise exception 'Event not found'; end if;
   if v_event.status<>'scheduled' then raise exception 'This event is cancelled'; end if;
