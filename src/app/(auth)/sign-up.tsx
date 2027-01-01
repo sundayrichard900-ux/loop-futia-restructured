@@ -114,7 +114,7 @@ export default function SignUpScreen() {
         <View style={s.mark}><Text style={s.markText}>L</Text></View>
         <Text style={s.brand}>loop.</Text>
         <Text style={s.heading}>Create your account</Text>
-        <Text style={s.copy}>Create a LOOP account to connect with people and communities worldwide. You do not need to be a student or belong to an institution.</Text>
+        <Text style={s.copy}>Create a LOOP account to connect with people and communities worldwide.</Text>
 
         <Text style={s.label}>Full name</Text>
         <TextInput value={name} onChangeText={setName} style={s.input} placeholder="Your name" placeholderTextColor="#89919D" autoCapitalize="words" maxLength={60} />

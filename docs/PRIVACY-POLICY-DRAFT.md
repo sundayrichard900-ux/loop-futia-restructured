@@ -235,7 +235,7 @@ This checklist is an internal drafting aid and should not be displayed as part o
 - [ ] Confirm Supabase project region, subprocessors, retention, backup and deletion behaviour.
 - [x] Set the proposed minimum registration age at 16.
 - [ ] Obtain Nigerian privacy-law review of onboarding users aged 16–17 under NDPA section 31(1) and 31(5), including any applicable NDPC rules; implement age assurance and verifiable parent/guardian consent where required before onboarding those users.
-- [ ] Approve a data-retention schedule, including verification evidence, messages, reports, logs and backups.
+- [ ] Approve a data-retention schedule covering account data, messages, reports, operational logs and backups.
 - [ ] Complete end-to-end testing of account deletion, preference changes and consent withdrawal; implement data export and correction workflows before public launch.
 - [ ] Define exactly what is public, community-only, follower-only and private; test backend access policies.
 - [ ] Before launching AI features, document the model/provider, inputs, purposes, retention, training settings, profiling logic, user controls, human review and impact assessment.
