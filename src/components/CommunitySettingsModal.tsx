@@ -22,11 +22,14 @@ export function CommunitySettingsModal({ visible, community, colors, onClose, on
 
   useEffect(() => {
     if (!visible) return;
-    setName(community.name);
-    setDescription(community.description);
-    setCategory(community.category);
-    setError('');
-    setNotice('');
+    const frame = requestAnimationFrame(() => {
+      setName(community.name);
+      setDescription(community.description);
+      setCategory(community.category);
+      setError('');
+      setNotice('');
+    });
+    return () => cancelAnimationFrame(frame);
   }, [visible, community.id, community.name, community.description, community.category]);
 
   const save = async () => {
