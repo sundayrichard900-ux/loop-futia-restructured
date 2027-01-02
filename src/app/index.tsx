@@ -4041,7 +4041,7 @@ export default function HomeScreen() {
           <View style={[s.shareSheet, { backgroundColor: c.surface }]}>
             <View style={s.shareSheetHeader}>
               <Text style={[s.shareSheetTitle, { color: c.text }]}>Share this post</Text>
-              <Pressable style={s.shareCloseButton} onPress={() => setSharePost(null)}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close share post" hitSlop={8} style={[s.shareCloseButton, { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }]} onPress={() => setSharePost(null)}>
                 <Text style={[s.shareClose, { color: c.muted }]}>✕</Text>
               </Pressable>
             </View>
