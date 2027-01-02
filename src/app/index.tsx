@@ -3990,8 +3990,16 @@ export default function HomeScreen() {
               </>
             ) : null}
           </View>
-        ) : selectedPostId !== null ? discussion : activeTab === 'Home' ? home : otherTab()}
+        ) : selectedPostId !== null ? discussion : activeTab === 'Home' ? home : activeTab === 'Chats' ? null : otherTab()}
       </ScrollView>
+
+      <Modal visible={activeTab === 'Chats'} animationType="slide" onRequestClose={() => navigateTab('Home')}>
+        <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: Platform.OS === 'ios' ? 54 : 28, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 12) }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}>
+            {activeTab === 'Chats' ? otherTab() : null}
+          </ScrollView>
+        </View>
+      </Modal>
 
           <Modal visible={!!quotePost} transparent animationType="slide" onRequestClose={() => setQuotePost(null)}>
             <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' }}>
