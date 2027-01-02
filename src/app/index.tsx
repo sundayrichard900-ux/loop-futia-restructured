@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import * as ImagePicker from 'expo-image-picker';
+import * as ExpoLinking from 'expo-linking';
 import {
   useAudioRecorder,
   useAudioRecorderState,
@@ -1144,6 +1145,19 @@ export default function HomeScreen() {
     setEditRoleLabel(profile?.role_label ?? '');
     setEditAvatarUri(null);
     setEditProfileOpen(true);
+  };
+
+  const shareProfile = async (target: Profile | null | undefined) => {
+    if (!target?.id) return;
+    const profileUrl = ExpoLinking.createURL('/', { queryParams: { profileId: target.id } });
+    try {
+      await Share.share({
+        message: `View ${target.display_name || target.username}'s profile on LOOP: ${profileUrl}`,
+        url: profileUrl,
+      });
+    } catch (error) {
+      Alert.alert('Profile sharing unavailable', error instanceof Error ? error.message : 'The profile link could not be shared.');
+    }
   };
 
   const saveProfile = async () => {
@@ -2741,17 +2755,23 @@ export default function HomeScreen() {
                 {!!displayedProfile?.bio && <Text style={{ color: c.muted, fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 9, maxWidth: 300 }}>{displayedProfile.bio}</Text>}
                 {viewingOwnProfile ? (
                   <>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={openProfileEditor}
-                      style={{
-                        marginTop: 17, minHeight: 44, paddingHorizontal: 20,
-                        justifyContent: 'center', borderRadius: 9,
-                        borderWidth: 1, borderColor: c.border,
-                      }}
-                    >
-                      <Text style={{ color: c.text, fontWeight: '700', fontSize: 13 }}>Edit profile</Text>
-                    </Pressable>
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 17 }}>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={openProfileEditor}
+                        style={{ minHeight: 44, paddingHorizontal: 20, justifyContent: 'center', borderRadius: 9, borderWidth: 1, borderColor: c.border }}
+                      >
+                        <Text style={{ color: c.text, fontWeight: '700', fontSize: 13 }}>Edit profile</Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Share profile"
+                        onPress={() => void shareProfile(displayedProfile)}
+                        style={{ minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 9, backgroundColor: c.primaryAction }}
+                      >
+                        <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>Share profile</Text>
+                      </Pressable>
+                    </View>
                   </>
                 ) : (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 17 }}>
@@ -2770,6 +2790,7 @@ export default function HomeScreen() {
                         {followBusy ? 'Updating…' : profileStats?.isFollowing ? 'Following' : 'Follow'}
                       </Text>
                     </Pressable>
+                    {displayedProfile ? <Pressable accessibilityRole="button" accessibilityLabel="Share profile" onPress={() => void shareProfile(displayedProfile)} style={{ width: 44, height: 44, borderRadius: 9, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' }}><Share2 size={18} color={c.text} /></Pressable> : null}
                     {displayedProfile ? <Pressable accessibilityLabel="Account options" onPress={() => showUserOptions(displayedProfile)} style={{ width: 44, height: 44, borderRadius: 9, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' }}><MoreHorizontal size={20} color={c.text} /></Pressable> : null}
                   </View>
                 )}
