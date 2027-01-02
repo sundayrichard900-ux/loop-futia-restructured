@@ -34,7 +34,16 @@ export function FeedTuningModal({ visible, userId, colors, onClose, onSaved }: P
     finally { setLoading(false); }
   };
 
-  useEffect(() => { if (visible) void refresh(); }, [visible, userId]);
+  useEffect(() => {
+    if (!visible || !userId) return;
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    loadFeedTopics(userId).then(items => { if (!cancelled) setTopics(items); })
+      .catch(reason => { if (!cancelled) setError(reason instanceof Error ? reason.message : 'Feed preferences could not be loaded.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [visible, userId]);
 
   const save = async () => {
     setSaving(true);
