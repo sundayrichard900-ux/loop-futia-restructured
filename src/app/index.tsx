@@ -33,6 +33,7 @@ import { CommunityInsightsPanel } from '@/components/CommunityInsightsPanel';
 import { CommunityResourcesPanel } from '@/components/CommunityResourcesPanel';
 import { getCommunityConversation } from '../../lib/community-chat';
 import { InterestOnboardingModal } from '@/components/InterestOnboardingModal';
+import { FeedTuningModal } from '@/components/FeedTuningModal';
 import { StoriesStrip } from '@/components/StoriesStrip';
 import { createClientMessageId, loadConversations, loadMessages, editMessage, deleteMessage, markConversationRead, sendMessage as sendChatMessageApi, subscribeToConversation, subscribeToInbox, setTypingState, setConversationPinned, type ChatMessage, type ConversationSummary } from '../../lib/messaging';
 import { loadCommunities, joinCommunity, leaveCommunity, createCommunityInvite, redeemCommunityInvite, isPlatformAdmin, setCommunityDirectoryApproval, type Community } from '../../lib/communities';
@@ -248,6 +249,7 @@ export default function HomeScreen() {
   const lastTypingUpdate = useRef(0);
   const [profileTab, setProfileTab] = useState('Posts');
   const [showSettings, setShowSettings] = useState(false);
+  const [feedTuningOpen, setFeedTuningOpen] = useState(false);
   const [dataSaver, setDataSaver] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
@@ -2970,6 +2972,13 @@ export default function HomeScreen() {
           />
 
 
+          <FeedTuningModal
+            visible={feedTuningOpen}
+            userId={session?.user.id ?? ''}
+            colors={{ bg: c.bg, surface: c.surface, surfaceAlt: c.surfaceAlt, text: c.text, muted: c.muted, border: c.border, primary: c.primary, primaryAction: c.primaryAction, primaryTint: c.primaryTint }}
+            onClose={() => setFeedTuningOpen(false)}
+            onSaved={() => setFeedReloadKey(value => value + 1)}
+          />
           <NewChatModal
             visible={newChatOpen}
             userId={session?.user.id ?? ''}
@@ -3134,6 +3143,14 @@ export default function HomeScreen() {
                   style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: c.border, marginTop: 8 }}
                 >
                   <View><Text style={{ color: c.text, fontWeight: '700' }}>Manage interests</Text><Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>Choose what shapes your For You feed</Text></View>
+                  <ChevronRight size={17} color={c.muted} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setFeedTuningOpen(true)}
+                  style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: c.border, marginTop: 8 }}
+                >
+                  <View><Text style={{ color: c.text, fontWeight: '700' }}>Tune feed topics</Text><Text style={{ color: c.muted, fontSize: 11, marginTop: 3 }}>Temporarily show more or less of topics</Text></View>
                   <ChevronRight size={17} color={c.muted} />
                 </Pressable>
                 <Pressable
