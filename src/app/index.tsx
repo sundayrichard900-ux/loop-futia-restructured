@@ -2560,9 +2560,14 @@ export default function HomeScreen() {
               <Text style={[s.eyebrow, { color: c.primary }]}>YOUR INBOX</Text>
               <Text style={{ color: c.text, fontSize: 25, fontWeight: '800', marginTop: 5 }}>Chats</Text>
             </View>
-            <Pressable onPress={() => setNewChatOpen(true)} style={{ backgroundColor: c.primaryAction, width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}>
-              <Plus size={20} color="#FFFFFF" />
-            </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close chats" onPress={() => navigateTab('Home')} style={{ width: 42, height: 42, borderRadius: 12, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' }}>
+                <ArrowLeft size={19} color={c.text} />
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Start a new chat" onPress={() => setNewChatOpen(true)} style={{ backgroundColor: c.primaryAction, width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}>
+                <Plus size={20} color="#FFFFFF" />
+              </Pressable>
+            </View>
           </View>
           <View style={{ marginTop: 13, flexDirection: 'row', alignItems: 'center', backgroundColor: c.surfaceAlt, borderRadius: 10, paddingHorizontal: 12 }}>
             <Search size={17} color={c.muted} />
