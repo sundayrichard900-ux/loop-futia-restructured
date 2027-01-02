@@ -41,7 +41,7 @@ export function CommunityRequestsModal({ visible, communityId, communityName, co
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: 24 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingBottom: 14, borderBottomWidth: 1, borderColor: colors.border }}>
         <View><Text style={{ color: colors.text, fontSize: 19, fontWeight: '800' }}>Join requests</Text><Text style={{ color: colors.muted, fontSize: 11, marginTop: 3 }}>{communityName}</Text></View>
-        <Pressable onPress={onClose} hitSlop={12}><X size={22} color={colors.text} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close join requests" onPress={onClose} hitSlop={8} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><X size={22} color={colors.text} /></Pressable>
       </View>
       {loading ? <ActivityIndicator color={colors.primaryAction} style={{ marginTop: 28 }} /> : null}
       {error ? <Text style={{ color: '#D94848', margin: 18 }}>{error}</Text> : null}
