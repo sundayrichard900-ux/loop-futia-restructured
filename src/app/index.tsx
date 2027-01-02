@@ -157,6 +157,7 @@ export default function HomeScreen() {
   const posting = useRef(false);
   const [activeFilter, setActiveFilter] = useState('For you');
   const [activeTab, setActiveTab] = useState('Home');
+  const [chatReloadKey, setChatReloadKey] = useState(0);
   const [fontPickerExpanded, setFontPickerExpanded] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -397,7 +398,7 @@ export default function HomeScreen() {
     void refresh();
     const unsubscribe = subscribeToInbox(() => { void refresh(); });
     return () => { active = false; unsubscribe(); };
-  }, [session?.user.id, activeTab]);
+  }, [session?.user.id, activeTab, chatReloadKey]);
 
   useEffect(() => {
     const userId = session?.user.id;
@@ -2290,6 +2291,20 @@ export default function HomeScreen() {
     } finally { setChatSending(false); }
   };
 
+  const navigateTab = (tab: string) => {
+    setShowSearch(false);
+    setSearchQuery('');
+    setSelectedPostId(null);
+    if (tab === 'Chats') {
+      setSelectedChat(null);
+      setChatReplyTo(null);
+      setEditingChatMessage(null);
+      setChatDraft('');
+      setChatReloadKey(value => value + 1);
+    }
+    setActiveTab(tab);
+  };
+
   const otherTab = () => {
     if (activeTab === 'Communities') {
       const filtered = communityItems.filter(item => {
@@ -4045,7 +4060,7 @@ export default function HomeScreen() {
           return (
             <Pressable
               key={tab}
-              onPress={() => setActiveTab(tab)}
+              onPress={() => navigateTab(tab)}
               style={{ flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'flex-start', height: 66, minHeight: 66, paddingBottom: 0 }}
             >
               <View style={{ width: '100%', height: 39, alignItems: 'center', justifyContent: 'center', marginBottom: 0 }}>
