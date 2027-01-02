@@ -37,8 +37,6 @@ export function FeedTuningModal({ visible, userId, colors, onClose, onSaved }: P
   useEffect(() => {
     if (!visible || !userId) return;
     let cancelled = false;
-    setLoading(true);
-    setError('');
     loadFeedTopics(userId).then(items => { if (!cancelled) setTopics(items); })
       .catch(reason => { if (!cancelled) setError(reason instanceof Error ? reason.message : 'Feed preferences could not be loaded.'); })
       .finally(() => { if (!cancelled) setLoading(false); });
