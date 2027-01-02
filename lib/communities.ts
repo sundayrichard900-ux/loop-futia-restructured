@@ -6,12 +6,19 @@ export type Community = {
   id: string; slug: string; name: string; description: string; category: string;
   privacy: CommunityPrivacy; createdBy: string; createdAt: string; memberCount: number;
   membership: CommunityMembershipStatus | null; role: 'owner' | 'moderator' | 'member' | null;
+  directoryApproved: boolean;
 };
-export async function loadCommunities(userId: string, search = ''): Promise<Community[]> {
-  let request = supabase.from('communities').select('id,slug,name,description,category,privacy,created_by,created_at')
+export type CommunityDirectoryScope = 'Discover' | 'Joined' | 'Requests' | 'Admin review';
+
+export async function loadCommunities(userId: string, search = '', scope: CommunityDirectoryScope = 'Discover'): Promise<Community[]> {
+  let request = supabase.from('communities').select('id,slug,name,description,category,privacy,created_by,created_at,directory_approved')
     .order('created_at', { ascending: false }).limit(100);
   const term = search.trim().replace(/[%_,]/g, ' ').slice(0, 50);
-  if (term) request = request.or('name.ilike.%' + term + '%,description.ilike.%' + term + '%,category.ilike.%' + term + '%');
+  if (term) {
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(term)) request = request.eq('id', term);
+    else request = request.or('name.ilike.%' + term + '%,description.ilike.%' + term + '%,category.ilike.%' + term + '%');
+  } else if (scope === 'Discover') request = request.eq('directory_approved', true);
+  else if (scope === 'Admin review') request = request.eq('directory_approved', false);
   const { data, error } = await request;
   if (error) throw error;
   const ids = (data ?? []).map(row => row.id);
@@ -33,9 +40,23 @@ export async function loadCommunities(userId: string, search = ''): Promise<Comm
       createdAt: row.created_at, memberCount: counts.get(row.id) ?? 0,
       membership: (membership?.status as CommunityMembershipStatus | undefined) ?? null,
       role: (membership?.role as Community['role']) ?? null,
+      directoryApproved: !!row.directory_approved,
     };
   });
 }
+export async function isPlatformAdmin(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('is_platform_admin');
+  if (error) throw error;
+  return data === true;
+}
+
+export async function setCommunityDirectoryApproval(communityId: string, approved: boolean): Promise<void> {
+  const { error } = await supabase.rpc('set_community_directory_approval', {
+    p_community_id: communityId, p_approved: approved,
+  });
+  if (error) throw error;
+}
+
 export async function createCommunity(input: { name: string; description: string; category: string; privacy: CommunityPrivacy }) {
   const { data, error } = await supabase.rpc('create_community', {
     p_name: input.name.trim(), p_description: input.description.trim(), p_category: input.category, p_privacy: input.privacy,

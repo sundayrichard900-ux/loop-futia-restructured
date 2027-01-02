@@ -37,26 +37,31 @@ export const AccentThemes = {
 
 export type AccentTheme = keyof typeof AccentThemes;
 
-// Font presets use platform-native families already available on iOS, Android
-// and the web. No remote font download or additional runtime dependency is needed.
+// Real bundled Google Fonts. These are loaded once in the root navigator and
+// use identical family names on Android, iOS and web.
 export const FontThemes = {
-  system: { label: 'System', ios: 'system-ui', android: 'sans-serif', web: 'var(--font-display)', default: 'normal' },
-  serif: { label: 'Serif', ios: 'Georgia', android: 'serif', web: 'var(--font-serif)', default: 'serif' },
-  rounded: { label: 'Rounded', ios: 'Avenir Next', android: 'sans-serif-rounded', web: 'var(--font-rounded)', default: 'sans-serif' },
-  mono: { label: 'Monospace', ios: 'Menlo', android: 'monospace', web: 'var(--font-mono)', default: 'monospace' },
+  system: { label: 'System', family: Platform.select({ ios: 'System', android: 'sans-serif', web: 'system-ui', default: 'sans-serif' }) ?? 'sans-serif', group: 'Essentials' },
+  inter: { label: 'Inter', family: 'Inter_400Regular', group: 'Sans serif' },
+  interLight: { label: 'Inter Light', family: 'Inter_300Light', group: 'Sans serif' },
+  interSemiBold: { label: 'Inter SemiBold', family: 'Inter_600SemiBold', group: 'Sans serif' },
+  interBlack: { label: 'Inter Black', family: 'Inter_900Black', group: 'Sans serif' },
+  poppins: { label: 'Poppins', family: 'Poppins_400Regular', group: 'Sans serif' },
+  montserrat: { label: 'Montserrat', family: 'Montserrat_400Regular', group: 'Sans serif' },
+  raleway: { label: 'Raleway', family: 'Raleway_400Regular', group: 'Sans serif' },
+  oswald: { label: 'Oswald', family: 'Oswald_400Regular', group: 'Condensed' },
+  oswaldBold: { label: 'Oswald Bold', family: 'Oswald_700Bold', group: 'Condensed' },
+  playfair: { label: 'Playfair Display', family: 'PlayfairDisplay_400Regular', group: 'Serif' },
+  playfairBold: { label: 'Playfair Display Bold', family: 'PlayfairDisplay_700Bold', group: 'Serif' },
+  lora: { label: 'Lora', family: 'Lora_400Regular', group: 'Serif' },
+  merriweather: { label: 'Merriweather', family: 'Merriweather_400Regular', group: 'Serif' },
+  dancingScript: { label: 'Dancing Script', family: 'DancingScript_400Regular', group: 'Handwriting' },
+  pacifico: { label: 'Pacifico', family: 'Pacifico_400Regular', group: 'Handwriting' },
+  spaceMono: { label: 'Space Mono', family: 'SpaceMono_400Regular', group: 'Monospace' },
 } as const;
 
 export type FontTheme = keyof typeof FontThemes;
 export const FontFamilies = Object.fromEntries(
-  Object.entries(FontThemes).map(([key, preset]) => [
-    key,
-    Platform.select({
-      ios: preset.ios,
-      android: preset.android,
-      web: preset.web,
-      default: preset.default,
-    }) ?? 'normal',
-  ]),
+  Object.entries(FontThemes).map(([key, preset]) => [key, preset.family]),
 ) as Record<FontTheme, string>;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;

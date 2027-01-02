@@ -1,200 +1,134 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 import { AccentThemes, Colors, FontFamilies, FontThemes, type AccentTheme, type FontTheme } from '@/constants/theme';
+import { cacheValue, readCachedValue } from '../../lib/offline-cache';
 import { supabase } from '../../lib/supabase';
 
 export type AppearanceMode = 'light' | 'dark' | 'system';
 type ResolvedMode = 'light' | 'dark';
 type Palette = Record<keyof typeof Colors.light, string>;
-
-type AppearanceContextValue = {
+type PreferenceValues = {
   appearanceMode: AppearanceMode;
-  mode: ResolvedMode;
   accentTheme: AccentTheme;
   fontTheme: FontTheme;
+};
+type AppearanceContextValue = PreferenceValues & {
+  mode: ResolvedMode;
   fontFamily: string;
+  fontWeight?: '200' | '300' | '400' | '500' | '700' | '900';
   colors: Palette;
   setAppearanceMode: (value: AppearanceMode) => Promise<void>;
   setAccentTheme: (value: AccentTheme) => Promise<void>;
   setFontTheme: (value: FontTheme) => Promise<void>;
 };
+type StoredPreferences = PreferenceValues & { userId: string | null; updatedAt?: string };
 
-type StoredPreferences = {
-  userId: string | null;
-  appearanceMode: AppearanceMode;
-  accentTheme: AccentTheme;
-  fontTheme: FontTheme;
-};
-
+const defaults: PreferenceValues = { appearanceMode: 'system', accentTheme: 'blue', fontTheme: 'system' };
 const AppearanceContext = createContext<AppearanceContextValue | null>(null);
+const preferenceKey = (userId: string | null) => 'appearance-preferences:' + (userId ?? 'device');
+const legacyFontMap: Record<string, FontTheme> = {
+  thin: 'interLight', light: 'interLight', regular: 'inter', medium: 'interSemiBold',
+  bold: 'interSemiBold', black: 'interBlack', condensed: 'oswald', serif: 'playfair',
+  display: 'playfair', casual: 'poppins', script: 'dancingScript', mono: 'spaceMono',
+};
+const normalizeFontTheme = (value: unknown): FontTheme =>
+  typeof value === 'string' && value in FontThemes
+    ? value as FontTheme
+    : typeof value === 'string' ? legacyFontMap[value] ?? 'system' : 'system';
+
 
 export function AppearanceProvider({ userId, children }: { userId: string | null; children: ReactNode }) {
   const systemColorScheme = useColorScheme();
-  const [storedPreferences, setStoredPreferences] = useState<StoredPreferences>({
-    userId: null,
-    appearanceMode: 'system',
-    accentTheme: 'blue',
-    fontTheme: 'system',
-  });
-  const appearanceMode = storedPreferences.userId === userId ? storedPreferences.appearanceMode : 'system';
-  const accentTheme = storedPreferences.userId === userId ? storedPreferences.accentTheme : 'blue';
-  const fontTheme = storedPreferences.userId === userId ? storedPreferences.fontTheme : 'system';
+  const [storedPreferences, setStoredPreferences] = useState<StoredPreferences>({ userId: null, ...defaults });
   const preferenceLoadVersion = useRef(0);
-  const appearanceWriteVersion = useRef(0);
-  const accentWriteVersion = useRef(0);
-  const fontWriteVersion = useRef(0);
-  const confirmedAppearanceMode = useRef<AppearanceMode>('system');
-  const confirmedAccentTheme = useRef<AccentTheme>('blue');
-  const confirmedFontTheme = useRef<FontTheme>('system');
   const persistenceQueue = useRef<Promise<void>>(Promise.resolve());
+
+  const appearanceMode = storedPreferences.userId === userId ? storedPreferences.appearanceMode : defaults.appearanceMode;
+  const accentTheme = storedPreferences.userId === userId ? storedPreferences.accentTheme : defaults.accentTheme;
+  const fontTheme = storedPreferences.userId === userId ? storedPreferences.fontTheme : defaults.fontTheme;
 
   useEffect(() => {
     let active = true;
-    const loadVersion = preferenceLoadVersion.current;
-
-    confirmedAppearanceMode.current = 'system';
-    confirmedAccentTheme.current = 'blue';
-    confirmedFontTheme.current = 'system';
-
-    const loadPreference = async () => {
+    const version = ++preferenceLoadVersion.current;
+    const loadPreferences = async () => {
+      let cached: StoredPreferences | null = null;
+      try { cached = await readCachedValue<StoredPreferences>(preferenceKey(userId)); }
+      catch (error) { console.warn('Local appearance settings could not be read:', error); }
+      if (!active || version !== preferenceLoadVersion.current) return;
+      if (cached) setStoredPreferences({ ...defaults, ...cached, fontTheme: normalizeFontTheme(cached.fontTheme), userId });
       if (!userId) return;
+
       const { data, error } = await supabase
         .from('user_appearance_preferences')
-        .select('appearance_mode, accent_theme, font_theme')
+        .select('appearance_mode, accent_theme, font_theme, updated_at')
         .eq('user_id', userId)
         .maybeSingle();
-      if (!active || loadVersion !== preferenceLoadVersion.current) return;
+      if (!active || version !== preferenceLoadVersion.current) return;
       if (error) {
-        console.warn('Appearance preference could not be loaded:', error.message);
+        console.warn('Cloud appearance preferences unavailable; using this device’s saved settings:', error.message);
         return;
       }
-      const mode = data?.appearance_mode;
-      const accent = data?.accent_theme;
-      const font = data?.font_theme;
-      const nextMode = mode === 'light' || mode === 'dark' || mode === 'system' ? mode : 'system';
-      const nextAccent = accent && accent in AccentThemes ? accent as AccentTheme : 'blue';
-      const nextFont = font && font in FontThemes ? font as FontTheme : 'system';
-      confirmedAppearanceMode.current = nextMode;
-      confirmedAccentTheme.current = nextAccent;
-      confirmedFontTheme.current = nextFont;
-      setStoredPreferences({ userId, appearanceMode: nextMode, accentTheme: nextAccent, fontTheme: nextFont });
+      const remote: PreferenceValues = {
+        appearanceMode: data?.appearance_mode === 'light' || data?.appearance_mode === 'dark' || data?.appearance_mode === 'system' ? data.appearance_mode : cached?.appearanceMode ?? defaults.appearanceMode,
+        accentTheme: data?.accent_theme && data.accent_theme in AccentThemes ? data.accent_theme as AccentTheme : cached?.accentTheme ?? defaults.accentTheme,
+        fontTheme: normalizeFontTheme(data?.font_theme ?? cached?.fontTheme),
+      };
+      // A newer local choice must survive a failed cloud write (for example,
+      // while the database font constraint migration is still unapplied).
+      const localIsNewer = !!cached?.updatedAt && (!data?.updated_at || cached.updatedAt > data.updated_at);
+      const next: StoredPreferences = {
+        userId,
+        ...(localIsNewer && cached ? { ...cached, fontTheme: normalizeFontTheme(cached.fontTheme) } : remote),
+        updatedAt: localIsNewer ? cached?.updatedAt : data?.updated_at ?? new Date().toISOString(),
+      };
+      setStoredPreferences(next);
+      await cacheValue(preferenceKey(userId), next);
     };
-    void loadPreference();
+    void loadPreferences().catch(error => console.warn('Appearance settings could not be loaded:', error));
     return () => { active = false; };
   }, [userId]);
 
-  const persistPreference = useCallback((patch: { appearance_mode?: AppearanceMode; accent_theme?: AccentTheme; font_theme?: FontTheme }) => {
-    if (!userId) return Promise.resolve();
+  const persistPreference = useCallback((patch: Partial<PreferenceValues>) => {
     const operation = persistenceQueue.current.then(async () => {
-      const { error } = await supabase.from('user_appearance_preferences').upsert({
-        user_id: userId,
-        ...patch,
-        updated_at: new Date().toISOString(),
-      }, { onConflict: 'user_id' });
-      if (error) throw error;
+      const key = preferenceKey(userId);
+      let cached: StoredPreferences | null = null;
+      try { cached = await readCachedValue<StoredPreferences>(key); } catch (error) {
+        console.warn('Local appearance settings could not be read:', error);
+      }
+      const next: StoredPreferences = { ...defaults, ...(cached ?? {}), ...patch, fontTheme: normalizeFontTheme(patch.fontTheme ?? cached?.fontTheme), userId, updatedAt: new Date().toISOString() };
+      try { await cacheValue(key, next); } catch (error) {
+        console.warn('Local appearance settings could not be saved:', error);
+      }
+      if (!userId) return;
+      const payload: Record<string, string> = { user_id: userId, updated_at: new Date().toISOString() };
+      if (patch.appearanceMode) payload.appearance_mode = patch.appearanceMode;
+      if (patch.accentTheme) payload.accent_theme = patch.accentTheme;
+      if (patch.fontTheme) payload.font_theme = patch.fontTheme;
+      const { error } = await supabase.from('user_appearance_preferences').upsert(payload, { onConflict: 'user_id' });
+      if (error) console.warn('Cloud appearance sync unavailable; the device preference remains saved:', error.message);
     });
-    // Keep the queue usable after a failed write while still returning the
-    // original rejection to the setting handler.
     persistenceQueue.current = operation.catch(() => undefined);
-    return operation;
+    return operation.catch(error => { console.warn('Appearance preference save failed:', error); });
   }, [userId]);
 
   const setAppearanceMode = useCallback(async (value: AppearanceMode) => {
     preferenceLoadVersion.current += 1;
-    const requestVersion = ++appearanceWriteVersion.current;
-    if (!userId) {
-      confirmedAppearanceMode.current = value;
-      setStoredPreferences(current => ({
-        userId: null,
-        appearanceMode: value,
-        accentTheme: current.userId === null ? current.accentTheme : 'blue',
-        fontTheme: current.userId === null ? current.fontTheme : 'system',
-      }));
-      return;
-    }
-    setStoredPreferences(current => ({
-      userId,
-      appearanceMode: value,
-      accentTheme: current.userId === userId ? current.accentTheme : 'blue',
-      fontTheme: current.userId === userId ? current.fontTheme : 'system',
-    }));
-    try {
-      await persistPreference({ appearance_mode: value });
-      confirmedAppearanceMode.current = value;
-    } catch (error) {
-      if (requestVersion === appearanceWriteVersion.current) {
-        setStoredPreferences(current => current.userId === userId
-          ? { ...current, appearanceMode: confirmedAppearanceMode.current }
-          : current);
-      }
-      throw error;
-    }
+    setStoredPreferences(current => ({ userId, ...(current.userId === userId ? current : defaults), appearanceMode: value }));
+    await persistPreference({ appearanceMode: value });
   }, [persistPreference, userId]);
 
   const setAccentTheme = useCallback(async (value: AccentTheme) => {
     if (!(value in AccentThemes)) throw new Error('Choose an available LOOP colour theme.');
     preferenceLoadVersion.current += 1;
-    const requestVersion = ++accentWriteVersion.current;
-    if (!userId) {
-      confirmedAccentTheme.current = value;
-      setStoredPreferences(current => ({
-        userId: null,
-        appearanceMode: current.userId === null ? current.appearanceMode : 'system',
-        accentTheme: value,
-        fontTheme: current.userId === null ? current.fontTheme : 'system',
-      }));
-      return;
-    }
-    setStoredPreferences(current => ({
-      userId,
-      appearanceMode: current.userId === userId ? current.appearanceMode : 'system',
-      accentTheme: value,
-      fontTheme: current.userId === userId ? current.fontTheme : 'system',
-    }));
-    try {
-      await persistPreference({ accent_theme: value });
-      confirmedAccentTheme.current = value;
-    } catch (error) {
-      if (requestVersion === accentWriteVersion.current) {
-        setStoredPreferences(current => current.userId === userId
-          ? { ...current, accentTheme: confirmedAccentTheme.current }
-          : current);
-      }
-      throw error;
-    }
+    setStoredPreferences(current => ({ userId, ...(current.userId === userId ? current : defaults), accentTheme: value }));
+    await persistPreference({ accentTheme: value });
   }, [persistPreference, userId]);
 
   const setFontTheme = useCallback(async (value: FontTheme) => {
     if (!(value in FontThemes)) throw new Error('Choose an available LOOP font theme.');
     preferenceLoadVersion.current += 1;
-    const requestVersion = ++fontWriteVersion.current;
-    if (!userId) {
-      confirmedFontTheme.current = value;
-      setStoredPreferences(current => ({
-        userId: null,
-        appearanceMode: current.userId === null ? current.appearanceMode : 'system',
-        accentTheme: current.userId === null ? current.accentTheme : 'blue',
-        fontTheme: value,
-      }));
-      return;
-    }
-    setStoredPreferences(current => ({
-      userId,
-      appearanceMode: current.userId === userId ? current.appearanceMode : 'system',
-      accentTheme: current.userId === userId ? current.accentTheme : 'blue',
-      fontTheme: value,
-    }));
-    try {
-      await persistPreference({ font_theme: value });
-      confirmedFontTheme.current = value;
-    } catch (error) {
-      if (requestVersion === fontWriteVersion.current) {
-        setStoredPreferences(current => current.userId === userId
-          ? { ...current, fontTheme: confirmedFontTheme.current }
-          : current);
-      }
-      throw error;
-    }
+    setStoredPreferences(current => ({ userId, ...(current.userId === userId ? current : defaults), fontTheme: value }));
+    await persistPreference({ fontTheme: value });
   }, [persistPreference, userId]);
 
   const mode: ResolvedMode = appearanceMode === 'system'
@@ -214,9 +148,11 @@ export function AppearanceProvider({ userId, children }: { userId: string | null
     };
   }, [mode, accentTheme]);
   const fontFamily = FontFamilies[fontTheme];
+  const fontWeight: undefined = undefined; // Bundled font files already encode their selected weight.
   const value = useMemo(() => ({
-    appearanceMode, mode, accentTheme, fontTheme, fontFamily, colors, setAppearanceMode, setAccentTheme, setFontTheme,
-  }), [appearanceMode, mode, accentTheme, fontTheme, fontFamily, colors, setAppearanceMode, setAccentTheme, setFontTheme]);
+    appearanceMode, mode, accentTheme, fontTheme, fontFamily, fontWeight, colors,
+    setAppearanceMode, setAccentTheme, setFontTheme,
+  }), [appearanceMode, mode, accentTheme, fontTheme, fontFamily, fontWeight, colors, setAppearanceMode, setAccentTheme, setFontTheme]);
 
   return <AppearanceContext.Provider value={value}>{children}</AppearanceContext.Provider>;
 }

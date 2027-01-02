@@ -105,7 +105,7 @@ export async function loadConversations(userId: string): Promise<ConversationSum
     const latest = inboxSummaries.get(conversation.id);
     const directPerson = members[0];
     const title = conversation.kind === 'group' ? conversation.title ?? 'Group conversation' : directPerson?.name ?? 'LOOP member';
-    const preview = latest?.latest_message_type ? (latest.latest_message_type === 'image' ? 'Photo' : latest.latest_message_type === 'audio' ? 'Voice message' : latest.latest_message_body ?? '') : 'No messages yet';
+    const preview = latest?.latest_message_type ? (latest.latest_message_type === 'image' ? 'Photo' : latest.latest_message_type === 'audio' ? 'Voice message' : latest.latest_message_body || 'Message deleted') : 'No messages yet';
     return {
       id: conversation.id, kind: conversation.kind, title,
       subtitle: conversation.kind === 'group' ? (members.length + 1) + ' members' : 'Direct message',
@@ -185,6 +185,30 @@ export async function sendMessage(input: {
   };
 }
 
+export async function editMessage(messageId: string, body: string): Promise<void> {
+  const user = (await supabase.auth.getUser()).data.user;
+  if (!user) throw new Error('Sign in to edit messages.');
+  const cleanBody = body.trim();
+  if (!cleanBody) throw new Error('A message cannot be empty.');
+  const { data, error } = await supabase.from('messages')
+    .update({ body: cleanBody, edited_at: new Date().toISOString() })
+    .eq('id', messageId).eq('sender_id', user.id).is('deleted_at', null)
+    .select('id').maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Message not found or you no longer have permission to edit it.');
+}
+
+export async function deleteMessage(messageId: string): Promise<void> {
+  const user = (await supabase.auth.getUser()).data.user;
+  if (!user) throw new Error('Sign in to delete messages.');
+  const { data, error } = await supabase.from('messages')
+    .update({ body: '', media: [], message_type: 'text', deleted_at: new Date().toISOString() })
+    .eq('id', messageId).eq('sender_id', user.id).is('deleted_at', null)
+    .select('id').maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Message not found or you no longer have permission to delete it.');
+}
+
 export async function markConversationRead(conversationId: string) {
   const { error } = await supabase.rpc('mark_conversation_read', {
     p_conversation_id: conversationId,
@@ -195,7 +219,7 @@ export async function markConversationRead(conversationId: string) {
 export function subscribeToConversation(conversationId: string, onMessage: (message: ChatMessage) => void, onTyping?: (userIds: string[]) => void) {
   const channel = supabase.channel('loop-conversation-' + conversationId);
   channel.on('postgres_changes', {
-    event: 'INSERT', schema: 'public', table: 'messages', filter: 'conversation_id=eq.' + conversationId,
+    event: '*', schema: 'public', table: 'messages', filter: 'conversation_id=eq.' + conversationId,
   }, async payload => {
     const row = payload.new as any;
     const { data: profile } = await supabase.from('profiles').select('display_name,avatar_url').eq('id', row.sender_id).maybeSingle();

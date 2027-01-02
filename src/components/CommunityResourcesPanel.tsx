@@ -110,7 +110,7 @@ export function CommunityResourcesPanel({ communityId, canParticipate, canManage
               <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>Suggest</Text>
             </Pressable>
           ) : null}
-          <Pressable onPress={onClose} hitSlop={10}><X size={19} color={colors.text} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close community resources" onPress={onClose} hitSlop={6} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><X size={19} color={colors.text} /></Pressable>
         </View>
       </View>
 

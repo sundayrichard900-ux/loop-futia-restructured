@@ -174,7 +174,7 @@ export function CommunityEventsPanel({ communityId, canParticipate, canManage, c
               <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Create</Text>
             </Pressable>
           ) : null}
-          <Pressable onPress={onClose} style={{ padding: 7 }}><X size={19} color={colors.text} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close community events" onPress={onClose} hitSlop={6} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><X size={19} color={colors.text} /></Pressable>
         </View>
       </View>
 
