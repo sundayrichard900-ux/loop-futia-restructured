@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { X, Trash2, Plus } from 'lucide-react-native';
-import { loadFeedTopics, removeFeedTopic, saveFeedTopic, type FeedTopic, type FeedTopicDirection } from '@/lib/feed-topics';
+import { loadFeedTopics, removeFeedTopic, saveFeedTopic, type FeedTopic, type FeedTopicDirection } from '../../lib/feed-topics';
 
 type Colors = {
   bg: string; surface: string; surfaceAlt: string; text: string; muted: string;
