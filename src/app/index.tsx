@@ -206,6 +206,7 @@ export default function HomeScreen() {
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [photoMimeType, setPhotoMimeType] = useState('image/jpeg');
   const [photoAspectRatio, setPhotoAspectRatio] = useState(1.5);
+  const [additionalPhotoAssets, setAdditionalPhotoAssets] = useState<Array<{ uri: string; mimeType: string; aspectRatio: number }>>([]);
   const [voiceUri, setVoiceUri] = useState<string | null>(null);
   const [pollOpen, setPollOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
@@ -1317,22 +1318,49 @@ export default function HomeScreen() {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('Permission needed', 'Allow photo access to attach an image.');
+        Alert.alert('Permission needed', 'Allow photo access to attach images.');
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        allowsEditing: true,
+        allowsMultipleSelection: true,
+        selectionLimit: 10,
+        allowsEditing: false,
         quality: 0.8,
-              });
-      if (!result.canceled && result.assets?.[0]?.uri) {
-        setPhotoUri(result.assets[0].uri);
-        setPhotoMimeType(result.assets[0].mimeType ?? 'image/jpeg');
-        if (result.assets[0].width && result.assets[0].height) setPhotoAspectRatio(result.assets[0].width / result.assets[0].height);
+      });
+      const selected = !result.canceled ? (result.assets ?? []).filter(asset => !!asset.uri).slice(0, 10) : [];
+      if (selected.length) {
+        const first = selected[0];
+        setPhotoUri(first.uri);
+        setPhotoMimeType(first.mimeType ?? 'image/jpeg');
+        setPhotoAspectRatio(first.width && first.height ? first.width / first.height : 1.5);
+        setAdditionalPhotoAssets(selected.slice(1).map(asset => ({
+          uri: asset.uri,
+          mimeType: asset.mimeType ?? 'image/jpeg',
+          aspectRatio: asset.width && asset.height ? asset.width / asset.height : 1.5,
+        })));
       }
     } catch {
       Alert.alert('Photo unavailable', 'The photo picker could not be opened.');
     }
+  };
+
+  const removeComposerPhoto = (index: number) => {
+    if (index === 0) {
+      const [next, ...rest] = additionalPhotoAssets;
+      if (next) {
+        setPhotoUri(next.uri);
+        setPhotoMimeType(next.mimeType);
+        setPhotoAspectRatio(next.aspectRatio);
+        setAdditionalPhotoAssets(rest);
+      } else {
+        setPhotoUri(null);
+        setPhotoMimeType('image/jpeg');
+        setPhotoAspectRatio(1.5);
+      }
+      return;
+    }
+    setAdditionalPhotoAssets(current => current.filter((_, itemIndex) => itemIndex !== index - 1));
   };
 
   const startVoice = async () => {
@@ -1393,8 +1421,12 @@ export default function HomeScreen() {
     try {
       const media: { path: string; url: string; mimeType: string; kind: string; aspectRatio?: number }[] = [];
       if (photoUri) {
-        const uploaded = await uploadPostImage(photoUri, photoAspectRatio, photoMimeType);
-        media.push({ ...uploaded, kind: 'image' });
+        const images = [
+          { uri: photoUri, aspectRatio: photoAspectRatio, mimeType: photoMimeType },
+          ...additionalPhotoAssets,
+        ];
+        const uploadedImages = await Promise.all(images.map(item => uploadPostImage(item.uri, item.aspectRatio, item.mimeType)));
+        media.push(...uploadedImages.map(uploaded => ({ ...uploaded, kind: 'image' })));
       }
       if (voiceUri) {
         const uploaded = await uploadPostAudio(voiceUri);
@@ -1421,6 +1453,7 @@ export default function HomeScreen() {
       void cacheValue('post-draft:' + session.user.id, null).catch(() => undefined);
       setPhotoUri(null);
       setPhotoMimeType('image/jpeg');
+      setAdditionalPhotoAssets([]);
       setPhotoAspectRatio(1.5);
       setVoiceUri(null);
       setPollOpen(false);
@@ -3622,20 +3655,18 @@ export default function HomeScreen() {
             />
 
             {photoUri && (
-              <View style={{ marginTop: 12, alignSelf: 'flex-start' }}>
-                <Image
-                  source={{ uri: photoUri }}
-                  style={{ width: 220, height: Math.max(110, Math.min(260, 220 / photoAspectRatio)), borderRadius: 12 }} resizeMode="contain"
-                />
-                <Pressable
-                  onPress={() => { setPhotoUri(null); setPhotoMimeType('image/jpeg'); }}
-                  style={{
-                    position: 'absolute', right: 7, top: 7,
-                    backgroundColor: c.surfaceAlt, borderRadius: 14, padding: 5,
-                  }}
-                >
-                  <X size={15} color="#FFFFFF" />
-                </Pressable>
+              <View style={{ marginTop: 12 }}>
+                <Text style={{ color: c.muted, fontSize: 11, marginBottom: 7 }}>{1 + additionalPhotoAssets.length} of 10 photos selected</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 9 }}>
+                  {[{ uri: photoUri, aspectRatio: photoAspectRatio }, ...additionalPhotoAssets].map((item, index) => (
+                    <View key={item.uri} style={{ width: 132, height: 150, borderRadius: 11, overflow: 'hidden', backgroundColor: c.surfaceAlt }}>
+                      <Image source={{ uri: item.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                      <Pressable accessibilityRole="button" accessibilityLabel={'Remove photo ' + (index + 1)} onPress={() => removeComposerPhoto(index)} hitSlop={5} style={{ position: 'absolute', right: 6, top: 6, width: 32, height: 32, borderRadius: 16, backgroundColor: '#101820CC', alignItems: 'center', justifyContent: 'center' }}>
+                        <X size={16} color="#FFFFFF" />
+                      </Pressable>
+                    </View>
+                  ))}
+                </ScrollView>
               </View>
             )}
 
