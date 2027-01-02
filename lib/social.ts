@@ -354,12 +354,19 @@ export async function loadFeedPage(
       ...(post.tag ? [post.tag] : []),
       ...(post.content.match(/#[\p{L}\p{N}_]{2,30}/gu) ?? []),
     ];
-    const positiveTerms = historyPosts
-      .filter(post => feedbackByPost.get(String(post.id)) === 'show_more')
-      .flatMap(termsFor);
-    const negativeTerms = historyPosts
-      .filter(post => feedbackByPost.get(String(post.id)) === 'show_less')
-      .flatMap(termsFor);
+    const { data: topicRows, error: topicError } = personalized
+      ? await supabase.from('user_feed_topics').select('term,direction')
+          .eq('user_id', viewerId).gt('expires_at', new Date().toISOString())
+      : { data: [], error: null };
+    if (topicError) throw topicError;
+    const positiveTerms = [
+      ...historyPosts.filter(post => feedbackByPost.get(String(post.id)) === 'show_more').flatMap(termsFor),
+      ...(topicRows ?? []).filter(row => row.direction === 'more').map(row => row.term),
+    ];
+    const negativeTerms = [
+      ...historyPosts.filter(post => feedbackByPost.get(String(post.id)) === 'show_less').flatMap(termsFor),
+      ...(topicRows ?? []).filter(row => row.direction === 'less').map(row => row.term),
+    ];
     const historyTerms = historyPosts
       .filter(post => !['show_less', 'show_more', 'not_interested'].includes(feedbackByPost.get(String(post.id)) ?? ''))
       .flatMap(termsFor);
